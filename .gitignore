@@ -1,0 +1,23 @@
+# MATLAB / Simulink generated artifacts
+slprj/
+*.slxc
+*.asv
+*.autosave
+*.mldatx
+*.mex*
+
+# Simulation outputs and large generated data
+*.mat
+*.fig
+*.png
+*.jpg
+*.jpeg
+*.csv
+*.xlsx
+*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
