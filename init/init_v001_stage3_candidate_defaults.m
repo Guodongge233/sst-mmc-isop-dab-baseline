@@ -31,6 +31,27 @@ assignin('base','V001_MpcCandidateStepPu',0.20);
 assignin('base','V001_DabControlMode',1.0);
 assignin('base','V001_TimeOffset',0.0);
 
+assignin('base','FF_EnableMmcLongPreview',0.0);
+assignin('base','FF_EnableDabShortPreview',0.0);
+assignin('base','FF_LongPreviewHorizon',0.075);
+assignin('base','FF_ShortPreviewDelay',0.002);
+assignin('base','FF_MmcPreviewGain',0.55);
+assignin('base','FF_MmcPreviewPowerLimitPu',0.25);
+assignin('base','FF_DabShortPreviewGain',0.35);
+assignin('base','FF_DabShortPreviewLimitPu',0.12);
+assignin('base','FF_TaskP0',0.30e6);
+assignin('base','FF_TaskP1',2.40e6);
+assignin('base','FF_TaskStart',0.25);
+assignin('base','FF_TaskRamp',0.10);
+assignin('base','FF_TaskStepTime',0.32);
+assignin('base','FF_TaskStepWidth',0.04);
+assignin('base','FF_TaskStepPower',0.60e6);
+assignin('base','FF_VoltageMpcWeightV',1.0);
+assignin('base','FF_VoltageMpcWeightP',0.08);
+assignin('base','FF_VoltageMpcWeightPhi',0.002);
+assignin('base','FF_VoltageMpcStep',0.018);
+assignin('base','FF_LvCapEstimate',720e-6*24);
+
 assignin('base','V001_PloadBase',2.4e6);
 if strcmpi(loadMode,'off')
     assignin('base','V001_LoadStart',1.0e9);

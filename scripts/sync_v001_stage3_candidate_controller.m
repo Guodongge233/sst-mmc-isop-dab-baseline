@@ -31,6 +31,26 @@ ensure_chart_parameter(chart,'V001_LvdcFastDampingEnable','1');
 ensure_chart_parameter(chart,'V001_KlvFastDamping','1');
 ensure_chart_parameter(chart,'V001_LvdcFastDampingLimitPu','1');
 ensure_chart_parameter(chart,'V001_Circ100HzOptimizationEnable','1');
+ensure_chart_parameter(chart,'FF_EnableMmcLongPreview','1');
+ensure_chart_parameter(chart,'FF_EnableDabShortPreview','1');
+ensure_chart_parameter(chart,'FF_LongPreviewHorizon','1');
+ensure_chart_parameter(chart,'FF_ShortPreviewDelay','1');
+ensure_chart_parameter(chart,'FF_MmcPreviewGain','1');
+ensure_chart_parameter(chart,'FF_MmcPreviewPowerLimitPu','1');
+ensure_chart_parameter(chart,'FF_DabShortPreviewGain','1');
+ensure_chart_parameter(chart,'FF_DabShortPreviewLimitPu','1');
+ensure_chart_parameter(chart,'FF_TaskP0','1');
+ensure_chart_parameter(chart,'FF_TaskP1','1');
+ensure_chart_parameter(chart,'FF_TaskStart','1');
+ensure_chart_parameter(chart,'FF_TaskRamp','1');
+ensure_chart_parameter(chart,'FF_TaskStepTime','1');
+ensure_chart_parameter(chart,'FF_TaskStepWidth','1');
+ensure_chart_parameter(chart,'FF_TaskStepPower','1');
+ensure_chart_parameter(chart,'FF_VoltageMpcWeightV','1');
+ensure_chart_parameter(chart,'FF_VoltageMpcWeightP','1');
+ensure_chart_parameter(chart,'FF_VoltageMpcWeightPhi','1');
+ensure_chart_parameter(chart,'FF_VoltageMpcStep','1');
+ensure_chart_parameter(chart,'FF_LvCapEstimate','1');
 
 loadChart = find(rt,'-isa','Stateflow.EMChart','Path',[mdl '/CPL_Load_Current_Ref']);
 if isempty(loadChart)

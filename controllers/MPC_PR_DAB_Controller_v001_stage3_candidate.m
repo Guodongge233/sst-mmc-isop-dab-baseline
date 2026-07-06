@@ -1,4 +1,4 @@
-function [PWMAP1,PWMAP2,PWMAP3,PWMAP4,PWMAL1,PWMAL2,PWMAL3,PWMAL4,PWMBP1,PWMBP2,PWMBP3,PWMBP4,PWMBL1,PWMBL2,PWMBL3,PWMBL4,DABPWM1,DABPWM2,DABPWM3,DABPWM4,PWMCP1,PWMCP2,PWMCP3,PWMCP4,PWMCL1,PWMCL2,PWMCL3,PWMCL4,DBG] = f(t,iAP,iAL,iBP,iBL,iCP,iCL,VaP,VaL,VbP,VbL,VcP,VcL,Vpri,Vdc,ILoad,Vabc,Iabc,VdcL,IdcL, V001_DabRampTime, V001_MmcPmax, V001_MmcLoadFf, V001_KphaseEnergy, V001_KulEnergy2w, V001_KulDc, V001_ICircRefMax, V001_KarmBal, V001_fsDab, V001_KpLv, V001_KiLv, V001_DAB_PHASE_SIGN, V001_DAB_SECONDARY_SHIFT, V001_DAB_PHI_BIAS, V001_MmcInnerMode, V001_MpcLeqScale, V001_MpcCandidateStepPu, V001_DabControlMode, V001_TimeOffset, V001_LvdcFastDampingEnable, V001_KlvFastDamping, V001_LvdcFastDampingLimitPu, V001_Circ100HzOptimizationEnable)
+function [PWMAP1,PWMAP2,PWMAP3,PWMAP4,PWMAL1,PWMAL2,PWMAL3,PWMAL4,PWMBP1,PWMBP2,PWMBP3,PWMBP4,PWMBL1,PWMBL2,PWMBL3,PWMBL4,DABPWM1,DABPWM2,DABPWM3,DABPWM4,PWMCP1,PWMCP2,PWMCP3,PWMCP4,PWMCL1,PWMCL2,PWMCL3,PWMCL4,DBG] = f(t,iAP,iAL,iBP,iBL,iCP,iCL,VaP,VaL,VbP,VbL,VcP,VcL,Vpri,Vdc,ILoad,Vabc,Iabc,VdcL,IdcL, V001_DabRampTime, V001_MmcPmax, V001_MmcLoadFf, V001_KphaseEnergy, V001_KulEnergy2w, V001_KulDc, V001_ICircRefMax, V001_KarmBal, V001_fsDab, V001_KpLv, V001_KiLv, V001_DAB_PHASE_SIGN, V001_DAB_SECONDARY_SHIFT, V001_DAB_PHI_BIAS, V001_MmcInnerMode, V001_MpcLeqScale, V001_MpcCandidateStepPu, V001_DabControlMode, V001_TimeOffset, V001_LvdcFastDampingEnable, V001_KlvFastDamping, V001_LvdcFastDampingLimitPu, V001_Circ100HzOptimizationEnable, FF_EnableMmcLongPreview, FF_EnableDabShortPreview, FF_LongPreviewHorizon, FF_ShortPreviewDelay, FF_MmcPreviewGain, FF_MmcPreviewPowerLimitPu, FF_DabShortPreviewGain, FF_DabShortPreviewLimitPu, FF_TaskP0, FF_TaskP1, FF_TaskStart, FF_TaskRamp, FF_TaskStepTime, FF_TaskStepWidth, FF_TaskStepPower, FF_VoltageMpcWeightV, FF_VoltageMpcWeightP, FF_VoltageMpcWeightPhi, FF_VoltageMpcStep, FF_LvCapEstimate)
 % v001 startup controller for full three-phase FBSM-MMC with staged ISOP-DAB.
 % Stage 1 intent:
 %   - Keep all 24 DAB modules gated off.
@@ -67,7 +67,7 @@ DABPWM1 = zeros(1,Ndab);
 DABPWM2 = zeros(1,Ndab);
 DABPWM3 = zeros(1,Ndab);
 DABPWM4 = zeros(1,Ndab);
-DBG = zeros(50,1);
+DBG = zeros(80,1);
 
 vaP = vec_fixed(VaP,Nmmc,VcapNom);
 vaL = vec_fixed(VaL,Nmmc,VcapNom);
@@ -122,8 +122,14 @@ iB = iB - iZero;
 iC = iC - iZero;
 
 pGridVdcCtrl = vdc_power_command(tAbs,VdcRef,vdcCtrlMeas,KpVdc,KiVdc,Pmax,TsCtrl);
-pGridLoadFf = KmmcLoadFf*max(real(ILoad),0.0)*mean_abs(vlv,800.0);
-pGridToMmc = limit_scalar(pGridVdcCtrl + pGridLoadFf, -Pmax, Pmax);
+pLoadMeasured = max(real(ILoad),0.0)*mean_abs(vlv,800.0);
+pTaskNow = ff_task_power(tAbs,FF_TaskP0,FF_TaskP1,FF_TaskStart,FF_TaskRamp,FF_TaskStepTime,FF_TaskStepWidth,FF_TaskStepPower);
+pTaskLong = ff_task_power(tAbs + FF_LongPreviewHorizon,FF_TaskP0,FF_TaskP1,FF_TaskStart,FF_TaskRamp,FF_TaskStepTime,FF_TaskStepWidth,FF_TaskStepPower);
+pTaskShort = ff_task_power(tAbs + FF_ShortPreviewDelay,FF_TaskP0,FF_TaskP1,FF_TaskStart,FF_TaskRamp,FF_TaskStepTime,FF_TaskStepWidth,FF_TaskStepPower);
+pMmcPreview = FF_EnableMmcLongPreview*FF_MmcPreviewGain*(pTaskLong - pTaskNow);
+pMmcPreview = limit_scalar(pMmcPreview,-abs(FF_MmcPreviewPowerLimitPu)*Pmax,abs(FF_MmcPreviewPowerLimitPu)*Pmax);
+pGridLoadFf = KmmcLoadFf*pLoadMeasured;
+pGridToMmc = limit_scalar(pGridVdcCtrl + pGridLoadFf + pMmcPreview, -Pmax, Pmax);
 [iAref,iBref,iCref] = current_ref_abc(ea,eb,ec,pGridToMmc,Imax);
 
 [vAcmd,vBcmd,vCcmd] = current_loop_voltage_stage3(ea,eb,ec,iA,iB,iC,iAref,iBref,iCref,LacEst,RacEst,TsCtrl,VhalfRef, ...
@@ -179,12 +185,21 @@ vBalCL = arm_mean_bias(vcL,iCL,VcapNom,KarmBal,VhalfRef);
 
 pLvFastDamp = 0.0;
 lvFastSat = 0.0;
+pDabVoltagePred = VlvRef;
+pDabCostMean = 0.0;
+pDabShortPreview = 0.0;
+pDabBaseLoad = pLoadMeasured;
+dabModeMarker = 0.0;
 if DabControlMode >= 0.5
-    [DABPWM1,DABPWM2,DABPWM3,DABPWM4,pDabTotalRef,pDabModel,phiMin,phiMaxNow,phiSatRatio,pCmdSatRatio,dabEnabled,pLvFastDamp,lvFastSat] = ...
-        dab_stage3_phi_mpc(tAbs,vpri,vlv,ILoad,DabStartTime,DabRampTime,fsDab,LdabEq,nPriSec,VlvRef,PdabMaxTotal,KpLv,KiLv,KpriBal,PpriBalLimit,phiMax,DAB_PHASE_SIGN,DAB_SECONDARY_SHIFT,DAB_PHI_BIAS,LvdcFastDampingEnable,KlvFastDamping,LvdcFastDampingLimit);
+    [DABPWM1,DABPWM2,DABPWM3,DABPWM4,pDabTotalRef,pDabModel,phiMin,phiMaxNow,phiSatRatio,pCmdSatRatio,dabEnabled,pLvFastDamp,lvFastSat,pDabVoltagePred,pDabCostMean,pDabShortPreview,pDabBaseLoad] = ...
+        dab_stage3_voltage_mpc(tAbs,vpri,vlv,ILoad,DabStartTime,DabRampTime,fsDab,LdabEq,nPriSec,VlvRef,PdabMaxTotal,KpriBal,PpriBalLimit,phiMax,DAB_PHASE_SIGN,DAB_SECONDARY_SHIFT,DAB_PHI_BIAS, ...
+        FF_EnableDabShortPreview,FF_ShortPreviewDelay,FF_DabShortPreviewGain,FF_DabShortPreviewLimitPu,FF_TaskP0,FF_TaskP1,FF_TaskStart,FF_TaskRamp,FF_TaskStepTime,FF_TaskStepWidth,FF_TaskStepPower, ...
+        FF_VoltageMpcWeightV,FF_VoltageMpcWeightP,FF_VoltageMpcWeightPhi,FF_VoltageMpcStep,FF_LvCapEstimate,TsCtrl);
+    dabModeMarker = 3.0;
 else
     [DABPWM1,DABPWM2,DABPWM3,DABPWM4,pDabTotalRef,pDabModel,phiMin,phiMaxNow,phiSatRatio,pCmdSatRatio,dabEnabled,pLvFastDamp,lvFastSat] = ...
         dab_stage2_sps(tAbs,vpri,vlv,ILoad,DabStartTime,DabRampTime,fsDab,LdabEq,nPriSec,VlvRef,PdabMaxTotal,KpLv,KiLv,KpriBal,PpriBalLimit,phiMax,DAB_PHASE_SIGN,DAB_SECONDARY_SHIFT,DAB_PHI_BIAS,LvdcFastDampingEnable,KlvFastDamping,LvdcFastDampingLimit);
+    dabModeMarker = 2.0;
 end
 
 % Defensive fallback: if any upstream measurement is unusable, keep MMC bypassed
@@ -248,6 +263,19 @@ DBG(47) = LvdcFastDampingEnable;
 DBG(48) = Circ100HzOptimizationEnable;
 DBG(49) = KulEnergy2w;
 DBG(50) = KlvFastDamping;
+DBG(51) = FF_EnableMmcLongPreview;
+DBG(52) = FF_EnableDabShortPreview;
+DBG(53) = pTaskNow;
+DBG(54) = pTaskLong;
+DBG(55) = pTaskShort;
+DBG(56) = pMmcPreview;
+DBG(57) = VdcRef;
+DBG(58) = pDabShortPreview;
+DBG(59) = pDabVoltagePred;
+DBG(60) = pDabCostMean;
+DBG(61) = pDabBaseLoad;
+DBG(62) = VlvRef - mean_abs(vlv,VlvRef);
+DBG(63) = dabModeMarker;
 end
 
 function y = dot_vec(a,b,n)
@@ -313,6 +341,122 @@ phiMaxNow = max(phi);
 phiSatRatio = phiSatCount/double(N);
 pCmdSatRatio = pSatCount/double(N);
 [g1,g2,g3,g4] = dab_sps_gates(t,N,fs,phi,secondaryShift);
+end
+
+function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow,phiSatRatio,pCmdSatRatio,enabled,pFast,pFastSat,vPredMean,costMean,pShortPreview,pLoadBase] = dab_stage3_voltage_mpc(t,vpri,vlv,ILoad,tStart,tRamp,fs,Lsigma,nps,VlvRef,PmaxTotal,Kbal,pBalLim,phiLim,phaseSign,secondaryShift,phiBias,shortPreviewEnable,shortDelay,shortGain,shortLimitPu,taskP0,taskP1,taskStart,taskRamp,taskStepTime,taskStepWidth,taskStepPower,wV,wP,wPhi,dphiBase,lvCapEstimate,Ts)
+N = numel(vpri);
+g1 = zeros(1,N); g2 = zeros(1,N); g3 = zeros(1,N); g4 = zeros(1,N);
+pTotal = 0.0; pModel = 0.0; phiMin = 0.0; phiMaxNow = 0.0;
+phiSatRatio = 0.0; pCmdSatRatio = 0.0; enabled = 0.0;
+pFast = 0.0; pFastSat = 0.0; vPredMean = VlvRef; costMean = 0.0;
+pShortPreview = 0.0; pLoadBase = 0.0;
+pwmStage = smooth01((t - tStart)/max(tRamp,1.0e-6));
+if pwmStage <= 0.0
+    return;
+end
+enabled = 1.0;
+vLv = mean_abs(vlv,VlvRef);
+pLoadBase = max(real(ILoad),0.0)*max(vLv,10.0);
+pTaskNowLocal = ff_task_power(t,taskP0,taskP1,taskStart,taskRamp,taskStepTime,taskStepWidth,taskStepPower);
+pTaskSoonLocal = ff_task_power(t + shortDelay,taskP0,taskP1,taskStart,taskRamp,taskStepTime,taskStepWidth,taskStepPower);
+if shortPreviewEnable >= 0.5
+    pShortPreview = shortGain*(pTaskSoonLocal - pTaskNowLocal);
+    pShortPreview = limit_scalar(pShortPreview,-abs(shortLimitPu)*PmaxTotal,abs(shortLimitPu)*PmaxTotal);
+end
+pVoltageAssist = limit_scalar(18000.0*(VlvRef - vLv),-0.35*PmaxTotal,0.35*PmaxTotal);
+pLim = PmaxTotal*pwmStage;
+pBaseTotal = limit_scalar(pLoadBase + pShortPreview + pVoltageAssist,-0.5*pLim,pLim);
+pTotal = pBaseTotal;
+
+vp = vec_fixed(vpri,N,833.0);
+vAvg = mean_abs(vp,833.0);
+pBal = zeros(1,N);
+for j = 1:N
+    pBal(j) = Kbal*(abs(vp(j)) - vAvg);
+end
+pBal = pBal - mean(pBal);
+for j = 1:N
+    pBal(j) = limit_scalar(pBal(j),-pBalLim,pBalLim);
+end
+pBal = pBal - mean(pBal);
+
+phi = zeros(1,N);
+pSatCount = 0.0;
+phiSatCount = 0.0;
+vPredAcc = 0.0;
+costAcc = 0.0;
+pBaseModule = pBaseTotal/double(N);
+for j = 1:N
+    pCmd = pBaseModule + pBal(j);
+    pPhys = dab_power_limit_sps(vp(j),vLv,nps,Lsigma,fs,phiLim);
+    pCmdSat = limit_scalar(pCmd,-0.25*pPhys,pPhys);
+    if abs(pCmdSat - pCmd) > 1.0
+        pSatCount = pSatCount + 1.0;
+    end
+    phiCenter = dab_phi_from_power_sps(pCmdSat,vp(j),vLv,nps,Lsigma,fs,phiLim);
+    pOtherTotal = pBaseTotal - pCmdSat;
+    [phiCmd,pPred,vPred,costBest] = dab_select_phi_voltage_mpc(phiCenter,pCmdSat,pBaseModule,pOtherTotal,pLoadBase,vp(j),vAvg,vLv,VlvRef,nps,Lsigma,fs,phiLim,wV,wP,wPhi,dphiBase,lvCapEstimate,Ts);
+    phi(j) = phiBias + phaseSign*phiCmd;
+    if abs(phi(j)) > 0.98*abs(phiLim)
+        phiSatCount = phiSatCount + 1.0;
+    end
+    pModel = pModel + pPred;
+    vPredAcc = vPredAcc + vPred;
+    costAcc = costAcc + costBest;
+end
+phiMin = min(phi);
+phiMaxNow = max(phi);
+phiSatRatio = phiSatCount/double(N);
+pCmdSatRatio = pSatCount/double(N);
+vPredMean = vPredAcc/double(N);
+costMean = costAcc/double(N);
+[g1,g2,g3,g4] = dab_sps_gates(t,N,fs,phi,secondaryShift);
+end
+
+function [phiBest,pBest,vPredBest,costBest] = dab_select_phi_voltage_mpc(phiCenter,pModuleRef,pBaseModule,pOtherTotal,pLoadBase,Vpri,VpriAvg,Vlv,VlvRef,nps,Lsigma,fs,phiLim,wV,wP,wPhi,dphiBase,lvCapEstimate,Ts)
+phiAbsLim = abs(phiLim);
+dphi = abs(dphiBase);
+if dphi < 0.002
+    dphi = 0.002;
+end
+if dphi > 0.050
+    dphi = 0.050;
+end
+phiScale = max(phiAbsLim,1.0e-6);
+pScale = max(abs(pModuleRef),1.0e5);
+vScale = max(abs(VpriAvg),100.0);
+vPriErrPu = (abs(Vpri) - abs(VpriAvg))/vScale;
+phiBest = limit_scalar(phiCenter,-phiAbsLim,phiAbsLim);
+pBest = dab_power_sps(phiBest,Vpri,Vlv,nps,Lsigma,fs);
+[costBest,vPredBest] = dab_voltage_candidate_cost(phiBest,pBest,pModuleRef,pBaseModule,pOtherTotal,pLoadBase,Vlv,VlvRef,pScale,vPriErrPu,phiScale,phiAbsLim,wV,wP,wPhi,lvCapEstimate,Ts);
+for q = -4:4
+    phiCand = limit_scalar(phiCenter + double(q)*dphi,-phiAbsLim,phiAbsLim);
+    pPred = dab_power_sps(phiCand,Vpri,Vlv,nps,Lsigma,fs);
+    [costCand,vPred] = dab_voltage_candidate_cost(phiCand,pPred,pModuleRef,pBaseModule,pOtherTotal,pLoadBase,Vlv,VlvRef,pScale,vPriErrPu,phiScale,phiAbsLim,wV,wP,wPhi,lvCapEstimate,Ts);
+    if costCand < costBest
+        costBest = costCand;
+        phiBest = phiCand;
+        pBest = pPred;
+        vPredBest = vPred;
+    end
+end
+end
+
+function [cost,vPred] = dab_voltage_candidate_cost(phi,pPred,pModuleRef,pBaseModule,pOtherTotal,pLoadBase,Vlv,VlvRef,pScale,vPriErrPu,phiScale,phiAbsLim,wV,wP,wPhi,lvCapEstimate,Ts)
+ceq = max(abs(lvCapEstimate),1.0e-6);
+vUse = max(abs(Vlv),100.0);
+pTotalPred = pOtherTotal + pPred;
+vPred = Vlv + Ts*(pTotalPred - pLoadBase)/max(ceq*vUse,1.0);
+vErrPu = (VlvRef - vPred)/max(abs(VlvRef),1.0);
+pErrPu = (pPred - pModuleRef)/pScale;
+pBalPu = (pPred - pBaseModule)/pScale;
+phiPu = phi/phiScale;
+balanceReward = 0.015*vPriErrPu*pBalPu;
+satPenalty = 0.0;
+if abs(phi) > 0.98*phiAbsLim
+    satPenalty = 10.0;
+end
+cost = max(wV,0.0)*vErrPu*vErrPu + max(wP,0.0)*pErrPu*pErrPu + max(wPhi,0.0)*phiPu*phiPu - balanceReward + satPenalty;
 end
 
 function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow,phiSatRatio,pCmdSatRatio,enabled,pFast,pFastSat] = dab_stage3_phi_mpc(t,vpri,vlv,ILoad,tStart,tRamp,fs,Lsigma,nps,VlvRef,PmaxTotal,Kp,Ki,Kbal,pBalLim,phiLim,phaseSign,secondaryShift,phiBias,fastEnable,Kfast,fastLimit)
@@ -507,6 +651,15 @@ Vs = max(abs(nps*Vlv),10.0);
 A = Vp*Vs/(2.0*fs*Lsigma);
 d = min(abs(phi)/pi,0.499);
 p = sign(phi)*A*d*(1.0-d);
+end
+
+function p = ff_task_power(t,p0,p1,tStart,tRamp,tStep,tWidth,pStep)
+ramp = smooth01((t - tStart)/max(tRamp,1.0e-6));
+p = p0 + (p1 - p0)*ramp;
+if t >= tStep && t <= tStep + max(tWidth,0.0)
+    p = p + pStep;
+end
+p = max(p,0.0);
 end
 
 function y = smooth01(x)
