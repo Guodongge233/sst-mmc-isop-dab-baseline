@@ -1,4 +1,4 @@
-function results = run_forwardfeedback_cases(whichCases, stopTime, forceRun)
+function results = run_forwardfeedback_cases(whichCases, stopTime, forceRun, saveOut)
 %RUN_FORWARDFEEDBACK_CASES Run ForwardFeedback validation cases.
 % whichCases: "step1", "step2", "step3", or "all".
 if nargin < 1 || strlength(string(whichCases)) == 0
@@ -10,6 +10,9 @@ if nargin < 2 || isempty(stopTime)
 end
 if nargin < 3 || isempty(forceRun)
     forceRun = false;
+end
+if nargin < 4 || isempty(saveOut)
+    saveOut = false;
 end
 
 scriptDir = fileparts(mfilename('fullpath'));
@@ -48,7 +51,7 @@ for k = 1:numel(caseList)
         ov.FF_EnableMmcLongPreview = 1.0;
         ov.FF_EnableDabShortPreview = 1.0;
     end
-    r = run_or_load_case(name,stopTime,forceRun,ov,resultsDir,initialStateFile);
+    r = run_or_load_case(name,stopTime,forceRun,saveOut,ov,resultsDir,initialStateFile);
     if isempty(results)
         results = r;
     else
@@ -105,7 +108,7 @@ else
 end
 end
 
-function r = run_or_load_case(caseName,stopTime,forceRun,varOverride,resultsDir,initialStateFile)
+function r = run_or_load_case(caseName,stopTime,forceRun,saveOut,varOverride,resultsDir,initialStateFile)
 metricsPath = fullfile(resultsDir,caseName + "_metrics.mat");
 if ~forceRun && exist(metricsPath,'file')
     raw = load(metricsPath,'results');
@@ -115,7 +118,7 @@ if ~forceRun && exist(metricsPath,'file')
 end
 
 saveTag = fullfile('..','results','forwardfeedback',char(caseName));
-r = run_v001_stage3_candidate_revalidation('stage2',stopTime,saveTag,false,1.0,initialStateFile,[],varOverride);
+r = run_v001_stage3_candidate_revalidation('stage2',stopTime,saveTag,saveOut,1.0,initialStateFile,[],varOverride);
 r = normalize_forwardfeedback_result(r,caseName);
 results = r; %#ok<NASGU>
 save(metricsPath,'results');
