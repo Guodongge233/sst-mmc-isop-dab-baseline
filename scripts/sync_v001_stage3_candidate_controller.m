@@ -4,16 +4,17 @@ if nargin < 1
     saveModel = false;
 end
 
-projectDir = fileparts(mfilename('fullpath'));
+scriptDir = fileparts(mfilename('fullpath'));
+repoRoot = fileparts(scriptDir);
 if nargin < 2 || strlength(string(mdl)) == 0
     mdl = 'TFFMMC_fullMMC_ISOPDAB_v001_stage3_candidate';
 end
 mdl = char(string(mdl));
 if nargin < 3 || strlength(string(controllerFile)) == 0
-    controllerFile = fullfile(projectDir,'MPC_PR_DAB_Controller_v001_stage3_candidate.m');
+    controllerFile = fullfile(repoRoot,'controllers','MPC_PR_DAB_Controller_v001_stage3_candidate.m');
 end
 controllerFile = char(string(controllerFile));
-loadFile = fullfile(projectDir,'CPL_Load_Current_Ref_v001_stage2.m');
+loadFile = fullfile(repoRoot,'loads','CPL_Load_Current_Ref_v001_stage2.m');
 
 open_system([mdl '.slx']);
 rt = sfroot;

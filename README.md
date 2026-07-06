@@ -20,6 +20,7 @@ The controller source still exposes `V001_MmcLoadFf` as a parameter hook, but `i
 - `controllers/MPC_PR_DAB_Controller_v001.m`
 - `controllers/MPC_PR_DAB_Controller_v001_stage3_candidate.m`
 - `init/init_v001_stage3_candidate_defaults.m`
+- `loads/CPL_Load_Current_Ref_v001_stage2.m`
 - `scripts/run_v001_stage1_mmc_startup.m`
 - `scripts/run_v001_stage2_isopdab_startup.m`
 - `scripts/run_v001_stage3_candidate_revalidation.m`
@@ -63,6 +64,6 @@ results = run_v001_stage3_candidate_revalidation('stage2', 0.45);
 ## Branch Policy
 
 - `main`: no-feedforward baseline.
-- `ForwardFeedback`: reserved for predictive/feedforward control work.
+- `ForwardFeedback`: voltage-oriented DAB MPC and predictive/feedforward control work.
 
 Do not add simulation caches, large `.mat` files, generated plots, or failed model backups to version control.
