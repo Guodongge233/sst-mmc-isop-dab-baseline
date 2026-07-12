@@ -1,99 +1,97 @@
-# SST MMC ISOP-DAB Baseline
+# MMC-ISOP-DAB SST Predictive Control
 
-This repository contains the MATLAB/Simulink model and controller work for a three-phase full-bridge submodule MMC plus 24-module ISOP-DAB solid-state transformer. The `main` branch is the no-feedforward baseline. The `ForwardFeedback` branch adds voltage-oriented DAB MPC and predictive energy feedforward experiments.
+MATLAB/Simulink switching model for a 10 kV three-phase FBSM-MMC, a 20 kV
+MVDC link, and 24 ISOP-DAB modules supplying an 800 V, 2.4 MW load.
 
-## Scope
+`main` is the frozen no-feedforward baseline. Development is on
+`ForwardFeedback-v002-energy-mpc`; it is intentionally not merged into `main`.
 
-- AC input target: 10 kV MVac, three phase.
-- MMC DC bus target: 20 kV.
-- ISOP-DAB module count: 24.
-- LVdc target: 800 V.
-- Nominal load target: 2.4 MW.
-- Main branch intent: baseline without AI-task prediction, without predictive feedforward, without DAB feedforward, and with MMC load feedforward disabled by default.
-- ForwardFeedback branch intent: compare no task prediction, MMC long-horizon task prediction, and DAB short-preview voltage-MPC cases under the same 2.4 MW load trace.
+## V002 Control
 
-The controller source still exposes `V001_MmcLoadFf` as a parameter hook, but `init/init_v001_stage3_candidate_defaults.m` sets it to `0.0` on this branch.
+The active v002 controller contains no PI loop or accumulated PI power command.
+The model synchronization script rejects the retired `KpLv/KiLv`, LV fast
+damping, and old direct-prediction feedforward paths.
 
-## Included Files
+- Task trace: used only by the MMC energy planner; never sent to the DAB.
+- MMC planner: 120 ms task-energy preview.
+- MMC outer loop: finite-candidate MVDC + FBSM energy MPC, 40 ms execution
+  horizon, measured command-to-grid gain `0.72`.
+- MMC current loop: robust finite-candidate predictive voltage selection.
+- Circulating current: retained 2*w PR controller; PR is not a PI loop.
+- Submodules: FBSM NLM and sorting balance.
+- DAB: bidirectional LV-voltage-oriented phi-candidate MPC with measured load as
+  a real-time disturbance, no task prediction, and 24-carrier interleaving.
+- Load: smooth 0 to 2.4 MW ramp; final sample is 2.396 MW.
 
-- `models/TFFMMC_fullMMC_ISOPDAB_v001.slx`
-- `models/TFFMMC_fullMMC_ISOPDAB_v001_stage3_candidate.slx`
-- `controllers/MPC_PR_DAB_Controller_v001.m`
-- `controllers/MPC_PR_DAB_Controller_v001_stage3_candidate.m`
-- `init/init_v001_stage3_candidate_defaults.m`
-- `loads/CPL_Load_Current_Ref_v001_stage2.m`
-- `scripts/run_v001_stage1_mmc_startup.m`
-- `scripts/run_v001_stage2_isopdab_startup.m`
-- `scripts/run_v001_stage3_candidate_revalidation.m`
-- `scripts/run_v001_stage3_make_operating_point.m`
-- `scripts/sync_v001_stage3_candidate_controller.m`
-- `scripts/run_forwardfeedback_cases.m`
-- `scripts/plot_forwardfeedback_results.m`
+Historical v001 files remain for baseline traceability and are not the active
+v002 target controller.
 
-## MATLAB Setup
+## Capacitances
 
-From the repository root:
+| Parameter | Physical location | Value |
+| --- | --- | ---: |
+| `C0` | each FBSM capacitor | 1.8 mF |
+| `C1` | each DAB primary capacitor | 720 uF |
+| `C2` | each DAB secondary/LV capacitor | 720 uF |
+| `24*C2` | effective parallel LV capacitance | 17.28 mF |
+| MVDC buffer | dedicated 20 kV bus capacitor | 4.0 mF |
+
+The v002 sync script verifies these values before it saves the controller.
+
+## Validated Result
+
+The full switching run uses `powergui` sample time `2e-6 s`. The fair regulated
+comparison window is 0.25 to 0.35 s, after DAB switching startup and during the
+same load ramp used by frozen noFF.
+
+| Metric | frozen noFF | v002 all-MPC + MMC preview |
+| --- | ---: | ---: |
+| LVdc peak-to-peak, 0.25-0.35 s | 13.921 V | 11.902 V |
+| LVdc min / max, v002 load window | - | 793.63 / 805.53 V |
+| MVDC peak-to-peak | 354.0 V | 229.9 V |
+| arm-current peak after resume boundary | - | 775.9 A |
+| FBSM min / max, final 20 ms | - | 989.6 / 1175.9 V |
+| Vpri min / max / std, final 20 ms | - | 766.1 / 893.9 / 13.4 V |
+| phi min / max | - | -0.00502 / 0.02078 rad |
+| phi / power-command saturation | - | 0.102% / 1.10% |
+| active PI paths | - | 0 |
+
+The task-preview controller reduces regulated LVdc peak-to-peak ripple by 14.5%
+and MVDC ripple by 35.1% relative to the frozen noFF data.
+
+Known limitation: simultaneous DAB bridge switching at 0.20 s produces a
+104.72 V peak-to-peak transient during roughly the first 10 ms. From 0.25 s
+through the load ramp, LVdc remains inside the +/-2% requirement. The failed
+sequential-module startup experiment is archived as a result artifact but is
+not present in the controller.
+
+## Files
+
+- `models/TFFMMC_fullMMC_ISOPDAB_v002_all_MPC.slx`
+- `controllers/MPC_PR_DAB_Controller_v002_all_mpc.m`
+- `init/init_v002_all_mpc_defaults.m`
+- `scripts/sync_v002_all_mpc_controller.m`
+- `scripts/run_v002_all_mpc_make_operating_point.m`
+- `scripts/run_v002_all_mpc_ff.m`
+- `scripts/build_v002_final_comparison.m`
+- `docs/port_dimension_audit_v002.md`
+- `docs/v002_validation.md`
+
+## Run
 
 ```matlab
 addpath(genpath(pwd));
-cd models
+init_v002_all_mpc_defaults('full');
+sync_v002_all_mpc_controller(true);
+
+% Optional reusable 0.2 s operating point. MAT files are not versioned.
+run_v002_all_mpc_make_operating_point(true,0.20);
+
+% Full switching validation and plots.
+[results,data] = run_v002_all_mpc_ff(true,0.35,true);
+build_v002_final_comparison;
 ```
 
-Stage 1 MMC-only startup:
-
-```matlab
-cd ..
-addpath(genpath(pwd));
-results = run_v001_stage1_mmc_startup(0.2);
-```
-
-Stage 2 ISOP-DAB startup with load ramp:
-
-```matlab
-cd ..
-addpath(genpath(pwd));
-init_v001_stage3_candidate_defaults('full');
-results = run_v001_stage2_isopdab_startup(0.45);
-```
-
-Stage 3 candidate revalidation:
-
-```matlab
-cd ..
-addpath(genpath(pwd));
-results = run_v001_stage3_candidate_revalidation('stage2', 0.45);
-```
-
-ForwardFeedback validation:
-
-```matlab
-cd ..
-addpath(genpath(pwd));
-results = run_forwardfeedback_cases("step3", 0.45, false, false);
-plot_forwardfeedback_results
-```
-
-## ForwardFeedback Results
-
-The committed high-fidelity validation uses the original `powergui` sample time of `2e-6` s and a 0.45 s run. The validation criterion used here is LVdc centered near 800 V with peak-to-peak ripple within the +/-2% voltage band width of 32 V.
-
-| case | VdcBus mean (V) | VdcBus pp (V) | Vlv mean (V) | Vlv pp (V) | Pload (MW) | P_DAB model (MW) | phi range (rad) | pass |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| noff_voltage_mpc | 19953.718 | 833.678 | 800.074 | 10.644 | 2.399 | 2.398 | 0.01756 to 0.01912 | yes |
-| ff_step2_mmc_task_preview | 19963.094 | 655.123 | 799.718 | 10.565 | 2.400 | 2.405 | 0.01744 to 0.01899 | yes |
-| ff_step3_dab_short_preview | 19953.164 | 767.459 | 800.102 | 9.105 | 2.399 | 2.397 | 0.01764 to 0.01908 | yes |
-
-Key result: MMC long-horizon task preview mainly reduces 20 kV bus ripple, from 833.7 V to 655.1 V in this run. DAB short preview gives the lowest LVdc ripple in this run, 9.1 V peak-to-peak, but it is kept as a short-time-scale actuator rather than the main long-horizon energy buffer.
-
-Result artifacts:
-
-- `results/forwardfeedback/forwardfeedback_summary.csv`
-- `results/forwardfeedback/forwardfeedback_metric_summary.png`
-- `results/forwardfeedback/task_load_trace.png`
-
-## Branch Policy
-
-- `main`: no-feedforward baseline.
-- `ForwardFeedback`: voltage-oriented DAB MPC and predictive/feedforward control work.
-
-Do not add simulation caches, large `.mat` files, or failed model backups to version control. The ForwardFeedback CSV and PNG result artifacts are intentionally versioned for review.
+Generated MAT files, logs, caches, and failed model backups are excluded from
+version control. The final CSV and PNG review artifacts are intentionally
+versioned.
