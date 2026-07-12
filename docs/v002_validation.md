@@ -25,6 +25,7 @@ because simultaneous DAB bridge switching causes a short 104.72 Vpp transient.
 | MVDC mean / pp | 19.984 kV / 229.87 V | pass |
 | arm-current peak after 2 ms | 775.91 A | pass |
 | FBSM final min / max / std | 989.61 / 1175.90 / 35.48 V | pass |
+| FBSM full-window maximum | 1219.02 V | precharge transient open issue |
 | Vpri final min / max / std | 766.14 / 893.91 / 13.43 V | pass |
 | final load / DAB model power | 2.396 / 2.432 MW | pass |
 | phi saturation / command saturation | 0.102% / 1.10% | pass |

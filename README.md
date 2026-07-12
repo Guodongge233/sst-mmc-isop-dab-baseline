@@ -61,7 +61,9 @@ and MVDC ripple by 35.1% relative to the frozen noFF data.
 
 Known limitation: simultaneous DAB bridge switching at 0.20 s produces a
 104.72 V peak-to-peak transient during roughly the first 10 ms. From 0.25 s
-through the load ramp, LVdc remains inside the +/-2% requirement. The failed
+through the load ramp, LVdc remains inside the +/-2% requirement. FBSM voltage
+also reaches 1219.0 V during precharge, slightly above the +10% limit of
+1206.7 V, before settling to 989.6-1175.9 V in the final 20 ms. The failed
 sequential-module startup experiment is archived as a result artifact but is
 not present in the controller.
 

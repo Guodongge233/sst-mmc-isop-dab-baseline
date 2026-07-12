@@ -161,6 +161,8 @@ results.arm_current_peak = armPeak;
 results.FBSM_cap_min = min(abs(caps),[],'all');
 results.FBSM_cap_max = max(abs(caps),[],'all');
 results.FBSM_cap_std = std(caps(:));
+results.FBSM_full_window_min = min(data.VcapMin(idx));
+results.FBSM_full_window_max = max(data.VcapMax(idx));
 armMeans = [mean(abs(vaP),'all'),mean(abs(vaL),'all'), ...
     mean(abs(vbP),'all'),mean(abs(vbL),'all'), ...
     mean(abs(vcP),'all'),mean(abs(vcL),'all')];
@@ -207,8 +209,8 @@ elseif results.phi_saturation_ratio > 0.10 || results.Pcmd_sat_ratio > 0.10
     failureClass = 'DAB saturation ratio above 10%';
 elseif results.Vlv_pp_load_window >= 13.921
     failureClass = 'all-MPC FF not better than frozen no-FF';
-elseif results.Vlv_pp > 32.0
-    failureClass = 'regulated load pass; DAB switching-start transient above 32 V';
+elseif results.Vlv_pp > 32.0 || results.FBSM_full_window_max > 1.1*1097.0
+    failureClass = 'regulated load pass; DAB switching-start and FBSM precharge transients pending';
 else
     failureClass = 'all-MPC FF pass';
 end
