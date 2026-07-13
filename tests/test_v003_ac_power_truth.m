@@ -91,5 +91,48 @@ classdef test_v003_ac_power_truth < matlab.unittest.TestCase
             testCase.verifyTrue(contains(controllerText, ...
                 'pGridPseudoRaw = eaLegacy*iA + ebLegacy*iB + ecLegacy*iC;'));
         end
+
+        function testRecordedCasesMeetPhysicalPowerChecks(testCase)
+            repoRoot = fileparts(fileparts(mfilename('fullpath')));
+            summaryFile = fullfile(repoRoot,'results', ...
+                'physical_baseline_v003','ac_semantics', ...
+                'ac_semantics_summary.csv');
+            summary = readtable(summaryFile,TextType='string');
+            fixed = summary(summary.ac_voltage_mode >= 1,:);
+
+            blockTolerance = max(0.02*abs(fixed.Pgrid_block_W),20e3);
+            clarkeTolerance = max(0.005*abs(fixed.Pgrid_true_W),5e3);
+
+            testCase.verifyTrue(all(fixed.power_bound_pass));
+            testCase.verifyLessThanOrEqual( ...
+                abs(fixed.Pgrid_true_W-fixed.Pgrid_block_W),blockTolerance);
+            testCase.verifyLessThanOrEqual( ...
+                abs(fixed.Pgrid_true_W-fixed.Pgrid_clarke_W),clarkeTolerance);
+            testCase.verifyLessThan(max(abs(fixed.Vll_rms_V-10e3)),10.0);
+            testCase.verifyLessThan( ...
+                max(abs(fixed.Vphase_rms_V-10e3/sqrt(3))),10.0);
+            testCase.verifyLessThan(max(abs(fixed.vll_closure_rms_V)),1e-6);
+            testCase.verifyLessThan(max(abs(fixed.phase_zero_sum_rms_V)),1e-6);
+        end
+
+        function testVllConversionMatchesPhaseToGroundCrossCheck(testCase)
+            repoRoot = fileparts(fileparts(mfilename('fullpath')));
+            summaryFile = fullfile(repoRoot,'results', ...
+                'physical_baseline_v003','ac_semantics', ...
+                'ac_semantics_summary.csv');
+            summary = readtable(summaryFile,TextType='string');
+            a2 = summary(summary.case_id == "A2_vll_conversion_v001",:);
+            a3 = summary(summary.case_id == "A3_phase_to_ground_v001",:);
+
+            compared = {'Pgrid_true_W','Qgrid_true_var','Pgrid_clarke_W', ...
+                'iRefA_rms_A','iRefB_rms_A','iRefC_rms_A', ...
+                'iA_rms_A','iB_rms_A','iC_rms_A', ...
+                'FBSM_energy_drift_J','arm_raw_peak_A'};
+            a2Values = a2{1,compared};
+            a3Values = a3{1,compared};
+            scale = max(abs(a3Values),1.0);
+
+            testCase.verifyLessThan(max(abs(a2Values-a3Values)./scale),1e-9);
+        end
     end
 end

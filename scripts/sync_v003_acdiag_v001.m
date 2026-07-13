@@ -1,4 +1,4 @@
-function info = sync_v003_acdiag_v001(controllerVariant,saveModel)
+function info = sync_v003_acdiag_v001(controllerVariant,saveModel,modelName)
 %SYNC_V003_ACDIAG_V001 Hash-gated controller sync for AC diagnostics.
 
 if nargin < 1 || strlength(string(controllerVariant)) == 0
@@ -10,7 +10,10 @@ end
 
 scriptDir = fileparts(mfilename('fullpath'));
 repoRoot = fileparts(scriptDir);
-modelName = 'TFFMMC_fullMMC_ISOPDAB_v003_acdiag_v001';
+if nargin < 3 || strlength(string(modelName)) == 0
+    modelName = 'TFFMMC_fullMMC_ISOPDAB_v003_acdiag_v001';
+end
+modelName = char(string(modelName));
 modelFile = fullfile(repoRoot,'models',[modelName '.slx']);
 if strcmpi(controllerVariant,'frozen')
     controllerFile = fullfile(repoRoot,'controllers', ...
