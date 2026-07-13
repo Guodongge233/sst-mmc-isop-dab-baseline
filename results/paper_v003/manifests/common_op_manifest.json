@@ -1,0 +1,33 @@
+{
+  "schema": "v003_common_op_v1",
+  "generated_utc": "2026-07-13T05:19:26.193Z",
+  "git_sha": "55e92693eaf92a26fbc7acdbe20da5b06131cf7a",
+  "model": "TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline",
+  "model_sha256": "60381e929edb98c330d15219bc9a425ef81c0ebdbfdee2566db182ea27d91b97",
+  "controller_sha256": "4d054a98289d3115561bfa09d49946601bb9f6a06d36dc72b476bab758268fef",
+  "branch_time_s": 0.12,
+  "preview_start_s": 0.13,
+  "preview_enable": 0,
+  "snapshot_start_time_s": 0,
+  "snapshot_time_s": 0.12,
+  "xFinal_class": "Simulink.op.ModelOperatingPoint",
+  "elapsed_s": 2333.2605587,
+  "startup": {
+    "window_s": [
+      0,
+      0.12
+    ],
+    "raw_arm_current_peak_A": 2463.3617456361703,
+    "raw_arm_current_peak_time_s": 2E-6,
+    "raw_arm_current_peak_in_first_2ms_A": 2463.3617456361703,
+    "FBSM_min_V": 1019.9861396833071,
+    "FBSM_max_V": 1119.4099640617897,
+    "Vlv_min_V": 797.33772855051086,
+    "Vlv_max_V": 800,
+    "Vlv_pp_V": 2.6622714494891397,
+    "preview_enable_max": 0,
+    "preview_diagnostic_power_max_W": 0,
+    "last_dbg_time_s": 0.12
+  },
+  "common_op_sha256": "0fbb36422726c1040e97c7f87dfa850fe16bc2c6b3e6c393be53f2395db30b38"
+}
