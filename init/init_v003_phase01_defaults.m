@@ -1,0 +1,54 @@
+function cfg = init_v003_phase01_defaults()
+%INIT_V003_PHASE01_DEFAULTS Frozen v002 settings for fair Phase 0/1 cases.
+
+cfg = struct();
+cfg.V001_DabRampTime = 0.05;
+cfg.V001_MmcPmax = 8.0e6;
+cfg.V001_KphaseEnergy = 2.0;
+cfg.V001_KulEnergy2w = -0.22;
+cfg.V001_KulDc = 15.0;
+cfg.V001_ICircRefMax = 320.0;
+cfg.V001_KarmBal = 0.0;
+cfg.V001_fsDab = 1.5e3;
+cfg.V001_Circ100HzOptimizationEnable = 1.0;
+cfg.V001_DAB_PHASE_SIGN = 1.0;
+cfg.V001_DAB_SECONDARY_SHIFT = 0.0;
+cfg.V001_DAB_PHI_BIAS = 0.0;
+cfg.V001_MmcInnerMode = 1.0;
+cfg.V001_MpcLeqScale = 1.0;
+cfg.V001_MpcCandidateStepPu = 0.20;
+cfg.V001_TimeOffset = 0.0;
+
+cfg.FF_EnableMmcLongPreview = 0.0;
+cfg.FF_LongPreviewHorizon = 0.12;
+cfg.FF_TaskP0 = 0.0;
+cfg.FF_TaskP1 = 1.60e6;
+cfg.FF_TaskStart = 0.25;
+cfg.FF_TaskRamp = 0.10;
+cfg.FF_TaskStepTime = 0.30;
+cfg.FF_TaskStepWidth = 0.20;
+cfg.FF_TaskStepPower = 0.80e6;
+cfg.FF_VoltageMpcWeightV = 1.0;
+cfg.FF_VoltageMpcWeightP = 2.0;
+cfg.FF_VoltageMpcWeightPhi = 0.10;
+cfg.FF_VoltageMpcStep = 0.00020;
+cfg.FF_LvCapEstimate = 720e-6*24;
+cfg.FF_MvdcBufferCap = 4.0e-3;
+cfg.FF_MmcPowerPathGain = 0.72;
+cfg.FF_MmcExecutionHorizon = 0.04;
+
+% The physical load is independent of the forecast supplied to the MMC.
+cfg.V003_ActualP0 = 0.0;
+cfg.V003_ActualP1 = 1.60e6;
+cfg.V003_ActualStart = 0.25;
+cfg.V003_ActualRamp = 0.10;
+cfg.V003_ActualStepTime = 0.30;
+cfg.V003_ActualStepWidth = 0.20;
+cfg.V003_ActualStepPower = 0.80e6;
+cfg.V003_ActualPmax = 2.40e6;
+
+names = fieldnames(cfg);
+for k = 1:numel(names)
+    assignin('base',names{k},cfg.(names{k}));
+end
+end

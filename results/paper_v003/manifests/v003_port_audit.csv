@@ -1,0 +1,50 @@
+name,scope,size,unit,positive_direction_or_mapping,connected_block,status
+t,Input,1,s,simulation time,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/ctrl_clock,PASS
+iAP,Input,1,A,positive top-to-bottom by model contract,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+iAL,Input,1,A,positive top-to-bottom by model contract,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+iBP,Input,1,A,positive top-to-bottom by model contract,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+iBL,Input,1,A,positive top-to-bottom by model contract,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+iCP,Input,1,A,positive top-to-bottom by model contract,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+iCL,Input,1,A,positive top-to-bottom by model contract,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+ILoad,Input,1,A,positive from LVdc bus into CPL sensor,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Current Measurement,PASS
+VaP,Input,[1 22],V,measured polarity follows model sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+VaL,Input,[1 22],V,measured polarity follows model sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+VbP,Input,[1 22],V,measured polarity follows model sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+VbL,Input,[1 22],V,measured polarity follows model sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+VcP,Input,[1 22],V,measured polarity follows model sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+VcL,Input,[1 22],V,measured polarity follows model sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+Vpri,Input,[1 24],V,measured polarity follows model sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+Vdc,Input,[1 24],V,measured polarity follows model sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+VdcL,Input,[1 24],V,measured polarity follows model sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+IdcL,Input,[1 24],A,DAB transfer-inductor sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+Vabc,Input,[1 3],V,measured polarity follows model sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/From,PASS
+Iabc,Input,[1 3],A,three-phase current sensor orientation,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/From1,PASS
+PWMAP1,Output,[1 22],1,phase A upper arm left-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMAP2,Output,[1 22],1,phase A upper arm right-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMAP3,Output,[1 22],1,phase A upper arm left-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMAP4,Output,[1 22],1,phase A upper arm right-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMAL1,Output,[1 22],1,phase A lower arm left-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMAL2,Output,[1 22],1,phase A lower arm right-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMAL3,Output,[1 22],1,phase A lower arm left-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMAL4,Output,[1 22],1,phase A lower arm right-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMBP1,Output,[1 22],1,phase B upper arm left-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMBP2,Output,[1 22],1,phase B upper arm right-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMBP3,Output,[1 22],1,phase B upper arm left-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMBP4,Output,[1 22],1,phase B upper arm right-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMBL1,Output,[1 22],1,phase B lower arm left-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMBL2,Output,[1 22],1,phase B lower arm right-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMBL3,Output,[1 22],1,phase B lower arm left-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMBL4,Output,[1 22],1,phase B lower arm right-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMCP1,Output,[1 22],1,phase C upper arm left-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMCP2,Output,[1 22],1,phase C upper arm right-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMCP3,Output,[1 22],1,phase C upper arm left-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMCP4,Output,[1 22],1,phase C upper arm right-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMCL1,Output,[1 22],1,phase C lower arm left-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMCL2,Output,[1 22],1,phase C lower arm right-top switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMCL3,Output,[1 22],1,phase C lower arm left-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+PWMCL4,Output,[1 22],1,phase C lower arm right-bottom switch,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+DABPWM1,Output,[1 24],1,24-module DAB bridge group command; 1=gate on,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+DABPWM2,Output,[1 24],1,24-module DAB bridge group command; 1=gate on,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+DABPWM3,Output,[1 24],1,24-module DAB bridge group command; 1=gate on,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+DABPWM4,Output,[1 24],1,24-module DAB bridge group command; 1=gate on,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Solid-state Transformer,PASS
+DBG,Output,[80 1],1,diagnostic channels,TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Demux,PASS
