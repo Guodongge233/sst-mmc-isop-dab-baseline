@@ -1,0 +1,49 @@
+{
+  "schema": "v003_ac_measurement_semantics_v1",
+  "generated_utc": "2026-07-13T14:38:18.890Z",
+  "model_file": "C:\\Users\\Curx\\Documents\\DataCenter SST\\sst-v003\\models\\TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline.slx",
+  "model_sha256": "60381e929edb98c330d15219bc9a425ef81c0ebdbfdee2566db182ea27d91b97",
+  "source": {
+    "block_path": "TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Three-Phase Source",
+    "mask_type": "Three-Phase Source",
+    "source_type": "Three-Phase Source",
+    "source_type_parameter_exposed": false,
+    "Voltage": "10000",
+    "Voltage_numeric_Vrms": 10000,
+    "Voltage_prompt": "Phase-to-phase voltage (Vrms):",
+    "Voltage_semantics": "phase-to-phase RMS",
+    "InternalConnection": "Y",
+    "Frequency": "50"
+  },
+  "measurement": {
+    "block_path": "TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Three-Phase\nV-I Measurement",
+    "VoltageMeasurement": "phase-to-phase",
+    "CurrentMeasurement": "yes",
+    "LabelV": "Vabc",
+    "LabelI": "Iabc",
+    "output_order": [
+      "Vab",
+      "Vbc",
+      "Vca"
+    ]
+  },
+  "power_measurement": {
+    "block_path": "TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/Power Measurement\n(Three-Phase)",
+    "mask_type": "Power Measurement (Three-Phase)",
+    "F": "50",
+    "K": "1",
+    "Seq": "Positive",
+    "Ts": "1e-6"
+  },
+  "controller": {
+    "block_path": "TFFMMC_fullMMC_ISOPDAB_v003_phase01_baseline/MPC_PR_SPS_Controller",
+    "source_file": "C:\\Users\\Curx\\Documents\\DataCenter SST\\sst-v003\\controllers\\MPC_PR_DAB_Controller_v003_phase01_v002_baseline.m",
+    "source_sha256": "4d054a98289d3115561bfa09d49946601bb9f6a06d36dc72b476bab758268fef",
+    "assigns_raw_vabc_directly": true,
+    "uses_assigned_values_for_power": true,
+    "uses_assigned_values_for_current_reference": true
+  },
+  "Vabc_true_semantics": "[Vab,Vbc,Vca] instantaneous volts",
+  "controller_legacy_assumption": "[Va,Vb,Vc] phase-to-neutral volts",
+  "semantic_mismatch_confirmed": true
+}

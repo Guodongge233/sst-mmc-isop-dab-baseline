@@ -51,6 +51,22 @@ slprj/
 !results/paper_v003/switching_selected/*.csv
 !results/paper_v003/switching_selected/*.png
 
+# Physical-baseline v003 keeps compact evidence; full MAT files stay ignored.
+!results/physical_baseline_v003/
+!results/physical_baseline_v003/manifests/
+!results/physical_baseline_v003/manifests/*.json
+!results/physical_baseline_v003/manifests/*.txt
+!results/physical_baseline_v003/ac_semantics/
+!results/physical_baseline_v003/ac_semantics/*.csv
+!results/physical_baseline_v003/ac_semantics/*.png
+!results/physical_baseline_v003/ac_semantics/*.json
+!results/physical_baseline_v003/op_resume/
+!results/physical_baseline_v003/op_resume/*.csv
+!results/physical_baseline_v003/op_resume/*.png
+!results/physical_baseline_v003/op_resume/*.json
+!results/physical_baseline_v003/failures/
+!results/physical_baseline_v003/failures/*.json
+
 # OS / editor noise
 .DS_Store
 Thumbs.db
