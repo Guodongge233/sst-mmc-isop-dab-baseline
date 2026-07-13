@@ -1,4 +1,4 @@
-function result = run_v001_stage3_make_operating_point(stopTime, saveTag, dabControlMode, loadMode)
+function result = run_v001_stage3_make_operating_point(stopTime, saveTag, dabControlMode, loadMode, powerguiSampleTime)
 %RUN_V001_STAGE3_MAKE_OPERATING_POINT Save a fresh ModelOperatingPoint.
 if nargin < 1 || isempty(stopTime)
     stopTime = 0.20;
@@ -11,6 +11,9 @@ if nargin < 3 || isempty(dabControlMode)
 end
 if nargin < 4 || isempty(loadMode)
     loadMode = 'full';
+end
+if nargin < 5
+    powerguiSampleTime = [];
 end
 
 projectDir = fileparts(mfilename('fullpath'));
@@ -33,6 +36,13 @@ in = in.setModelParameter( ...
     'SaveFinalState','on', ...
     'FinalStateName','xFinal', ...
     'SaveOperatingPoint','on');
+if ~isempty(powerguiSampleTime)
+    pg = find_system(mdl,'LookUnderMasks','all','FollowLinks','on','Name','powergui');
+    if isempty(pg)
+        error('V001:OperatingPoint:MissingPowergui','Could not find powergui block.');
+    end
+    in = in.setBlockParameter(pg{1},'SampleTime',sprintf('%.12g',double(powerguiSampleTime(1))));
+end
 out = sim(in);
 elapsed = toc(simTic);
 xFinal = out.xFinal;
@@ -48,6 +58,11 @@ result.xFinal_class = class(xFinal);
 result.startTime = xFinal.startTime;
 result.snapshotTime = xFinal.snapshotTime;
 result.description = xFinal.description;
+if isempty(powerguiSampleTime)
+    result.PowerguiSampleTime = NaN;
+else
+    result.PowerguiSampleTime = double(powerguiSampleTime(1));
+end
 
 savePath = fullfile(projectDir,[saveTag '.mat']);
 save(savePath,'xFinal','elapsed','result');

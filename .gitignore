@@ -16,6 +16,23 @@ slprj/
 *.xlsx
 *.log
 
+# ForwardFeedback validation figures/tables are intentionally versioned.
+!results/
+!results/forwardfeedback/
+!results/forwardfeedback/*.csv
+!results/forwardfeedback/*.png
+!results/forwardfeedback/all_mpc/
+!results/forwardfeedback/all_mpc/ff_all_mpc_metrics_stop0p350.csv
+!results/forwardfeedback/all_mpc/ff_all_mpc_vs_frozen_noff_stop0p350.png
+!results/forwardfeedback/all_mpc/ff_all_mpc_vs_frozen_noff_stop0p350_internal.png
+!results/forwardfeedback/all_mpc/final_noff_vs_all_mpc_summary.csv
+!results/forwardfeedback/all_mpc/final_noff_vs_all_mpc_summary.png
+!results/forwardfeedback/all_mpc/v002_sameplant_ff_vs_noff_metrics.csv
+!results/forwardfeedback/all_mpc/v002_sameplant_ff_vs_noff_comparison.png
+!results/forwardfeedback/average_models/
+!results/forwardfeedback/average_models/separated_average_response_metrics.csv
+!results/forwardfeedback/average_models/separated_average_response.png
+
 # OS / editor noise
 .DS_Store
 Thumbs.db

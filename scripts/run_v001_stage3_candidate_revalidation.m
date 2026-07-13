@@ -31,8 +31,11 @@ if nargin < 8
     varOverride = struct();
 end
 timeOffset = 0.0;
+if isstruct(varOverride) && isfield(varOverride,'V001_TimeOffset')
+    timeOffset = double(varOverride.V001_TimeOffset(1));
+end
 initialState = [];
-localStopTime = stopTime;
+localStopTime = max(stopTime - timeOffset, min(stopTime,0.001));
 if ~isempty(initialStateFile)
     rawState = load(initialStateFile,'xFinal');
     initialState = rawState.xFinal;
@@ -40,7 +43,7 @@ end
 
 projectDir = fileparts(mfilename('fullpath'));
 mdl = 'TFFMMC_fullMMC_ISOPDAB_v001_stage3_candidate';
-sync_v001_stage3_candidate_controller(false);
+sync_v001_stage3_candidate_controller(~isempty(initialStateFile));
 
 if stageName == "stage2"
     init_v001_stage3_candidate_defaults('full');
@@ -62,6 +65,7 @@ try
         'StopTime', num2str(localStopTime), ...
         'SimulationMode', 'normal', ...
         'ReturnWorkspaceOutputs', 'on');
+    [in,powerguiOverrideApplied] = apply_v001_powergui_override(in,mdl,varOverride);
     [in,capOverrideApplied] = apply_v001_capacitance_override(in,mdl,capOverride);
     if ~isempty(initialStateFile)
         in = in.setVariable('v001InitialState',initialState);
@@ -83,6 +87,8 @@ try
     results.VarOverrideLabel = varOverrideApplied.label;
     results.VarOverrideApplied = varOverrideApplied.enabled;
     results.VarOverrideNames = varOverrideApplied.names;
+    results.PowerguiOverrideApplied = powerguiOverrideApplied.enabled;
+    results.PowerguiSampleTime = powerguiOverrideApplied.sampleTime;
     metricsFile = fullfile(projectDir,[saveTag '_metrics.mat']);
     save(metricsFile,'results');
     if saveOut
@@ -104,6 +110,25 @@ catch ME
     save(errorFile,'results');
     rethrow(ME);
 end
+end
+
+function [in,applied] = apply_v001_powergui_override(in,mdl,varOverride)
+applied = struct('enabled',false,'sampleTime',NaN);
+if ~(isstruct(varOverride) && isfield(varOverride,'FF_PowerguiSampleTime'))
+    return;
+end
+sampleTime = double(varOverride.FF_PowerguiSampleTime(1));
+if ~(isfinite(sampleTime) && sampleTime > 0.0)
+    error('V001:PowerguiOverride:InvalidValue', ...
+        'FF_PowerguiSampleTime must be a positive finite scalar.');
+end
+pg = find_system(mdl,'LookUnderMasks','all','FollowLinks','on','Name','powergui');
+if isempty(pg)
+    error('V001:PowerguiOverride:MissingPowergui','Could not find powergui block.');
+end
+in = in.setBlockParameter(pg{1},'SampleTime',sprintf('%.12g',sampleTime));
+applied.enabled = true;
+applied.sampleTime = sampleTime;
 end
 
 function [in,cap] = apply_v001_capacitance_override(in,mdl,capOverride)
@@ -180,6 +205,10 @@ if ~isstruct(varOverride)
 end
 
 allowed = [
+    "V001_MmcLoadFf"
+    "V001_KpLv"
+    "V001_KiLv"
+    "V001_TimeOffset"
     "V001_KarmBal"
     "V001_KphaseEnergy"
     "V001_KulEnergy2w"
@@ -190,6 +219,27 @@ allowed = [
     "V001_KlvFastDamping"
     "V001_LvdcFastDampingLimitPu"
     "V001_Circ100HzOptimizationEnable"
+    "FF_EnableMmcLongPreview"
+    "FF_EnableDabShortPreview"
+    "FF_LongPreviewHorizon"
+    "FF_ShortPreviewDelay"
+    "FF_MmcPreviewGain"
+    "FF_MmcPreviewPowerLimitPu"
+    "FF_DabShortPreviewGain"
+    "FF_DabShortPreviewLimitPu"
+    "FF_TaskP0"
+    "FF_TaskP1"
+    "FF_TaskStart"
+    "FF_TaskRamp"
+    "FF_TaskStepTime"
+    "FF_TaskStepWidth"
+    "FF_TaskStepPower"
+    "FF_VoltageMpcWeightV"
+    "FF_VoltageMpcWeightP"
+    "FF_VoltageMpcWeightPhi"
+    "FF_VoltageMpcStep"
+    "FF_LvCapEstimate"
+    "FF_PowerguiSampleTime"
     ];
 fields = string(fieldnames(varOverride));
 if isempty(fields)
@@ -203,6 +253,9 @@ for idx = 1:numel(fields)
             'Variable override %s is not allowed for v001 revalidation.',name);
     end
     value = varOverride.(char(name));
+    if name == "FF_PowerguiSampleTime"
+        continue;
+    end
     if ~isnumeric(value) || isempty(value) || ~isfinite(value(1))
         error('V001:VariableOverride:InvalidValue', ...
             'Variable override %s must be a finite numeric scalar.',name);
