@@ -1,0 +1,32 @@
+{
+  "VdcRefTask": {
+    "name": "VdcRefTask",
+    "occurrences": 2,
+    "classification": "diagnostic_only_DBG57",
+    "enters_control_law": false
+  },
+  "pMmcPreview": {
+    "name": "pMmcPreview",
+    "occurrences": 2,
+    "classification": "diagnostic_only_DBG56",
+    "enters_control_law": false
+  },
+  "actual_preview_state": "eMmcPreviewTarget",
+  "actual_preview_call": true,
+  "energy_target_limit_J": 60000,
+  "energy_target_limit_basis": "no traceable derivation in repository",
+  "energy_allocation_coefficient": 0.8,
+  "energy_allocation_basis": "no traceable derivation in repository",
+  "tau_grid_s": 0.037,
+  "tau_grid_basis": "no identification artifact in repository",
+  "power_path_gain": 0.72,
+  "power_path_gain_basis": "no identification artifact in repository",
+  "execution_horizon_s": 0.04,
+  "execution_horizon_basis": "no identification artifact in repository",
+  "preview_horizon_s": 0.12,
+  "preview_horizon_basis": "scenario setting only; not identified",
+  "dab_candidate_updates_per_switch_period": 13.333333333333334,
+  "dab_phi_updates_mid_cycle": true,
+  "pCmdSatRatio_complete": false,
+  "pCmdSatRatio_gap": "Only pModel>Pmax*pwmStage is counted; negative, phi-slew, module and bidirectional saturation are omitted."
+}

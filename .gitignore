@@ -33,6 +33,24 @@ slprj/
 !results/forwardfeedback/average_models/separated_average_response_metrics.csv
 !results/forwardfeedback/average_models/separated_average_response.png
 
+# Paper v003 keeps small manifests, tables, plots, and failure records.
+# Operating points and full simulation MAT files remain ignored.
+!results/paper_v003/
+!results/paper_v003/manifests/
+!results/paper_v003/manifests/*.json
+!results/paper_v003/manifests/*.csv
+!results/paper_v003/manifests/*.txt
+!results/paper_v003/tables/
+!results/paper_v003/tables/*.csv
+!results/paper_v003/figures/
+!results/paper_v003/figures/*.png
+!results/paper_v003/failures/
+!results/paper_v003/failures/*.json
+!results/paper_v003/switching_selected/
+!results/paper_v003/switching_selected/*.json
+!results/paper_v003/switching_selected/*.csv
+!results/paper_v003/switching_selected/*.png
+
 # OS / editor noise
 .DS_Store
 Thumbs.db
