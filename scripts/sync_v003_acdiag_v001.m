@@ -22,7 +22,7 @@ if strcmpi(controllerVariant,'frozen')
 else
     controllerFile = fullfile(repoRoot,'controllers', ...
         'MPC_PR_DAB_Controller_v003_acdiag_v001.m');
-    dbgSize = '[180 1]';
+    dbgSize = '[183 1]';
 end
 
 load_system(modelFile);
@@ -89,8 +89,12 @@ for k = 1:numel(names)
     data = find(chart,'-isa','Stateflow.Data','Name',names{k});
     assert(numel(data) == 1,'V003:ACSync:DataCount', ...
         'Expected one %s data object named %s.',scope,names{k});
-    data.Scope = scope;
-    data.Props.Array.Size = sizeText;
+    if ~strcmp(data.Scope,scope)
+        data.Scope = scope;
+    end
+    if ~strcmp(data.Props.Array.Size,sizeText)
+        data.Props.Array.Size = sizeText;
+    end
 end
 end
 
@@ -102,15 +106,21 @@ if isempty(data)
 end
 assert(numel(data) == 1,'V003:ACSync:ParameterCount', ...
     'Expected one parameter named %s.',name);
-data.Scope = 'Parameter';
-data.Props.Array.Size = sizeText;
+if ~strcmp(data.Scope,'Parameter')
+    data.Scope = 'Parameter';
+end
+if ~strcmp(data.Props.Array.Size,sizeText)
+    data.Props.Array.Size = sizeText;
+end
 end
 
 function set_chart_data_type(chart,name,typeText)
 data = find(chart,'-isa','Stateflow.Data','Name',name);
 assert(numel(data) == 1,'V003:ACSync:DataTypeCount', ...
     'Expected one data object named %s.',name);
-data.DataType = typeText;
+if ~strcmp(data.DataType,typeText)
+    data.DataType = typeText;
+end
 end
 
 function remove_chart_parameter(chart,name)
@@ -123,6 +133,8 @@ end
 end
 
 function hash = sha256_text(value)
+value = strrep(value,sprintf('\r\n'),sprintf('\n'));
+value = strrep(value,sprintf('\r'),sprintf('\n'));
 md = java.security.MessageDigest.getInstance('SHA-256');
 bytes = unicode2native(value,'UTF-8');
 md.update(typecast(uint8(bytes),'int8'));

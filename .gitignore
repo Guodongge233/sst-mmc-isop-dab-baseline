@@ -64,6 +64,7 @@ slprj/
 !results/physical_baseline_v003/op_resume/*.csv
 !results/physical_baseline_v003/op_resume/*.png
 !results/physical_baseline_v003/op_resume/*.json
+/results/physical_baseline_v003/op_resume_smoke/
 !results/physical_baseline_v003/failures/
 !results/physical_baseline_v003/failures/*.json
 

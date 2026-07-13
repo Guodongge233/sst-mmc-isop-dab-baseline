@@ -67,7 +67,7 @@ DABPWM1 = zeros(1,Ndab);
 DABPWM2 = zeros(1,Ndab);
 DABPWM3 = zeros(1,Ndab);
 DABPWM4 = zeros(1,Ndab);
-DBG = zeros(180,1);
+DBG = zeros(183,1);
 
 vaP = vec_fixed(VaP,Nmmc,VcapNom);
 vaL = vec_fixed(VaL,Nmmc,VcapNom);
@@ -157,7 +157,7 @@ iC = iC - iZero;
 pGridPseudoRaw = eaLegacy*iA + ebLegacy*iB + ecLegacy*iC;
 pGridTrue = ea*iA + eb*iB + ec*iC;
 [pGridClarke,qGridTrue] = instantaneous_pq_abc(ea,eb,ec,iA,iB,iC);
-[vllRmsEst,vphaseRmsEst,ilineRmsEst,pfEst,acFilterTime] = ...
+[vllRmsEst,vphaseRmsEst,ilineRmsEst,pfEst,acFilterTime,acFilterState] = ...
     ac_truth_filter(tAbs,ea,eb,ec,iA,iB,iC,pGridTrue,qGridTrue);
 
 pLoadMeasured = max(real(ILoad),0.0)*mean_abs(vlv,800.0);
@@ -212,7 +212,7 @@ thC = theta + 2.0*pi/3.0;
 iCircRefA = limit_scalar(KphaseEnergy*(ePhA - ePh0) + KulEnergy2w*(vAPavg - vALavg)*sin(2.0*thA), -ICircRefMax, ICircRefMax);
 iCircRefB = limit_scalar(KphaseEnergy*(ePhB - ePh0) + KulEnergy2w*(vBPavg - vBLavg)*sin(2.0*thB), -ICircRefMax, ICircRefMax);
 iCircRefC = limit_scalar(KphaseEnergy*(ePhC - ePh0) + KulEnergy2w*(vCPavg - vCLavg)*sin(2.0*thC), -ICircRefMax, ICircRefMax);
-[vCircA,vCircB,vCircC,circFilterTime] = circ_pr_2w( ...
+[vCircA,vCircB,vCircC,circFilterTime,circFilterState] = circ_pr_2w( ...
     tAbs,theta,iCircA,iCircB,iCircC,iCircRefA,iCircRefB,iCircRefC, ...
     Kcirc,KcircR2,VhalfRef);
 
@@ -424,6 +424,12 @@ DBG(169) = pack_binary_vector(DABPWM4,24);
 DBG(170) = pGridTrue - pGridClarke;
 DBG(171) = ea + eb + ec;
 DBG(172) = iA + iB + iC;
+for k = 1:6
+    DBG(172+k) = circFilterState(k);
+end
+for k = 1:5
+    DBG(178+k) = acFilterState(k);
+end
 end
 
 function y = dot_vec(a,b,n)
@@ -775,7 +781,7 @@ p = 1.5*(vAlpha*iAlpha + vBeta*iBeta);
 q = 1.5*(vBeta*iAlpha - vAlpha*iBeta);
 end
 
-function [vllRms,vphaseRms,ilineRms,pf,tState] = ac_truth_filter(t,va,vb,vc,ia,ib,ic,p,q)
+function [vllRms,vphaseRms,ilineRms,pf,tState,stateDbg] = ac_truth_filter(t,va,vb,vc,ia,ib,ic,p,q)
 persistent vllSqFilt vphaseSqFilt ilineSqFilt pFilt qFilt tLast
 vab = va - vb;
 vbc = vb - vc;
@@ -814,6 +820,7 @@ ilineRms = sqrt(max(ilineSqFilt,0.0));
 pf = pFilt/max(sqrt(pFilt*pFilt + qFilt*qFilt),1.0);
 tLast = t;
 tState = tLast;
+stateDbg = [vllSqFilt vphaseSqFilt ilineSqFilt pFilt qFilt];
 end
 
 function packed = pack_binary_vector(x,n)
@@ -946,7 +953,7 @@ function v = upper_lower_dc_bias(vUpper,vLower,KulDc,Vhalf)
 v = limit_scalar(KulDc*(vUpper - vLower), -0.25*Vhalf, 0.25*Vhalf);
 end
 
-function [vA,vB,vC,tState] = circ_pr_2w(t,theta,iA,iB,iC,iAref,iBref,iCref,Kp,Kr,Vhalf)
+function [vA,vB,vC,tState,stateDbg] = circ_pr_2w(t,theta,iA,iB,iC,iAref,iBref,iCref,Kp,Kr,Vhalf)
 persistent tLast xAc xAs xBc xBs xCc xCs
 if isempty(tLast) || t < 1e-12
     tLast = t;
@@ -974,6 +981,7 @@ vB = limit_scalar(Kp*eB + Kr*(xBc*c2 + xBs*s2), -0.35*Vhalf, 0.35*Vhalf);
 vC = limit_scalar(Kp*eC + Kr*(xCc*c2 + xCs*s2), -0.35*Vhalf, 0.35*Vhalf);
 tLast = t;
 tState = tLast;
+stateDbg = [xAc xAs xBc xBs xCc xCs];
 end
 
 function [g1,g2,g3,g4] = fbsm_gates(s)
