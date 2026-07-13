@@ -1,5 +1,5 @@
 function sync_v002_all_mpc_controller(saveModel,mdl,controllerFile)
-%SYNC_V002_ALL_MPC_CONTROLLER Sync the integrator-free MPC controller.
+%SYNC_V002_ALL_MPC_CONTROLLER Sync and enforce the PI-free MPC controller.
 if nargin < 1
     saveModel = false;
 end

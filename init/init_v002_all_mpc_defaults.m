@@ -1,5 +1,5 @@
 function init_v002_all_mpc_defaults(loadMode)
-%INIT_V002_ALL_MPC_DEFAULTS Defaults for the integrator-free MPC controller.
+%INIT_V002_ALL_MPC_DEFAULTS Defaults for the PI-free MPC controller.
 % loadMode: 'off' keeps CPL disabled; 'full' enables 2.4 MW CPL ramp.
 if nargin < 1
     loadMode = 'full';

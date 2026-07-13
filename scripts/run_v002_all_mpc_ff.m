@@ -1,5 +1,5 @@
-function [results,data] = run_v002_all_mpc_ff(forceRun,stopTime,useOperatingPoint)
-%RUN_V002_ALL_MPC_FF Run one all-MPC MMC-preview validation case.
+function [results,data] = run_v002_all_mpc_ff(forceRun,stopTime,useOperatingPoint,previewEnable,caseTag)
+%RUN_V002_ALL_MPC_FF Run one all-MPC case with preview enabled or disabled.
 if nargin < 1 || isempty(forceRun)
     forceRun = true;
 end
@@ -9,6 +9,18 @@ end
 if nargin < 3 || isempty(useOperatingPoint)
     useOperatingPoint = true;
 end
+if nargin < 4 || isempty(previewEnable)
+    previewEnable = 1.0;
+end
+previewEnable = double(previewEnable >= 0.5);
+if nargin < 5 || strlength(string(caseTag)) == 0
+    if previewEnable >= 0.5
+        caseTag = 'ff';
+    else
+        caseTag = 'noff_sameplant';
+    end
+end
+caseTag = char(string(caseTag));
 
 scriptDir = fileparts(mfilename('fullpath'));
 repoRoot = fileparts(scriptDir);
@@ -20,23 +32,27 @@ if ~exist(outDir,'dir')
     mkdir(outDir);
 end
 stopTag = strrep(sprintf('%.3f',stopTime),'.','p');
-dataFile = fullfile(outDir,['ff_all_mpc_stop' stopTag '.mat']);
+artifactPrefix = [caseTag '_all_mpc'];
+dataFile = fullfile(outDir,[artifactPrefix '_stop' stopTag '.mat']);
 
 if forceRun || ~exist(dataFile,'file')
     if ~exist(modelFile,'file')
         error('AllMPC:MissingModel','Missing model: %s',modelFile);
     end
     init_v002_all_mpc_defaults('full');
-    opFile = fullfile(outDir,'v002_all_mpc_op_0p200.mat');
-    hasOperatingPoint = useOperatingPoint && exist(opFile,'file');
-    if ~hasOperatingPoint
-        sync_v002_all_mpc_controller(true,mdl);
+    % Always re-sync the chart. This also enforces the hard PI-free contract.
+    sync_v002_all_mpc_controller(false,mdl);
+    if strcmp(caseTag,'ff')
+        opFile = fullfile(outDir,'v002_all_mpc_op_0p200.mat');
+    else
+        opFile = fullfile(outDir,['v002_all_mpc_' caseTag '_op_0p200.mat']);
     end
+    hasOperatingPoint = useOperatingPoint && exist(opFile,'file');
 
     in = Simulink.SimulationInput(mdl);
     in = in.setModelParameter('StopTime',num2str(stopTime), ...
         'SimulationMode','normal','ReturnWorkspaceOutputs','on');
-    in = in.setVariable('FF_EnableMmcLongPreview',1.0);
+    in = in.setVariable('FF_EnableMmcLongPreview',previewEnable);
     in = in.setVariable('FF_LongPreviewHorizon',0.12);
     in = in.setVariable('V001_TimeOffset',0.0);
     if hasOperatingPoint
@@ -49,7 +65,7 @@ if forceRun || ~exist(dataFile,'file')
     simTic = tic;
     out = sim(in);
     elapsed = toc(simTic);
-    [results,data] = extract_result(out,stopTime,elapsed);
+    [results,data] = extract_result(out,stopTime,elapsed,previewEnable,caseTag);
     results.FBSM_C0_F = 1.8e-3;
     results.DAB_primary_C1_F = 720e-6;
     results.DAB_secondary_C2_F = 720e-6;
@@ -64,13 +80,18 @@ end
 results.failure_class = classify_result(results);
 
 writetable(struct2table(results),fullfile(outDir, ...
-    ['ff_all_mpc_metrics_stop' stopTag '.csv']));
+    [artifactPrefix '_metrics_stop' stopTag '.csv']));
+if strcmp(caseTag,'ff')
+    plotName = ['ff_all_mpc_vs_frozen_noff_stop' stopTag '.png'];
+else
+    plotName = [artifactPrefix '_result_stop' stopTag '.png'];
+end
 plot_result(data,results,fullfile(outDir, ...
-    ['ff_all_mpc_vs_frozen_noff_stop' stopTag '.png']));
+    plotName));
 disp(struct2table(results));
 end
 
-function [results,data] = extract_result(out,stopTime,elapsed)
+function [results,data] = extract_result(out,stopTime,elapsed,previewEnable,caseTag)
 [tVlv,Vlv] = logged_vector(out,'log_Vlv');
 [tDbg,dbg] = logged_matrix(out,'log_DBG');
 VdcBus = pick_channel(dbg,1);
@@ -97,6 +118,7 @@ data.IcircPeak = pick_channel(dbg,18);
 data.PgridMeasured = pick_channel(dbg,72);
 data.MmcPowerPathGain = pick_channel(dbg,64);
 data.MmcExecutionHorizon = pick_channel(dbg,50);
+data.VdcRefTask = pick_channel(dbg,57);
 
 idxV = tVlv >= 0.20;
 idx = tDbg >= 0.20;
@@ -134,11 +156,12 @@ phiSat = pick_channel(dbg,36);
 pCmdSat = pick_channel(dbg,37);
 
 results = struct();
-results.case = 'v002_all_mpc_mmc_preview_ff';
+results.case = ['v002_all_mpc_' caseTag];
 results.DAB = 'on, LV-voltage FCS-MPC';
 results.StopTime = stopTime;
 results.elapsed_sec = elapsed;
 results.PI_active_paths = 0.0;
+results.Preview_enable = previewEnable;
 results.VdcBus_mean = mean(VdcBus(idx));
 results.VdcBus_pp = peak_to_peak(VdcBus(idx));
 results.VdcBus_min = min(VdcBus(idx));
@@ -191,6 +214,7 @@ results.P_grid_to_MMC_mean = mean(data.Pgrid(idxSteady));
 results.task_energy_reserve_error_peak = max(abs(data.EreserveError(idx)));
 results.Mmc_power_path_gain = mean(data.MmcPowerPathGain(idx));
 results.Mmc_execution_horizon_ms = 1.0e3*mean(data.MmcExecutionHorizon(idx));
+results.VdcRefTask_max = max(data.VdcRefTask(idx));
 results.failure_class = classify_result(results);
 end
 
@@ -207,12 +231,16 @@ elseif results.Vpri_min < 0.7*833.0 || results.Vpri_max > 1.3*833.0
     failureClass = 'Vpri outside 0.7..1.3 pu';
 elseif results.phi_saturation_ratio > 0.10 || results.Pcmd_sat_ratio > 0.10
     failureClass = 'DAB saturation ratio above 10%';
-elseif results.Vlv_pp_load_window >= 13.921
+elseif results.Preview_enable >= 0.5 && results.Vlv_pp_load_window >= 13.921
     failureClass = 'all-MPC FF not better than frozen no-FF';
 elseif results.Vlv_pp > 32.0 || results.FBSM_full_window_max > 1.1*1097.0
     failureClass = 'regulated load pass; DAB switching-start and FBSM precharge transients pending';
 else
-    failureClass = 'all-MPC FF pass';
+    if results.Preview_enable >= 0.5
+        failureClass = 'all-MPC FF pass';
+    else
+        failureClass = 'same-plant no-FF regulated pass';
+    end
 end
 end
 
@@ -221,7 +249,7 @@ fig = figure('Visible','off','Color','w','Position',[100 100 1380 930]);
 tiledlayout(fig,2,2,'Padding','compact','TileSpacing','compact');
 
 nexttile; hold on; grid on;
-plot(data.tVlv,data.Vlv,'b','LineWidth',1.0,'DisplayName','all-MPC + MMC preview');
+plot(data.tVlv,data.Vlv,'b','LineWidth',1.0,'DisplayName',results.case);
 yline(800,'k--','800 V');
 yline(791.19,'Color',[0.75 0.20 0.20],'LineStyle',':', ...
     'Label','frozen no-FF min');

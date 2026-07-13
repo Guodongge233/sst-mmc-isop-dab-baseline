@@ -17,6 +17,7 @@ results.Vlv_mean_load_window = mean(data.Vlv(idxLoad));
 results.Vlv_pp_load_window = max(data.Vlv(idxLoad)) - min(data.Vlv(idxLoad));
 results.Vlv_min_load_window = min(data.Vlv(idxLoad));
 results.Vlv_max_load_window = max(data.Vlv(idxLoad));
+results.Preview_enable = 1.0;
 idxFull = data.t >= 0.20;
 results.FBSM_full_window_min = min(data.VcapMin(idxFull));
 results.FBSM_full_window_max = max(data.VcapMax(idxFull));
