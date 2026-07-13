@@ -1,0 +1,6 @@
+{
+  "case_id": "B0_no_preview_mpc",
+  "failure_class": "FBSM outside nominal +/-10%; raw arm current above 1.2 kA",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/paper_v003/switching_selected/B0_no_preview_mpc_metrics.csv",
+  "common_op_sha256": "0fbb36422726c1040e97c7f87dfa850fe16bc2c6b3e6c393be53f2395db30b38"
+}
