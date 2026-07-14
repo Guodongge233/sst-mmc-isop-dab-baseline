@@ -68,6 +68,13 @@ slprj/
 !results/physical_baseline_v003/failures/
 !results/physical_baseline_v003/failures/*.json
 
+# Repaired v003 keeps compact continuous-run evidence; full MAT files stay ignored.
+!results/repaired_v003/
+!results/repaired_v003/**/
+!results/repaired_v003/**/*.json
+!results/repaired_v003/**/*.csv
+!results/repaired_v003/**/*.png
+
 # OS / editor noise
 .DS_Store
 Thumbs.db

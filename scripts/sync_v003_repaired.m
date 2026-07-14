@@ -1,0 +1,131 @@
+function info = sync_v003_repaired(saveModel,modelName)
+%SYNC_V003_REPAIRED Hash-gated repaired production controller sync.
+
+if nargin < 1
+    saveModel = false;
+end
+
+scriptDir = fileparts(mfilename('fullpath'));
+repoRoot = fileparts(scriptDir);
+if nargin < 2 || strlength(string(modelName)) == 0
+    modelName = 'TFFMMC_fullMMC_ISOPDAB_v003_repaired';
+end
+modelName = char(string(modelName));
+modelFile = fullfile(repoRoot,'models',[modelName '.slx']);
+controllerFile = fullfile(repoRoot,'controllers','SST_Controller_v003_repaired.m');
+dbgSize = '[256 1]';
+
+load_system(modelFile);
+rt = sfroot;
+chart = find(rt,'-isa','Stateflow.EMChart', ...
+    'Path',[modelName '/MPC_PR_SPS_Controller']);
+assert(numel(chart) == 1,'V003:ACSync:ControllerChart', ...
+    'Expected one controller chart.');
+
+controllerText = fileread(controllerFile);
+sourceTextHash = sha256_text(controllerText);
+chartTextHashBefore = sha256_text(chart.Script);
+rewritten = ~strcmp(sourceTextHash,chartTextHashBefore);
+if rewritten
+    chart.Script = controllerText;
+end
+
+set_chart_data_size(chart,{'t','iAP','iAL','iBP','iBL','iCP','iCL','ILoad'}, ...
+    'Input','1');
+set_chart_data_size(chart,{'VaP','VaL','VbP','VbL','VcP','VcL'}, ...
+    'Input','[1 22]');
+set_chart_data_size(chart,{'Vpri','Vdc','VdcL','IdcL'}, ...
+    'Input','[1 24]');
+set_chart_data_size(chart,{'Vabc','Iabc'},'Input','[1 3]');
+set_chart_data_size(chart,{ ...
+    'PWMAP1','PWMAP2','PWMAP3','PWMAP4','PWMAL1','PWMAL2','PWMAL3','PWMAL4', ...
+    'PWMBP1','PWMBP2','PWMBP3','PWMBP4','PWMBL1','PWMBL2','PWMBL3','PWMBL4', ...
+    'PWMCP1','PWMCP2','PWMCP3','PWMCP4','PWMCL1','PWMCL2','PWMCL3','PWMCL4'}, ...
+    'Output','[1 22]');
+set_chart_data_size(chart,{'DABPWM1','DABPWM2','DABPWM3','DABPWM4'}, ...
+    'Output','[1 24]');
+set_chart_data_size(chart,{'DBG'},'Output',dbgSize);
+set_chart_data_type(chart,'DBG','double');
+
+ensure_chart_parameter(chart,'V003_TaskPreviewEnable','1');
+set_chart_data_type(chart,'V003_TaskPreviewEnable','double');
+remove_chart_parameter(chart,'V003_AcVoltageMode');
+remove_chart_parameter(chart,'FF_EnableMmcLongPreview');
+
+chartTextHashAfter = sha256_text(chart.Script);
+assert(strcmp(sourceTextHash,chartTextHashAfter), ...
+    'V003:ACSync:HashMismatch','Controller chart hash differs after sync.');
+if saveModel
+    save_system(modelName);
+end
+
+info = struct();
+info.model = modelName;
+info.model_file = modelFile;
+info.controller_variant = 'repaired-production';
+info.controller_file = controllerFile;
+info.controller_file_sha256 = v003_sha256_file(controllerFile);
+info.source_text_sha256 = sourceTextHash;
+info.chart_text_sha256_before = chartTextHashBefore;
+info.chart_text_sha256_after = chartTextHashAfter;
+info.chart_rewritten = rewritten;
+info.model_saved = logical(saveModel);
+end
+
+function set_chart_data_size(chart,names,scope,sizeText)
+for k = 1:numel(names)
+    data = find(chart,'-isa','Stateflow.Data','Name',names{k});
+    assert(numel(data) == 1,'V003:ACSync:DataCount', ...
+        'Expected one %s data object named %s.',scope,names{k});
+    if ~strcmp(data.Scope,scope)
+        data.Scope = scope;
+    end
+    if ~strcmp(data.Props.Array.Size,sizeText)
+        data.Props.Array.Size = sizeText;
+    end
+end
+end
+
+function ensure_chart_parameter(chart,name,sizeText)
+data = find(chart,'-isa','Stateflow.Data','Name',name);
+if isempty(data)
+    data = Stateflow.Data(chart);
+    data.Name = name;
+end
+assert(numel(data) == 1,'V003:ACSync:ParameterCount', ...
+    'Expected one parameter named %s.',name);
+if ~strcmp(data.Scope,'Parameter')
+    data.Scope = 'Parameter';
+end
+if ~strcmp(data.Props.Array.Size,sizeText)
+    data.Props.Array.Size = sizeText;
+end
+end
+
+function set_chart_data_type(chart,name,typeText)
+data = find(chart,'-isa','Stateflow.Data','Name',name);
+assert(numel(data) == 1,'V003:ACSync:DataTypeCount', ...
+    'Expected one data object named %s.',name);
+if ~strcmp(data.DataType,typeText)
+    data.DataType = typeText;
+end
+end
+
+function remove_chart_parameter(chart,name)
+data = find(chart,'-isa','Stateflow.Data','Name',name);
+for k = 1:numel(data)
+    if strcmp(data(k).Scope,'Parameter')
+        delete(data(k));
+    end
+end
+end
+
+function hash = sha256_text(value)
+value = strrep(value,sprintf('\r\n'),sprintf('\n'));
+value = strrep(value,sprintf('\r'),sprintf('\n'));
+md = java.security.MessageDigest.getInstance('SHA-256');
+bytes = unicode2native(value,'UTF-8');
+md.update(typecast(uint8(bytes),'int8'));
+digest = typecast(md.digest(),'uint8');
+hash = lower(reshape(dec2hex(digest,2).',1,[]));
+end
