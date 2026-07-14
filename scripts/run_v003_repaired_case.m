@@ -41,6 +41,7 @@ matFile = fullfile(outDir,[caseConfig.id '.mat']);
 metricsFile = fullfile(outDir,[caseConfig.id '_metrics.csv']);
 manifestFile = fullfile(outDir,[caseConfig.id '_manifest.json']);
 failureFile = fullfile(outDir,[caseConfig.id '_failure.json']);
+startupTraceFile = fullfile(outDir,[caseConfig.id '_startup_trace.csv']);
 
 manifest = struct();
 manifest.schema = 'v003_repaired_continuous_case_v1';
@@ -57,9 +58,11 @@ manifest.initializer_sha256 = v003_sha256_file(plant.initializerFile);
 manifest.chart_text_sha256 = syncInfo.chart_text_sha256_after;
 manifest.runtime_s = elapsed;
 manifest.result = result;
+manifest.startup_trace_csv = strrep(startupTraceFile,'\','/');
 
 save(matFile,'result','data','manifest','-v7.3');
 writetable(struct2table(result,'AsArray',true),metricsFile);
+write_startup_trace(startupTraceFile,data);
 write_json(manifestFile,manifest);
 if result.pass
     if exist(failureFile,'file') == 2
@@ -107,6 +110,7 @@ end
 end
 
 function [result,data] = compute_metrics(out,cfg,plant,elapsed)
+limits = v003_repaired_constraints();
 [tDbg,dbg] = v003_logged_signal(out,'log_DBG');
 [tPblock,pBlock] = v003_logged_signal(out,'log_Pgrid_block');
 [tQblock,qBlock] = v003_logged_signal(out,'log_Qgrid_block');
@@ -146,6 +150,14 @@ for k = 1:numel(armNames)
 end
 armEnvelope = max(abs(arm),[],2);
 [rawPeak,rawIndex] = max(armEnvelope);
+startupState = dbg(:,184);
+breakerCmd = dbg(:,185);
+closeIndex = find(breakerCmd >= 0.5,1,'first');
+if isempty(closeIndex)
+    breakerCloseTime = -1.0;
+else
+    breakerCloseTime = tDbg(closeIndex);
+end
 
 result = struct();
 result.case_id = string(cfg.id);
@@ -170,12 +182,24 @@ result.P_clarke_agreement_pass = pClarkePass;
 result.PF_bound_pass = pfPass;
 result.arm_current_raw_peak_A = rawPeak;
 result.arm_current_raw_peak_time_s = tArm(rawIndex);
+result.startup_state_final = startupState(end);
+result.breaker_closed = max(breakerCmd) >= 0.5;
+result.breaker_close_time_s = breakerCloseTime;
+result.arm_voltage_match_error_min_V = min(dbg(:,188));
+result.arm_voltage_match_error_at_close_V = value_at_index(dbg(:,188),closeIndex,-1.0);
+result.modulation_ramp_final = dbg(end,186);
+result.current_reference_ramp_final = dbg(end,187);
+result.startup_limit_active_fraction = mean(dbg(:,191) >= 0.5);
+result.startup_current_pass = rawPeak <= limits.arm_current_raw_limit_A;
 result.ac_truth_pass = boundPass && pfPass && pBlockPass && pClarkePass;
-result.pass = result.ac_truth_pass;
+result.pass = result.ac_truth_pass && ...
+    (~startsWith(string(cfg.id),"W2_") || result.startup_current_pass);
 if result.pass
     result.failure_class = "none";
-else
+elseif ~result.ac_truth_pass
     result.failure_class = "AC truth assertion";
+else
+    result.failure_class = "startup raw arm current above 1.2 kA";
 end
 
 keepDbg = downsample_indices(numel(tDbg),20000);
@@ -187,6 +211,14 @@ data.tArm = tArm(keepArm);
 data.arm = arm(keepArm,:);
 data.armEnvelope = armEnvelope(keepArm);
 data.Vll_nominal_V = plant.Vll_rms_V;
+end
+
+function value = value_at_index(x,index,fallback)
+if isempty(index)
+    value = fallback;
+else
+    value = x(index);
+end
 end
 
 function idx = downsample_indices(n,maxPoints)
@@ -201,4 +233,27 @@ if fid < 0
 end
 cleanup = onCleanup(@() fclose(fid));
 fprintf(fid,'%s\n',jsonencode(value,'PrettyPrint',true));
+end
+
+function write_startup_trace(fileName,data)
+t = data.t;
+arm = interp1(data.tArm,data.arm,t,'previous','extrap');
+dbg = data.dbg;
+trace = table(t,dbg(:,84),dbg(:,85),dbg(:,86), ...
+    dbg(:,81),dbg(:,82),dbg(:,83),dbg(:,21),dbg(:,22),dbg(:,23), ...
+    arm(:,1),arm(:,2),arm(:,3),arm(:,4),arm(:,5),arm(:,6), ...
+    dbg(:,103),dbg(:,104),dbg(:,105),dbg(:,106),dbg(:,107),dbg(:,108), ...
+    dbg(:,193),dbg(:,194),dbg(:,195),dbg(:,196),dbg(:,197),dbg(:,198), ...
+    dbg(:,97),dbg(:,98),dbg(:,99),dbg(:,100),dbg(:,101),dbg(:,102), ...
+    dbg(:,184),dbg(:,185),dbg(:,186),dbg(:,187),dbg(:,188),dbg(:,191), ...
+    'VariableNames',{'time_s','Va_V','Vb_V','Vc_V', ...
+    'Vab_V','Vbc_V','Vca_V','iA_A','iB_A','iC_A', ...
+    'iAP_A','iAL_A','iBP_A','iBL_A','iCP_A','iCL_A', ...
+    'vArmRefAP_V','vArmRefAL_V','vArmRefBP_V','vArmRefBL_V', ...
+    'vArmRefCP_V','vArmRefCL_V','vInsertedAP_V','vInsertedAL_V', ...
+    'vInsertedBP_V','vInsertedBL_V','vInsertedCP_V','vInsertedCL_V', ...
+    'nAP','nAL','nBP','nBL','nCP','nCL','startupState', ...
+    'breakerCmd','modulationRamp','currentRefRamp', ...
+    'armVoltageMismatch_V','limitActive'});
+writetable(trace,fileName);
 end

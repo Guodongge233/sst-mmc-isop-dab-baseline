@@ -44,6 +44,7 @@ set_chart_data_size(chart,{ ...
     'Output','[1 22]');
 set_chart_data_size(chart,{'DABPWM1','DABPWM2','DABPWM3','DABPWM4'}, ...
     'Output','[1 24]');
+ensure_chart_data(chart,'ACBreakerCmd','Output','1');
 set_chart_data_size(chart,{'DBG'},'Output',dbgSize);
 set_chart_data_type(chart,'DBG','double');
 
@@ -51,6 +52,16 @@ ensure_chart_parameter(chart,'V003_TaskPreviewEnable','1');
 set_chart_data_type(chart,'V003_TaskPreviewEnable','double');
 remove_chart_parameter(chart,'V003_AcVoltageMode');
 remove_chart_parameter(chart,'FF_EnableMmcLongPreview');
+startupParameters = { ...
+    'V003_StartupParamCheck_s','V003_StartupPrime_s', ...
+    'V003_StartupArmMatch_s','V003_StartupCloseEarliest_s', ...
+    'V003_StartupCurrentRamp_s','V003_StartupArmSlew_Vps', ...
+    'V003_StartupIrefSlew_Aps','V003_StartupCircSlew_Aps', ...
+    'V003_StartupInsertionStep','V003_StartupMatchThreshold_V'};
+for k = 1:numel(startupParameters)
+    ensure_chart_parameter(chart,startupParameters{k},'1');
+    set_chart_data_type(chart,startupParameters{k},'double');
+end
 
 chartTextHashAfter = sha256_text(chart.Script);
 assert(strcmp(sourceTextHash,chartTextHashAfter), ...
@@ -100,6 +111,18 @@ end
 if ~strcmp(data.Props.Array.Size,sizeText)
     data.Props.Array.Size = sizeText;
 end
+end
+
+function ensure_chart_data(chart,name,scope,sizeText)
+data = find(chart,'-isa','Stateflow.Data','Name',name);
+if isempty(data)
+    data = Stateflow.Data(chart);
+    data.Name = name;
+end
+assert(numel(data) == 1,'V003:ACSync:DataCount', ...
+    'Expected one %s data object named %s.',scope,name);
+data.Scope = scope;
+data.Props.Array.Size = sizeText;
 end
 
 function set_chart_data_type(chart,name,typeText)

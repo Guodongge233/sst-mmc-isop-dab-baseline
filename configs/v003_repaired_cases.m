@@ -22,6 +22,12 @@ switch caseId
     case 'W2_startup_200us'
         cfg.label = 'W2 high-resolution startup 200 us';
         cfg.stopTime_s = 200e-6;
+    case 'W2_startup_close_12ms'
+        cfg.label = 'W2 synchronized AC close through 12 ms';
+        cfg.stopTime_s = 0.012;
+    case 'W2_startup_ramp_35ms'
+        cfg.label = 'W2 complete MMC current-reference ramp';
+        cfg.stopTime_s = 0.035;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

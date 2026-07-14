@@ -20,7 +20,9 @@ classdef test_v003_repaired_w0 < matlab.unittest.TestCase
             testCase.verifyTrue(contains(text, ...
                 'pGridTrue = ea*iA + eb*iB + ec*iC;'));
             testCase.verifyTrue(contains(text, ...
-                'current_ref_abc(ea,eb,ec,pGridToMmc,Imax)'));
+                'current_ref_abc( ...'));
+            testCase.verifyTrue(contains(text, ...
+                'ea,eb,ec,currentRamp*pGridToMmc,Imax)'));
             testCase.verifyFalse(contains(text,'V003_AcVoltageMode'));
             testCase.verifyFalse(contains(text,'eaLegacy'));
             testCase.verifyFalse(contains(text,'eaAnalytical'));

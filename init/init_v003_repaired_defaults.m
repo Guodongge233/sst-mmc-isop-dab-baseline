@@ -19,6 +19,17 @@ cfg.V001_MpcLeqScale = 1.0;
 cfg.V001_MpcCandidateStepPu = 0.20;
 cfg.V001_TimeOffset = 0.0;
 
+cfg.V003_StartupParamCheck_s = 2e-6;
+cfg.V003_StartupPrime_s = 0.50e-3;
+cfg.V003_StartupArmMatch_s = 3.0e-3;
+cfg.V003_StartupCloseEarliest_s = 9.5e-3;
+cfg.V003_StartupCurrentRamp_s = 20e-3;
+cfg.V003_StartupArmSlew_Vps = 8.0e6;
+cfg.V003_StartupIrefSlew_Aps = 20.0e3;
+cfg.V003_StartupCircSlew_Aps = 12.0e3;
+cfg.V003_StartupInsertionStep = 1.0;
+cfg.V003_StartupMatchThreshold_V = 1.20e3;
+
 cfg.V003_TaskPreviewEnable = 0.0;
 cfg.FF_LongPreviewHorizon = 0.12;
 cfg.FF_TaskP0 = 0.0;

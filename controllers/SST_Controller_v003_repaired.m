@@ -1,4 +1,4 @@
-function [PWMAP1,PWMAP2,PWMAP3,PWMAP4,PWMAL1,PWMAL2,PWMAL3,PWMAL4,PWMBP1,PWMBP2,PWMBP3,PWMBP4,PWMBL1,PWMBL2,PWMBL3,PWMBL4,DABPWM1,DABPWM2,DABPWM3,DABPWM4,PWMCP1,PWMCP2,PWMCP3,PWMCP4,PWMCL1,PWMCL2,PWMCL3,PWMCL4,DBG] = f(t,iAP,iAL,iBP,iBL,iCP,iCL,VaP,VaL,VbP,VbL,VcP,VcL,Vpri,Vdc,ILoad,Vabc,Iabc,VdcL,IdcL, V001_DabRampTime, V001_MmcPmax, V001_KphaseEnergy, V001_KulEnergy2w, V001_KulDc, V001_ICircRefMax, V001_KarmBal, V001_fsDab, V001_DAB_PHASE_SIGN, V001_DAB_SECONDARY_SHIFT, V001_DAB_PHI_BIAS, V001_MmcInnerMode, V001_MpcLeqScale, V001_MpcCandidateStepPu, V001_TimeOffset, V001_Circ100HzOptimizationEnable, V003_TaskPreviewEnable, FF_LongPreviewHorizon, FF_TaskP0, FF_TaskP1, FF_TaskStart, FF_TaskRamp, FF_TaskStepTime, FF_TaskStepWidth, FF_TaskStepPower, FF_VoltageMpcWeightV, FF_VoltageMpcWeightP, FF_VoltageMpcWeightPhi, FF_VoltageMpcStep, FF_LvCapEstimate, FF_MvdcBufferCap, FF_MmcPowerPathGain, FF_MmcExecutionHorizon)
+function [PWMAP1,PWMAP2,PWMAP3,PWMAP4,PWMAL1,PWMAL2,PWMAL3,PWMAL4,PWMBP1,PWMBP2,PWMBP3,PWMBP4,PWMBL1,PWMBL2,PWMBL3,PWMBL4,DABPWM1,DABPWM2,DABPWM3,DABPWM4,PWMCP1,PWMCP2,PWMCP3,PWMCP4,PWMCL1,PWMCL2,PWMCL3,PWMCL4,ACBreakerCmd,DBG] = f(t,iAP,iAL,iBP,iBL,iCP,iCL,VaP,VaL,VbP,VbL,VcP,VcL,Vpri,Vdc,ILoad,Vabc,Iabc,VdcL,IdcL, V001_DabRampTime, V001_MmcPmax, V001_KphaseEnergy, V001_KulEnergy2w, V001_KulDc, V001_ICircRefMax, V001_KarmBal, V001_fsDab, V001_DAB_PHASE_SIGN, V001_DAB_SECONDARY_SHIFT, V001_DAB_PHI_BIAS, V001_MmcInnerMode, V001_MpcLeqScale, V001_MpcCandidateStepPu, V001_TimeOffset, V001_Circ100HzOptimizationEnable, V003_TaskPreviewEnable, FF_LongPreviewHorizon, FF_TaskP0, FF_TaskP1, FF_TaskStart, FF_TaskRamp, FF_TaskStepTime, FF_TaskStepWidth, FF_TaskStepPower, FF_VoltageMpcWeightV, FF_VoltageMpcWeightP, FF_VoltageMpcWeightPhi, FF_VoltageMpcStep, FF_LvCapEstimate, FF_MvdcBufferCap, FF_MmcPowerPathGain, FF_MmcExecutionHorizon, V003_StartupParamCheck_s, V003_StartupPrime_s, V003_StartupArmMatch_s, V003_StartupCloseEarliest_s, V003_StartupCurrentRamp_s, V003_StartupArmSlew_Vps, V003_StartupIrefSlew_Aps, V003_StartupCircSlew_Aps, V003_StartupInsertionStep, V003_StartupMatchThreshold_V)
 % Production controller for the repaired full MMC-ISOP-DAB model.
 % Vabc is fixed to [Vab,Vbc,Vca] and is reconstructed to virtual phase
 % voltages before current-reference generation or AC power calculation.
@@ -46,6 +46,18 @@ KulEnergyDc = V001_KulDc;
 ICircRefMax = V001_ICircRefMax;
 KarmBal = V001_KarmBal;
 KFbsmEnergyToVdc = 14.0;
+startupParamCheck = max(V003_StartupParamCheck_s,2.0e-6);
+startupPrimeEnd = max(V003_StartupPrime_s,startupParamCheck + 2.0e-6);
+startupArmMatch = max(V003_StartupArmMatch_s,2.0e-6);
+startupCloseEarliest = max(V003_StartupCloseEarliest_s, ...
+    startupPrimeEnd + startupArmMatch);
+startupCurrentRamp = max(V003_StartupCurrentRamp_s,TsCtrl);
+startupArmSlew = max(V003_StartupArmSlew_Vps,1.0e5);
+startupIrefSlew = max(V003_StartupIrefSlew_Aps,100.0);
+startupCircSlew = max(V003_StartupCircSlew_Aps,100.0);
+startupInsertionStep = limit_scalar(round(V003_StartupInsertionStep),1.0,6.0);
+startupMatchThreshold = limit_scalar(V003_StartupMatchThreshold_V, ...
+    0.25*VcapNom,2.0*VcapNom);
 
 DabStartTime = 0.20;
 DabRampTime = V001_DabRampTime;
@@ -67,6 +79,7 @@ DABPWM1 = zeros(1,Ndab);
 DABPWM2 = zeros(1,Ndab);
 DABPWM3 = zeros(1,Ndab);
 DABPWM4 = zeros(1,Ndab);
+ACBreakerCmd = 0.0;
 DBG = zeros(256,1);
 
 vaP = vec_fixed(VaP,Nmmc,VcapNom);
@@ -149,10 +162,18 @@ pGridMeasuredRaw = pGridTrue;
 pMmcPreview = V003_TaskPreviewEnable*limit_scalar( ...
     eMmcPreviewTarget/max(FF_LongPreviewHorizon,1.0e-3),0.0,PgridLimit);
 pGridVdcCtrl = pGridToMmc;
-[iAref,iBref,iCref] = current_ref_abc(ea,eb,ec,pGridToMmc,Imax);
+modulationRamp = smooth01((tAbs-startupPrimeEnd)/startupArmMatch);
+currentRamp = smooth01((tAbs-startupCloseEarliest)/startupCurrentRamp);
+[iArefRaw,iBrefRaw,iCrefRaw] = current_ref_abc( ...
+    ea,eb,ec,currentRamp*pGridToMmc,Imax);
+[iAref,iBref,iCref,currentRefLimited] = slew_vector3( ...
+    tAbs,iArefRaw,iBrefRaw,iCrefRaw,startupIrefSlew,1);
 
 [vAcmd,vBcmd,vCcmd] = current_loop_voltage_stage3(ea,eb,ec,iA,iB,iC,iAref,iBref,iCref,LacEst,RacEst,TsCtrl,VhalfRef, ...
     MmcInnerMode,MpcLeqScale,MpcCandidateStepPu);
+vAcmd = modulationRamp*vAcmd;
+vBcmd = modulationRamp*vBcmd;
+vCcmd = modulationRamp*vCcmd;
 
 iCircA = 0.5*(real(iAP) + real(iAL));
 iCircB = 0.5*(real(iBP) + real(iBL));
@@ -175,6 +196,8 @@ thC = theta + 2.0*pi/3.0;
 iCircRefA = limit_scalar(KphaseEnergy*(ePhA - ePh0) + KulEnergy2w*(vAPavg - vALavg)*sin(2.0*thA), -ICircRefMax, ICircRefMax);
 iCircRefB = limit_scalar(KphaseEnergy*(ePhB - ePh0) + KulEnergy2w*(vBPavg - vBLavg)*sin(2.0*thB), -ICircRefMax, ICircRefMax);
 iCircRefC = limit_scalar(KphaseEnergy*(ePhC - ePh0) + KulEnergy2w*(vCPavg - vCLavg)*sin(2.0*thC), -ICircRefMax, ICircRefMax);
+[iCircRefA,iCircRefB,iCircRefC,circRefLimited] = slew_vector3( ...
+    tAbs,iCircRefA,iCircRefB,iCircRefC,startupCircSlew,2);
 [vCircA,vCircB,vCircC,circFilterTime,circFilterState] = circ_pr_2w( ...
     tAbs,theta,iCircA,iCircB,iCircC,iCircRefA,iCircRefB,iCircRefC, ...
     Kcirc,KcircR2,VhalfRef);
@@ -196,12 +219,51 @@ vArmRefBP = VhalfRef - vBcmd + vCircB + vUlB + vBalBP;
 vArmRefBL = VhalfRef + vBcmd + vCircB - vUlB + vBalBL;
 vArmRefCP = VhalfRef - vCcmd + vCircC + vUlC + vBalCP;
 vArmRefCL = VhalfRef + vCcmd + vCircC - vUlC + vBalCL;
-[sAP,nAP] = arm_nlm_states(vArmRefAP,vaP,iAP,Nmmc,VcapNom);
-[sAL,nAL] = arm_nlm_states(vArmRefAL,vaL,iAL,Nmmc,VcapNom);
-[sBP,nBP] = arm_nlm_states(vArmRefBP,vbP,iBP,Nmmc,VcapNom);
-[sBL,nBL] = arm_nlm_states(vArmRefBL,vbL,iBL,Nmmc,VcapNom);
-[sCP,nCP] = arm_nlm_states(vArmRefCP,vcP,iCP,Nmmc,VcapNom);
-[sCL,nCL] = arm_nlm_states(vArmRefCL,vcL,iCL,Nmmc,VcapNom);
+[vArmRefAP,vArmRefAL,vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL, ...
+    armRefLimited] = arm_reference_slew6(tAbs,vArmRefAP,vArmRefAL, ...
+    vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL,startupArmSlew,VhalfRef);
+[sAP,nAP,sAL,nAL,nLimA] = phase_arm_pair_fcs( ...
+    tAbs,1,vArmRefAP,vArmRefAL,vaP,vaL,iAP,iAL,Nmmc,VcapNom, ...
+    vdcEst,2.0e-6);
+[sBP,nBP,sBL,nBL,nLimB] = phase_arm_pair_fcs( ...
+    tAbs,2,vArmRefBP,vArmRefBL,vbP,vbL,iBP,iBL,Nmmc,VcapNom, ...
+    vdcEst,2.0e-6);
+[sCP,nCP,sCL,nCL,nLimC] = phase_arm_pair_fcs( ...
+    tAbs,3,vArmRefCP,vArmRefCL,vcP,vcL,iCP,iCL,Nmmc,VcapNom, ...
+    vdcEst,2.0e-6);
+
+vInsertedAP = dot_vec(sAP,vaP,Nmmc);
+vInsertedAL = dot_vec(sAL,vaL,Nmmc);
+vInsertedBP = dot_vec(sBP,vbP,Nmmc);
+vInsertedBL = dot_vec(sBL,vbL,Nmmc);
+vInsertedCP = dot_vec(sCP,vcP,Nmmc);
+vInsertedCL = dot_vec(sCL,vcL,Nmmc);
+vConverterA = 0.5*(vInsertedAL-vInsertedAP);
+vConverterB = 0.5*(vInsertedBL-vInsertedBP);
+vConverterC = 0.5*(vInsertedCL-vInsertedCP);
+armVoltageMismatch = max([abs(vConverterA-ea), ...
+    abs(vConverterB-eb),abs(vConverterC-ec)]);
+startupCapsOkay = double(min_abs(vcapAll) >= 0.85*VcapNom && ...
+    max_abs(vcapAll) <= 1.15*VcapNom);
+[ACBreakerCmd,startupState,startupPhaseSync,startupCloseTime] = ...
+    startup_breaker_supervisor(tAbs,theta,armVoltageMismatch, ...
+    startupCapsOkay,startupParamCheck,startupPrimeEnd, ...
+    startupCloseEarliest,startupCurrentRamp,startupMatchThreshold);
+insertionLimited = max([nLimA,nLimB,nLimC]);
+startupCurrentLimitFlag = max([currentRefLimited,circRefLimited, ...
+    armRefLimited,insertionLimited]);
+
+if startupState < 0.5
+    sAP = zeros(1,Nmmc); sAL = zeros(1,Nmmc);
+    sBP = zeros(1,Nmmc); sBL = zeros(1,Nmmc);
+    sCP = zeros(1,Nmmc); sCL = zeros(1,Nmmc);
+    nAP = int32(0); nAL = int32(0);
+    nBP = int32(0); nBL = int32(0);
+    nCP = int32(0); nCL = int32(0);
+    vInsertedAP = 0.0; vInsertedAL = 0.0;
+    vInsertedBP = 0.0; vInsertedBL = 0.0;
+    vInsertedCP = 0.0; vInsertedCL = 0.0;
+end
 
 [PWMAP1,PWMAP2,PWMAP3,PWMAP4] = fbsm_gates(sAP);
 [PWMAL1,PWMAL2,PWMAL3,PWMAL4] = fbsm_gates(sAL);
@@ -209,6 +271,20 @@ vArmRefCL = VhalfRef + vCcmd + vCircC - vUlC + vBalCL;
 [PWMBL1,PWMBL2,PWMBL3,PWMBL4] = fbsm_gates(sBL);
 [PWMCP1,PWMCP2,PWMCP3,PWMCP4] = fbsm_gates(sCP);
 [PWMCL1,PWMCL2,PWMCL3,PWMCL4] = fbsm_gates(sCL);
+if startupState < 0.5
+    PWMAP1 = pwmZero22; PWMAP2 = pwmZero22;
+    PWMAP3 = pwmZero22; PWMAP4 = pwmZero22;
+    PWMAL1 = pwmZero22; PWMAL2 = pwmZero22;
+    PWMAL3 = pwmZero22; PWMAL4 = pwmZero22;
+    PWMBP1 = pwmZero22; PWMBP2 = pwmZero22;
+    PWMBP3 = pwmZero22; PWMBP4 = pwmZero22;
+    PWMBL1 = pwmZero22; PWMBL2 = pwmZero22;
+    PWMBL3 = pwmZero22; PWMBL4 = pwmZero22;
+    PWMCP1 = pwmZero22; PWMCP2 = pwmZero22;
+    PWMCP3 = pwmZero22; PWMCP4 = pwmZero22;
+    PWMCL1 = pwmZero22; PWMCL2 = pwmZero22;
+    PWMCL3 = pwmZero22; PWMCL4 = pwmZero22;
+end
 
 pLvFastDamp = 0.0;
 lvFastSat = 0.0;
@@ -228,6 +304,7 @@ dabModeMarker = 5.0;
 % Defensive fallback: if any upstream measurement is unusable, keep MMC bypassed
 % and DAB off instead of emitting variable-size or NaN gate vectors.
 if ~(isfinite(vdcEst) && isfinite(vcapAvg))
+    ACBreakerCmd = 0.0;
     PWMAP1 = ones(1,Nmmc); PWMAP2 = ones(1,Nmmc); PWMAP3 = pwmZero22; PWMAP4 = pwmZero22;
     PWMAL1 = ones(1,Nmmc); PWMAL2 = ones(1,Nmmc); PWMAL3 = pwmZero22; PWMAL4 = pwmZero22;
     PWMBP1 = ones(1,Nmmc); PWMBP2 = ones(1,Nmmc); PWMBP3 = pwmZero22; PWMBP4 = pwmZero22;
@@ -393,6 +470,21 @@ end
 for k = 1:5
     DBG(178+k) = acFilterState(k);
 end
+DBG(184) = startupState;
+DBG(185) = ACBreakerCmd;
+DBG(186) = modulationRamp;
+DBG(187) = currentRamp;
+DBG(188) = armVoltageMismatch;
+DBG(189) = startupPhaseSync;
+DBG(190) = startupCapsOkay;
+DBG(191) = startupCurrentLimitFlag;
+DBG(192) = startupCloseTime;
+DBG(193) = vInsertedAP;
+DBG(194) = vInsertedAL;
+DBG(195) = vInsertedBP;
+DBG(196) = vInsertedBL;
+DBG(197) = vInsertedCP;
+DBG(198) = vInsertedCL;
 end
 
 function y = dot_vec(a,b,n)
@@ -877,6 +969,256 @@ for m = 1:3
     ip = i + (Ts/max(Ltest,1.0e-6))*(e - v - R*i);
     err = ip - iRef;
     c = max(c,err*err);
+end
+end
+
+function [a,b,c,limited] = slew_vector3(t,aTarget,bTarget,cTarget,rate,bank)
+persistent xHold tLast initialized
+if isempty(xHold)
+    xHold = zeros(2,3);
+    tLast = zeros(1,2);
+    initialized = zeros(1,2);
+end
+idx = int32(limit_scalar(round(bank),1.0,2.0));
+if initialized(idx) < 0.5 || t <= 1.0e-12 || t < tLast(idx)
+    xHold(idx,:) = zeros(1,3);
+    tLast(idx) = t;
+    initialized(idx) = 1.0;
+end
+dt = limit_scalar(t-tLast(idx),0.0,1.0e-3);
+maxStep = max(rate,0.0)*dt;
+target = [aTarget bTarget cTarget];
+limited = 0.0;
+for k = 1:3
+    delta = target(k)-xHold(idx,k);
+    step = limit_scalar(delta,-maxStep,maxStep);
+    if abs(delta-step) > 1.0e-9
+        limited = 1.0;
+    end
+    xHold(idx,k) = xHold(idx,k)+step;
+end
+if idx == 1
+    z = sum(xHold(idx,:))/3.0;
+    xHold(idx,:) = xHold(idx,:)-z;
+end
+tLast(idx) = t;
+a = xHold(idx,1);
+b = xHold(idx,2);
+c = xHold(idx,3);
+end
+
+function [a,b,c,d,e,f,limited] = arm_reference_slew6( ...
+    t,aTarget,bTarget,cTarget,dTarget,eTarget,fTarget,rate,initialValue)
+persistent xHold tLast initialized
+if isempty(xHold)
+    xHold = initialValue*ones(1,6);
+    tLast = 0.0;
+    initialized = 0.0;
+end
+if initialized < 0.5 || t <= 1.0e-12 || t < tLast
+    xHold = initialValue*ones(1,6);
+    tLast = t;
+    initialized = 1.0;
+end
+dt = limit_scalar(t-tLast,0.0,1.0e-3);
+maxStep = max(rate,0.0)*dt;
+target = [aTarget bTarget cTarget dTarget eTarget fTarget];
+limited = 0.0;
+for k = 1:6
+    delta = target(k)-xHold(k);
+    step = limit_scalar(delta,-maxStep,maxStep);
+    if abs(delta-step) > 1.0e-9
+        limited = 1.0;
+    end
+    xHold(k) = xHold(k)+step;
+end
+tLast = t;
+a = xHold(1); b = xHold(2); c = xHold(3);
+d = xHold(4); e = xHold(5); f = xHold(6);
+end
+
+function [sUpper,nUpper,sLower,nLower,limited] = phase_arm_pair_fcs( ...
+    t,phaseIndex,vRefUpper,vRefLower,vcUpper,vcLower,iUpper,iLower, ...
+    N,Vfallback,Vdc,TsPlant)
+persistent nUpperHold nLowerHold tLast initialized
+if isempty(nUpperHold)
+    nUpperHold = zeros(1,3,'int32');
+    nLowerHold = zeros(1,3,'int32');
+    tLast = zeros(1,3);
+    initialized = zeros(1,3);
+end
+idx = int32(limit_scalar(round(phaseIndex),1.0,3.0));
+vUpper = vec_fixed(vcUpper,N,Vfallback);
+vLower = vec_fixed(vcLower,N,Vfallback);
+[orderUpper,prefixUpper] = arm_order_prefix(vUpper,iUpper,N);
+[orderLower,prefixLower] = arm_order_prefix(vLower,iLower,N);
+vUpperMean = max(mean_abs(vUpper,Vfallback),50.0);
+vLowerMean = max(mean_abs(vLower,Vfallback),50.0);
+mUpper = limit_scalar(vRefUpper/vUpperMean,0.0,double(N));
+mLower = limit_scalar(vRefLower/vLowerMean,0.0,double(N));
+mPair = limit_scalar(mUpper+mLower,0.0,double(2*N));
+limited = double(vRefUpper < 0.0 || vRefLower < 0.0 || ...
+    vRefUpper > double(N)*vUpperMean || ...
+    vRefLower > double(N)*vLowerMean);
+if initialized(idx) < 0.5 || t <= 1.0e-12 || t < tLast(idx)
+    nUpperHold(idx) = int32(round(mUpper));
+    nLowerHold(idx) = int32(round(mLower));
+    tLast(idx) = t;
+    initialized(idx) = 1.0;
+end
+
+if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
+    pairFloor = int32(floor(mPair));
+    pairCeil = int32(ceil(mPair));
+    upperCenter = int32(round(mUpper));
+    iCirc = 0.5*(real(iUpper)+real(iLower));
+    vDiffTarget = 0.5*(vRefLower-vRefUpper);
+    leakageInductance = 6.0e-6;
+    bestCost = 1.0e30;
+    nUpperBest = nUpperHold(idx);
+    nLowerBest = nLowerHold(idx);
+    for pairChoice = 0:1
+        if pairChoice == 0
+            nPair = pairFloor;
+        else
+            nPair = pairCeil;
+        end
+        for upperOffset = -2:2
+            nU = int32(limit_scalar(double(upperCenter)+double(upperOffset), ...
+                0.0,double(N)));
+            nL = nPair-nU;
+            if nL >= 0 && nL <= N
+                vU = prefixUpper(double(nU)+1);
+                vL = prefixLower(double(nL)+1);
+                iCircPred = iCirc + TsPlant/leakageInductance* ...
+                    (Vdc-vU-vL);
+                diffError = (0.5*(vL-vU)-vDiffTarget)/max(Vfallback,50.0);
+                targetError = (double(nU)-mUpper)^2 + ...
+                    (double(nL)-mLower)^2;
+                cost = (iCircPred/180.0)^2 + 0.10*diffError^2 + ...
+                    0.002*targetError;
+                if cost < bestCost
+                    bestCost = cost;
+                    nUpperBest = nU;
+                    nLowerBest = nL;
+                end
+            end
+        end
+    end
+    nUpperHold(idx) = nUpperBest;
+    nLowerHold(idx) = nLowerBest;
+    tLast(idx) = t;
+end
+nUpper = nUpperHold(idx);
+nLower = nLowerHold(idx);
+[sUpper,~] = arm_state_from_order(vUpper,orderUpper,nUpper,N);
+[sLower,~] = arm_state_from_order(vLower,orderLower,nLower,N);
+end
+
+function [order,prefix] = arm_order_prefix(vc,iArm,N)
+[~,idxAsc] = sort(vc,'ascend');
+[~,idxDesc] = sort(vc,'descend');
+if real(iArm) >= 0.0
+    order = idxAsc;
+else
+    order = idxDesc;
+end
+prefix = zeros(1,N+1);
+for k = 1:N
+    prefix(k+1) = prefix(k)+vc(order(k));
+end
+end
+
+function [s,vInserted] = arm_state_from_order(vc,order,n,N)
+s = zeros(1,N);
+vInserted = 0.0;
+for k = 1:N
+    if k <= double(n)
+        s(order(k)) = 1.0;
+        vInserted = vInserted+vc(order(k));
+    end
+end
+end
+
+function [s,n,limited] = arm_nlm_states_slew( ...
+    t,armIndex,vArmRef,vc,iArm,N,Vfallback,TsUpdate,maxDelta)
+persistent nHold tLast initialized
+if isempty(nHold)
+    nHold = zeros(1,6,'int32');
+    tLast = zeros(1,6);
+    initialized = zeros(1,6);
+end
+idx = int32(limit_scalar(round(armIndex),1.0,6.0));
+vcUse = vec_fixed(vc,N,Vfallback);
+vcAvg = mean_abs(vcUse,Vfallback);
+nTarget = int32(round(limit_scalar( ...
+    vArmRef/max(vcAvg,50.0),0.0,double(N))));
+if initialized(idx) < 0.5 || t <= 1.0e-12 || t < tLast(idx)
+    nHold(idx) = nTarget;
+    tLast(idx) = t;
+    initialized(idx) = 1.0;
+elseif t-tLast(idx) >= max(TsUpdate,1.0e-6)-1.0e-12
+    delta = double(nTarget-nHold(idx));
+    step = int32(round(limit_scalar(delta,-maxDelta,maxDelta)));
+    nHold(idx) = nHold(idx)+step;
+    tLast(idx) = t;
+end
+n = nHold(idx);
+limited = double(n ~= nTarget);
+s = zeros(1,N);
+if n <= 0
+    return;
+end
+[~,idxAsc] = sort(vcUse,'ascend');
+[~,idxDesc] = sort(vcUse,'descend');
+if real(iArm) >= 0.0
+    order = idxAsc;
+else
+    order = idxDesc;
+end
+for k = 1:N
+    if k <= double(n)
+        s(order(k)) = 1.0;
+    end
+end
+end
+
+function [cmd,state,phaseSync,closeTime] = startup_breaker_supervisor( ...
+    t,theta,matchError,capsOkay,tParam,tPrime,tEarliest,tCurrentRamp,matchLimit)
+persistent latched tClosed
+if isempty(latched) || t <= 1.0e-12
+    latched = 0.0;
+    tClosed = -1.0;
+end
+phaseTolerance = 2.0*pi*50.0*75.0e-6;
+phaseSync = double(abs(sin(theta)) <= sin(phaseTolerance));
+if latched < 0.5 && t >= tEarliest && phaseSync >= 0.5 && ...
+        capsOkay >= 0.5 && matchError <= matchLimit
+    latched = 1.0;
+    tClosed = t;
+end
+cmd = latched;
+closeTime = tClosed;
+if t < tParam
+    state = 0.0; % S0 PARAM_CHECK
+elseif t < tPrime
+    state = 1.0; % S1 CONTROLLER_PRIME
+elseif latched < 0.5
+    state = 2.0; % S2 ARM_VOLTAGE_MATCH
+elseif t-tClosed < 100.0e-6
+    state = 3.0; % S3 AC_CONNECT
+elseif t-tClosed < tCurrentRamp
+    state = 4.0; % S4 MMC_CURRENT_RAMP
+elseif t < 0.15
+    state = 5.0; % S5 MMC_ENERGY_SETTLE
+elseif t < 0.20
+    state = 6.0; % S6 DAB_ZERO_TRANSFER
+elseif t < 0.25
+    state = 7.0; % S7 DAB_POWER_RAMP
+elseif t < 0.30
+    state = 8.0; % S8 LOAD_RAMP
+else
+    state = 9.0; % S9 NORMAL
 end
 end
 
