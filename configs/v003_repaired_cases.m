@@ -34,6 +34,15 @@ switch caseId
     case 'W3_joint_no_load_50ms'
         cfg.label = 'W3 joint alpha-beta MPC settled no-load case';
         cfg.stopTime_s = 0.050;
+    case 'W4_power_ledger_no_load_50ms'
+        cfg.label = 'W4 full-chain physical power ledger, DAB/load off';
+        cfg.stopTime_s = 0.050;
+    case 'W5_M0_dab_load_off_50ms'
+        cfg.label = 'W5 M0 physical energy and circulating-current repair';
+        cfg.stopTime_s = 0.050;
+    case 'W5_M0_dab_load_off_50ms_r5'
+        cfg.label = 'W5 M0 accepted bounded common-energy current case';
+        cfg.stopTime_s = 0.050;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

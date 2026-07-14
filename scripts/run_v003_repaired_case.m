@@ -42,6 +42,7 @@ metricsFile = fullfile(outDir,[caseConfig.id '_metrics.csv']);
 manifestFile = fullfile(outDir,[caseConfig.id '_manifest.json']);
 failureFile = fullfile(outDir,[caseConfig.id '_failure.json']);
 startupTraceFile = fullfile(outDir,[caseConfig.id '_startup_trace.csv']);
+powerLedgerFile = fullfile(outDir,[caseConfig.id '_power_ledger.csv']);
 
 manifest = struct();
 manifest.schema = 'v003_repaired_continuous_case_v1';
@@ -59,10 +60,12 @@ manifest.chart_text_sha256 = syncInfo.chart_text_sha256_after;
 manifest.runtime_s = elapsed;
 manifest.result = result;
 manifest.startup_trace_csv = strrep(startupTraceFile,'\','/');
+manifest.power_ledger_csv = strrep(powerLedgerFile,'\','/');
 
 save(matFile,'result','data','manifest','-v7.3');
 writetable(struct2table(result,'AsArray',true),metricsFile);
 write_startup_trace(startupTraceFile,data);
+writetable(data.powerLedger,powerLedgerFile);
 write_json(manifestFile,manifest);
 if result.pass
     if exist(failureFile,'file') == 2
@@ -116,7 +119,7 @@ limits = v003_repaired_constraints();
 [tQblock,qBlock] = v003_logged_signal(out,'log_Qgrid_block');
 assert(size(dbg,2) >= 96,'V003:Repaired:DbgWidth','DBG must have at least 96 columns.');
 
-windowStart = max(0.0,cfg.stopTime_s-min(5e-3,0.25*cfg.stopTime_s));
+windowStart = max(0.0,cfg.stopTime_s-min(20e-3,0.40*cfg.stopTime_s));
 mask = tDbg >= windowStart;
 maskP = tPblock >= windowStart;
 maskQ = tQblock >= windowStart;
@@ -197,17 +200,32 @@ currentNames = fieldnames(currentMetrics);
 for k = 1:numel(currentNames)
     result.(currentNames{k}) = currentMetrics.(currentNames{k});
 end
+[ledgerMetrics,powerLedger] = power_energy_ledger_metrics(tDbg,dbg,cfg,plant);
+ledgerNames = fieldnames(ledgerMetrics);
+for k = 1:numel(ledgerNames)
+    result.(ledgerNames{k}) = ledgerMetrics.(ledgerNames{k});
+end
 isW2 = startsWith(string(cfg.id),"W2_");
 isW3 = startsWith(string(cfg.id),"W3_");
+isW4 = startsWith(string(cfg.id),"W4_");
+isW5 = startsWith(string(cfg.id),"W5_");
 result.pass = result.ac_truth_pass && ...
     (~isW2 || result.startup_current_pass) && ...
-    (~isW3 || (result.startup_current_pass && currentPass));
+    (~isW3 || (result.startup_current_pass && currentPass)) && ...
+    (~isW4 || (result.startup_current_pass && currentPass && ...
+    result.power_ledger_pass)) && ...
+    (~isW5 || (result.startup_current_pass && currentPass && ...
+    result.power_ledger_pass && result.mmc_energy_stability_pass));
 if result.pass
     result.failure_class = "none";
 elseif ~result.ac_truth_pass
     result.failure_class = "AC truth assertion";
 elseif isW3 && ~currentPass
     result.failure_class = "three-phase current balance assertion";
+elseif isW4 && ~result.power_ledger_pass
+    result.failure_class = "physical power ledger assertion";
+elseif isW5 && ~result.mmc_energy_stability_pass
+    result.failure_class = "MMC hierarchical energy assertion";
 else
     result.failure_class = "startup raw arm current above 1.2 kA";
 end
@@ -221,6 +239,180 @@ data.tArm = tArm(keepArm);
 data.arm = arm(keepArm,:);
 data.armEnvelope = armEnvelope(keepArm);
 data.Vll_nominal_V = plant.Vll_rms_V;
+data.powerLedger = powerLedger;
+end
+
+function [metrics,trace] = power_energy_ledger_metrics(t,dbg,cfg,plant)
+assert(size(dbg,2) >= 245,'V003:Repaired:LedgerWidth', ...
+    'DBG must expose the W4 physical power and energy ledger.');
+
+dt = median(diff(t));
+samplesPerCycle = max(round(1.0/(plant.fs_DAB_Hz*dt)),1);
+cycleNumber = floor((t+0.25*dt)*plant.fs_DAB_Hz);
+cycleIds = unique(cycleNumber);
+keep = false(size(cycleIds));
+for k = 1:numel(cycleIds)
+    keep(k) = nnz(cycleNumber == cycleIds(k)) >= ...
+        max(floor(0.80*samplesPerCycle),2);
+end
+cycleIds = cycleIds(keep);
+nCycle = numel(cycleIds);
+assert(nCycle >= 4,'V003:Repaired:LedgerCycles', ...
+    'At least four complete DAB periods are required for the ledger.');
+
+channels = [88 232 233 234 236 221 225 226 227 228 229 230 235 237 238 239 249 255];
+cycleData = zeros(nCycle,1+numel(channels));
+for k = 1:nCycle
+    use = cycleNumber == cycleIds(k);
+    cycleData(k,1) = mean(t(use));
+    cycleData(k,2:end) = mean(dbg(use,channels),1);
+end
+
+tc = cycleData(:,1);
+pAc = cycleData(:,2);
+pMmcDc = cycleData(:,3);
+pDabPri = cycleData(:,4);
+pDabSec = cycleData(:,5);
+pLoad = cycleData(:,6);
+wFbsm = cycleData(:,7);
+wMvdc = cycleData(:,8);
+wVpri = cycleData(:,9);
+wLv = cycleData(:,10);
+wArmL = cycleData(:,11);
+wDabL = cycleData(:,12);
+wTotal = cycleData(:,13);
+pDabInductorPort = cycleData(:,14);
+pDabInductorStored = cycleData(:,15);
+pDabCopper = cycleData(:,16);
+pDabBridgeResidual = cycleData(:,17);
+pTotalLoss = cycleData(:,18);
+pMmcLoss = cycleData(:,19);
+
+dWMmc = gradient(wFbsm+wArmL,tc);
+dWMvdc = gradient(wMvdc+wVpri,tc);
+dWDab = gradient(wDabL,tc);
+dWLv = gradient(wLv,tc);
+dWTotal = gradient(wTotal,tc);
+rAcMmcRaw = pAc-pMmcDc-dWMmc;
+rAcMmc = rAcMmcRaw-pMmcLoss;
+rMvdcDab = pMmcDc-pDabPri-dWMvdc;
+rDab = pDabPri-pDabSec-dWDab-pDabCopper;
+rLv = pDabSec-pLoad-dWLv;
+rWholeRaw = pAc-pLoad-dWTotal;
+rWhole = rWholeRaw-pTotalLoss;
+
+normalStart = max(30e-3,cfg.stopTime_s-min(20e-3,0.40*cfg.stopTime_s));
+normal = tc >= normalStart;
+if nnz(normal) < 4
+    normal = (1:nCycle).' > floor(nCycle/2);
+end
+normalRaw = t >= min(tc(normal));
+
+metrics = struct();
+metrics.ledger_cycle_count = nCycle;
+metrics.ledger_normal_start_s = min(tc(normal));
+metrics.P_mmc_dc_mean_W = mean(pMmcDc(normal));
+metrics.I_mvdc_mean_A = mean(dbg(normalRaw,231));
+metrics.V_mvdc_mean_V = mean(dbg(normalRaw,243));
+metrics.P_dab_primary_mean_W = mean(pDabPri(normal));
+metrics.P_dab_secondary_mean_W = mean(pDabSec(normal));
+metrics.P_load_truth_mean_W = mean(pLoad(normal));
+metrics.W_fbsm_start_J = wFbsm(find(normal,1,'first'));
+metrics.W_fbsm_end_J = wFbsm(find(normal,1,'last'));
+metrics.W_fbsm_slope_W = linear_slope(tc(normal),wFbsm(normal));
+metrics.W_phase_spread_end_J = mean(dbg(normalRaw,244));
+metrics.W_upper_lower_abs_end_J = mean(dbg(normalRaw,245));
+metrics.Vcap_min_normal_V = min(dbg(normalRaw,11));
+metrics.Vcap_max_normal_V = max(dbg(normalRaw,10));
+metrics.iCircA_rms_A = sqrt(mean(dbg(normalRaw,73).^2));
+metrics.iCircB_rms_A = sqrt(mean(dbg(normalRaw,74).^2));
+metrics.iCircC_rms_A = sqrt(mean(dbg(normalRaw,75).^2));
+metrics.iCirc_rms_max_A = max([metrics.iCircA_rms_A, ...
+    metrics.iCircB_rms_A,metrics.iCircC_rms_A]);
+iCircRaw = dbg(normalRaw,73:75);
+tCircRaw = t(normalRaw);
+circWindow = max(round(50e-6/median(diff(tCircRaw))),1);
+iCircControl = zeros(size(iCircRaw));
+for phase = 1:3
+    iCircControl(:,phase) = movmean(iCircRaw(:,phase),circWindow);
+end
+iCircControlRms = sqrt(mean(iCircControl.^2,1));
+metrics.iCirc_control_A_rms_A = iCircControlRms(1);
+metrics.iCirc_control_B_rms_A = iCircControlRms(2);
+metrics.iCirc_control_C_rms_A = iCircControlRms(3);
+metrics.iCirc_control_rms_max_A = max(iCircControlRms);
+metrics.ac_mmc_residual_rms_W = rms_value(rAcMmc(normal));
+metrics.ac_mmc_residual_mean_W = mean(rAcMmc(normal));
+metrics.ac_mmc_residual_raw_rms_W = rms_value(rAcMmcRaw(normal));
+metrics.ac_mmc_residual_raw_mean_W = mean(rAcMmcRaw(normal));
+metrics.mvdc_dab_residual_rms_W = rms_value(rMvdcDab(normal));
+metrics.mvdc_dab_residual_mean_W = mean(rMvdcDab(normal));
+metrics.dab_primary_secondary_residual_rms_W = rms_value(rDab(normal));
+metrics.dab_primary_secondary_residual_mean_W = mean(rDab(normal));
+metrics.lvdc_load_residual_rms_W = rms_value(rLv(normal));
+metrics.lvdc_load_residual_mean_W = mean(rLv(normal));
+metrics.whole_sst_residual_rms_W = rms_value(rWhole(normal));
+metrics.whole_sst_residual_mean_W = mean(rWhole(normal));
+metrics.whole_sst_residual_raw_rms_W = rms_value(rWholeRaw(normal));
+metrics.whole_sst_residual_raw_mean_W = mean(rWholeRaw(normal));
+metrics.total_loss_estimate_mean_W = mean(pTotalLoss(normal));
+metrics.mmc_loss_estimate_mean_W = mean(pMmcLoss(normal));
+metrics.dab_inductor_port_mean_W = mean(pDabInductorPort(normal));
+metrics.dab_inductor_stored_mean_W = mean(pDabInductorStored(normal));
+metrics.dab_copper_loss_mean_W = mean(pDabCopper(normal));
+metrics.dab_bridge_residual_mean_W = mean(pDabBridgeResidual(normal));
+metrics.power_sign_consistent = sign_consistency( ...
+    pAc(normal),pMmcDc(normal),pDabPri(normal),pDabSec(normal),pLoad(normal));
+limits = v003_repaired_constraints();
+metrics.power_ledger_pass = ...
+    metrics.whole_sst_residual_rms_W <= limits.power_balance_rms_max_W && ...
+    abs(metrics.whole_sst_residual_mean_W) <= limits.power_balance_mean_max_W && ...
+    metrics.power_sign_consistent;
+metrics.mmc_energy_stability_pass = ...
+    abs(metrics.W_fbsm_slope_W) <= 0.01*plant.P_rated_W && ...
+    metrics.Vcap_min_normal_V >= limits.Vcap_min_V && ...
+    metrics.Vcap_max_normal_V <= limits.Vcap_max_V && ...
+    metrics.W_phase_spread_end_J <= 0.02*mean(wFbsm(normal)) && ...
+    metrics.W_upper_lower_abs_end_J <= 0.02*mean(wFbsm(normal)) && ...
+    metrics.iCirc_control_rms_max_A <= ...
+    (40.0+50.0*min(cfg.actual.P1_W/plant.P_rated_W,1.0));
+
+trace = table(tc,pAc,pMmcDc,pDabPri,pDabSec,pLoad, ...
+    wFbsm,wMvdc,wVpri,wLv,wArmL,wDabL,wTotal, ...
+    dWMmc,dWMvdc,dWDab,dWLv,dWTotal, ...
+    rAcMmcRaw,rAcMmc,rMvdcDab,rDab,rLv,rWholeRaw,rWhole, ...
+    pDabInductorPort,pDabInductorStored,pDabCopper,pDabBridgeResidual, ...
+    pTotalLoss,pMmcLoss, ...
+    'VariableNames',{'time_s','P_ac_true_W','P_mmc_dc_W', ...
+    'P_dab_primary_W','P_dab_secondary_W','P_load_W', ...
+    'W_FBSM_J','W_MVDC_J','W_Vpri_J','W_LV_J','W_armL_J','W_dabL_J', ...
+    'W_total_J','dW_MMC_W','dW_MVDC_Vpri_W','dW_DAB_L_W','dW_LV_W', ...
+    'dW_total_W','r_AC_MMC_raw_W','r_AC_MMC_W','r_MVDC_DAB_W', ...
+    'r_DAB_pri_sec_W','r_LV_load_W','r_whole_SST_raw_W','r_whole_SST_W', ...
+    'P_DAB_inductor_port_W', ...
+    'P_DAB_inductor_stored_W','P_DAB_copper_W','P_DAB_bridge_residual_W', ...
+    'P_loss_total_est_W','P_loss_mmc_est_W'});
+end
+
+function value = rms_value(x)
+value = sqrt(mean(x.*x));
+end
+
+function slope = linear_slope(t,x)
+t0 = t-mean(t);
+slope = sum(t0.*(x-mean(x)))/max(sum(t0.*t0),eps);
+end
+
+function pass = sign_consistency(pAc,pMmc,pPri,pSec,pLoad)
+deadband = 0.01*2.4e6;
+pairs = [mean(pAc) mean(pMmc); mean(pMmc) mean(pPri); ...
+    mean(pPri) mean(pSec); mean(pSec) mean(pLoad)];
+pass = true;
+for k = 1:size(pairs,1)
+    if abs(pairs(k,1)) > deadband && abs(pairs(k,2)) > deadband
+        pass = pass && sign(pairs(k,1)) == sign(pairs(k,2));
+    end
+end
 end
 
 function [metrics,pass] = current_control_metrics(t,dbg,stopTime)
