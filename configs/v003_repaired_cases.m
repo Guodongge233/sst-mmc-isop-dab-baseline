@@ -28,6 +28,12 @@ switch caseId
     case 'W2_startup_ramp_35ms'
         cfg.label = 'W2 complete MMC current-reference ramp';
         cfg.stopTime_s = 0.035;
+    case 'W3_joint_no_load_35ms'
+        cfg.label = 'W3 joint alpha-beta MPC no-load mapping case';
+        cfg.stopTime_s = 0.035;
+    case 'W3_joint_no_load_50ms'
+        cfg.label = 'W3 joint alpha-beta MPC settled no-load case';
+        cfg.stopTime_s = 0.050;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

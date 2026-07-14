@@ -1,0 +1,49 @@
+{
+  "source_trace": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W2_startup_ramp_35ms/W2_startup_ramp_35ms_startup_trace.csv",
+  "window_start_s": 0.010501,
+  "window_end_s": 0.035,
+  "sample_count": 12251,
+  "phase_order": [
+    1,
+    2,
+    3
+  ],
+  "signs": [
+    1,
+    1,
+    1
+  ],
+  "rms_error_A": 1.1283413948318226E-8,
+  "mean_correlation": 1.0000000000000009,
+  "second_best_rms_error_A": 0.58827224657143029,
+  "phase_metrics": [
+    {
+      "phase": 1,
+      "correlation": 0.99999999999999989,
+      "gain": 1.0000000015845805,
+      "lag_samples": 0,
+      "lag_s": 0,
+      "root_rms_A": 0.74153936258229014,
+      "max_abs_error_A": 3.9091342829422615E-8
+    },
+    {
+      "phase": 2,
+      "correlation": 1.000000000000002,
+      "gain": 0.99999999976023868,
+      "lag_samples": 0,
+      "lag_s": 0,
+      "root_rms_A": 0.7204834172078679,
+      "max_abs_error_A": 3.9946650098876546E-8
+    },
+    {
+      "phase": 3,
+      "correlation": 1.0000000000000004,
+      "gain": 1.0000000002318197,
+      "lag_samples": 0,
+      "lag_s": 0,
+      "root_rms_A": 0.7420577145912205,
+      "max_abs_error_A": 4.5390246894427833E-8
+    }
+  ],
+  "unique_identity_mapping": true
+}

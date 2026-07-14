@@ -114,18 +114,15 @@ vRaw3 = vabcMeas(3);
 [ea,eb,ec,vllClosure] = ...
     vll_to_virtual_phase(vRaw1,vRaw2,vRaw3);
 
-% Use grid-to-MMC current as the control-positive direction. The root Iabc
-% measurement follows this convention; if it is unavailable, the arm-current
-% difference is the opposite sign for this model.
-if max_abs(iabcMeas) > 1.0
-    iA = iabcMeas(1);
-    iB = iabcMeas(2);
-    iC = iabcMeas(3);
-else
-    iA = real(iAL) - real(iAP);
-    iB = real(iBL) - real(iBP);
-    iC = real(iCL) - real(iCP);
-end
+% The recorded permutation/sign audit establishes the unique mapping
+% Iabc = [iAL-iAP, iBL-iBP, iCL-iCP]. Keep Iabc as the sole control source;
+% the arm-derived values remain independent diagnostics.
+iArmDerivedA = real(iAL) - real(iAP);
+iArmDerivedB = real(iBL) - real(iBP);
+iArmDerivedC = real(iCL) - real(iCP);
+iA = iabcMeas(1);
+iB = iabcMeas(2);
+iC = iabcMeas(3);
 iZero = (iA + iB + iC)/3.0;
 iA = iA - iZero;
 iB = iB - iZero;
@@ -164,16 +161,27 @@ pMmcPreview = V003_TaskPreviewEnable*limit_scalar( ...
 pGridVdcCtrl = pGridToMmc;
 modulationRamp = smooth01((tAbs-startupPrimeEnd)/startupArmMatch);
 currentRamp = smooth01((tAbs-startupCloseEarliest)/startupCurrentRamp);
-[iArefRaw,iBrefRaw,iCrefRaw] = current_ref_abc( ...
-    ea,eb,ec,currentRamp*pGridToMmc,Imax);
+[iArefRaw,iBrefRaw,iCrefRaw] = current_ref_pq_abc( ...
+    ea,eb,ec,currentRamp*pGridToMmc,0.0,Imax);
 [iAref,iBref,iCref,currentRefLimited] = slew_vector3( ...
     tAbs,iArefRaw,iBrefRaw,iCrefRaw,startupIrefSlew,1);
 
-[vAcmd,vBcmd,vCcmd] = current_loop_voltage_stage3(ea,eb,ec,iA,iB,iC,iAref,iBref,iCref,LacEst,RacEst,TsCtrl,VhalfRef, ...
+[vAcmd,vBcmd,vCcmd,currentMpcCost,currentNegSeqA, ...
+    currentVoltageMargin,currentControlTime,currentCandidateIndex, ...
+    currentNegD,currentNegQ] = ...
+    joint_alpha_beta_current_mpc(tAbs,theta,ea,eb,ec,iA,iB,iC, ...
+    iAref,iBref,iCref,LacEst,RacEst,TsCtrl,VhalfRef, ...
     MmcInnerMode,MpcLeqScale,MpcCandidateStepPu);
 vAcmd = modulationRamp*vAcmd;
 vBcmd = modulationRamp*vBcmd;
 vCcmd = modulationRamp*vCcmd;
+[iNegAlpha,iNegBeta] = negative_sequence_to_stationary( ...
+    theta,currentNegD,currentNegQ);
+[iNegA,iNegB,iNegC] = alpha_beta_to_abc(iNegAlpha,iNegBeta);
+negativeSequenceCompensation = 0.50*smooth01((tAbs-30.0e-3)/5.0e-3);
+iModRefA = iAref-negativeSequenceCompensation*iNegA;
+iModRefB = iBref-negativeSequenceCompensation*iNegB;
+iModRefC = iCref-negativeSequenceCompensation*iNegC;
 
 iCircA = 0.5*(real(iAP) + real(iAL));
 iCircB = 0.5*(real(iBP) + real(iBL));
@@ -224,13 +232,13 @@ vArmRefCL = VhalfRef + vCcmd + vCircC - vUlC + vBalCL;
     vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL,startupArmSlew,VhalfRef);
 [sAP,nAP,sAL,nAL,nLimA] = phase_arm_pair_fcs( ...
     tAbs,1,vArmRefAP,vArmRefAL,vaP,vaL,iAP,iAL,Nmmc,VcapNom, ...
-    vdcEst,2.0e-6);
+    vdcEst,2.0e-6,ea,iA,iModRefA,13.0e-3,RacEst);
 [sBP,nBP,sBL,nBL,nLimB] = phase_arm_pair_fcs( ...
     tAbs,2,vArmRefBP,vArmRefBL,vbP,vbL,iBP,iBL,Nmmc,VcapNom, ...
-    vdcEst,2.0e-6);
+    vdcEst,2.0e-6,eb,iB,iModRefB,13.0e-3,RacEst);
 [sCP,nCP,sCL,nCL,nLimC] = phase_arm_pair_fcs( ...
     tAbs,3,vArmRefCP,vArmRefCL,vcP,vcL,iCP,iCL,Nmmc,VcapNom, ...
-    vdcEst,2.0e-6);
+    vdcEst,2.0e-6,ec,iC,iModRefC,13.0e-3,RacEst);
 
 vInsertedAP = dot_vec(sAP,vaP,Nmmc);
 vInsertedAL = dot_vec(sAL,vaL,Nmmc);
@@ -485,6 +493,19 @@ DBG(195) = vInsertedBP;
 DBG(196) = vInsertedBL;
 DBG(197) = vInsertedCP;
 DBG(198) = vInsertedCL;
+DBG(199) = currentMpcCost;
+DBG(200) = currentNegSeqA;
+DBG(201) = currentVoltageMargin;
+DBG(202) = currentControlTime;
+DBG(203) = currentCandidateIndex;
+DBG(204) = iA-iArmDerivedA;
+DBG(205) = iB-iArmDerivedB;
+DBG(206) = iC-iArmDerivedC;
+DBG(207) = 3.0; % audited identity mapping and joint alpha-beta MPC
+DBG(208) = startupArmSlew;
+DBG(209) = currentNegD;
+DBG(210) = currentNegQ;
+DBG(211) = negativeSequenceCompensation;
 end
 
 function y = dot_vec(a,b,n)
@@ -889,23 +910,25 @@ for k = 1:n
 end
 end
 
-function [ia,ib,ic] = current_ref_abc(ea,eb,ec,pref,imax)
-den = ea*ea + eb*eb + ec*ec;
+function [ia,ib,ic] = current_ref_pq_abc(ea,eb,ec,pref,qref,imax)
+[eAlpha,eBeta] = abc_to_alpha_beta(ea,eb,ec);
+den = eAlpha*eAlpha + eBeta*eBeta;
 if den < 10.0
-    ia = 0.0; ib = 0.0; ic = 0.0;
+    iAlpha = 0.0;
+    iBeta = 0.0;
 else
-    k = pref/den;
-    ia = k*ea;
-    ib = k*eb;
-    ic = k*ec;
+    scale = (2.0/3.0)/den;
+    iAlpha = scale*(eAlpha*pref + eBeta*qref);
+    iBeta = scale*(eBeta*pref - eAlpha*qref);
 end
-ia = limit_scalar(ia,-imax,imax);
-ib = limit_scalar(ib,-imax,imax);
-ic = limit_scalar(ic,-imax,imax);
-z = (ia + ib + ic)/3.0;
-ia = ia - z;
-ib = ib - z;
-ic = ic - z;
+[ia,ib,ic] = alpha_beta_to_abc(iAlpha,iBeta);
+peak = max([abs(ia),abs(ib),abs(ic)]);
+if peak > max(imax,1.0)
+    scale = max(imax,1.0)/peak;
+    ia = scale*ia;
+    ib = scale*ib;
+    ic = scale*ic;
+end
 end
 
 function [va,vb,vc] = current_loop_voltage(ea,eb,ec,ia,ib,ic,iaRef,ibRef,icRef,L,R,Ts,vlim)
@@ -918,46 +941,185 @@ vb = limit_scalar(vb - z, -0.92*vlim, 0.92*vlim);
 vc = limit_scalar(vc - z, -0.92*vlim, 0.92*vlim);
 end
 
-function [va,vb,vc] = current_loop_voltage_stage3(ea,eb,ec,ia,ib,ic,iaRef,ibRef,icRef,L,R,Ts,vlim,mode,Lscale,stepPu)
-% Hybrid predictive frame from the robust DMPC paper:
-% only the grid-current target is switched to predictive selection here;
-% circulating-current PR and capacitor sorting remain unchanged.
-if mode < 0.5
-    [va,vb,vc] = current_loop_voltage(ea,eb,ec,ia,ib,ic,iaRef,ibRef,icRef,L,R,Ts,vlim);
-    return;
-end
-
+function [va,vb,vc,costBest,negativeSequenceA,voltageMargin, ...
+    tControlLast,candidateIndex,negativeSequenceD,negativeSequenceQ] = ...
+    joint_alpha_beta_current_mpc( ...
+    t,theta,ea,eb,ec,ia,ib,ic,iaRef,ibRef,icRef,L,R,Ts,vlim, ...
+    mode,Lscale,stepPu)
+% Joint vector MPC for L di/dt = e-v-Ri. Every candidate is evaluated as
+% one alpha-beta vector over the complete three-phase system.
+persistent vAlphaHold vBetaHold tLast negD negQ negDBuffer negQBuffer ...
+    negBufferIndex negBufferCount negDSum negQSum negDWindow negQWindow ...
+    iAlphaObsSum iBetaObsSum obsCount obsLastTime ...
+    costHold candidateHold initialized
+[eAlpha,eBeta] = abc_to_alpha_beta(ea,eb,ec);
+[iAlpha,iBeta] = abc_to_alpha_beta(ia,ib,ic);
+[iRefAlpha,iRefBeta] = abc_to_alpha_beta(iaRef,ibRef,icRef);
 Luse = limit_scalar(L*Lscale,0.5*L,2.5*L);
-step = limit_scalar(stepPu*vlim,0.04*vlim,0.30*vlim);
-[vBaseA,vBaseB,vBaseC] = current_loop_voltage(ea,eb,ec,ia,ib,ic,iaRef,ibRef,icRef,Luse,R,Ts,vlim);
-va = robust_predictive_phase_voltage(ea,ia,iaRef,vBaseA,Luse,R,Ts,vlim,step);
-vb = robust_predictive_phase_voltage(eb,ib,ibRef,vBaseB,Luse,R,Ts,vlim,step);
-vc = robust_predictive_phase_voltage(ec,ic,icRef,vBaseC,Luse,R,Ts,vlim,step);
-z = (va + vb + vc)/3.0;
-va = limit_scalar(va - z, -0.92*vlim, 0.92*vlim);
-vb = limit_scalar(vb - z, -0.92*vlim, 0.92*vlim);
-vc = limit_scalar(vc - z, -0.92*vlim, 0.92*vlim);
+TsUse = max(Ts,1.0e-6);
+vMax = 0.92*max(vlim,100.0);
+vBaseAlpha = eAlpha - R*iAlpha - ...
+    Luse*(iRefAlpha-iAlpha)/TsUse;
+vBaseBeta = eBeta - R*iBeta - ...
+    Luse*(iRefBeta-iBeta)/TsUse;
+[vBaseAlpha,vBaseBeta] = vector_limit( ...
+    vBaseAlpha,vBaseBeta,vMax);
+
+if isempty(initialized)
+    vAlphaHold = vBaseAlpha;
+    vBetaHold = vBaseBeta;
+    tLast = t-TsUse;
+    negD = 0.0;
+    negQ = 0.0;
+    negDBuffer = zeros(1,400);
+    negQBuffer = zeros(1,400);
+    negBufferIndex = int32(1);
+    negBufferCount = int32(0);
+    negDSum = 0.0;
+    negQSum = 0.0;
+    negDWindow = 0.0;
+    negQWindow = 0.0;
+    iAlphaObsSum = 0.0;
+    iBetaObsSum = 0.0;
+    obsCount = 0.0;
+    obsLastTime = t-1.0;
+    costHold = 0.0;
+    candidateHold = 0.0;
+    initialized = 1.0;
+elseif t <= 1.0e-12 || t < tLast
+    vAlphaHold = vBaseAlpha;
+    vBetaHold = vBaseBeta;
+    tLast = t-TsUse;
+    negD = 0.0;
+    negQ = 0.0;
+    negDBuffer = zeros(1,400);
+    negQBuffer = zeros(1,400);
+    negBufferIndex = int32(1);
+    negBufferCount = int32(0);
+    negDSum = 0.0;
+    negQSum = 0.0;
+    negDWindow = 0.0;
+    negQWindow = 0.0;
+    iAlphaObsSum = 0.0;
+    iBetaObsSum = 0.0;
+    obsCount = 0.0;
+    obsLastTime = t-1.0;
+    costHold = 0.0;
+    candidateHold = 0.0;
 end
 
-function vBest = robust_predictive_phase_voltage(e,i,iRef,vBase,L,R,Ts,vlim,step)
-vBest = limit_scalar(vBase,-0.92*vlim,0.92*vlim);
-bestCost = robust_predictive_current_cost(e,i,iRef,vBest,L,R,Ts);
-for q = -3:3
-    vcand = limit_scalar(vBase + double(q)*step,-0.92*vlim,0.92*vlim);
-    c = robust_predictive_current_cost(e,i,iRef,vcand,L,R,Ts);
-    if c < bestCost
-        bestCost = c;
-        vBest = vcand;
+if t > obsLastTime+1.0e-12
+    iAlphaObsSum = iAlphaObsSum+iAlpha;
+    iBetaObsSum = iBetaObsSum+iBeta;
+    obsCount = obsCount+1.0;
+    obsLastTime = t;
+end
+
+costBest = costHold;
+candidateIndex = candidateHold;
+if mode < 0.5
+    vAlphaHold = vBaseAlpha;
+    vBetaHold = vBaseBeta;
+    costHold = 0.0;
+    candidateHold = 0.0;
+    tLast = t;
+elseif t+1.0e-12 >= tLast+0.99*TsUse
+    filterAlpha = limit_scalar(TsUse/(10.0e-3+TsUse),0.0,1.0);
+    iAlphaObserved = iAlphaObsSum/max(obsCount,1.0);
+    iBetaObserved = iBetaObsSum/max(obsCount,1.0);
+    negDSample = iAlphaObserved*cos(theta)-iBetaObserved*sin(theta);
+    negQSample = iAlphaObserved*sin(theta)+iBetaObserved*cos(theta);
+    iAlphaObsSum = 0.0;
+    iBetaObsSum = 0.0;
+    obsCount = 0.0;
+    negD = negD+filterAlpha*(negDSample-negD);
+    negQ = negQ+filterAlpha*(negQSample-negQ);
+
+    bufferIndex = double(negBufferIndex);
+    negDSum = negDSum-negDBuffer(bufferIndex)+negDSample;
+    negQSum = negQSum-negQBuffer(bufferIndex)+negQSample;
+    negDBuffer(bufferIndex) = negDSample;
+    negQBuffer(bufferIndex) = negQSample;
+    negBufferIndex = negBufferIndex+1;
+    if negBufferIndex > 400
+        negBufferIndex = int32(1);
     end
-end
+    negBufferCount = min(negBufferCount+1,int32(400));
+    if negBufferCount >= 400
+        negDWindow = negDSum/400.0;
+        negQWindow = negQSum/400.0;
+    end
+
+    iControlAlpha = iRefAlpha;
+    iControlBeta = iRefBeta;
+    vBaseAlpha = eAlpha-R*iAlpha- ...
+        Luse*(iControlAlpha-iAlpha)/TsUse;
+    vBaseBeta = eBeta-R*iBeta- ...
+        Luse*(iControlBeta-iBeta)/TsUse;
+    [vBaseAlpha,vBaseBeta] = vector_limit( ...
+        vBaseAlpha,vBaseBeta,vMax);
+
+    step = limit_scalar(abs(stepPu)*vlim,0.02*vlim,0.30*vlim);
+    currentScale = max(sqrt(iControlAlpha*iControlAlpha+ ...
+        iControlBeta*iControlBeta),25.0);
+    costBest = 1.0e30;
+    vBestAlpha = vBaseAlpha;
+    vBestBeta = vBaseBeta;
+    bestIndex = 0.0;
+    for q = 0:13
+        if q == 0
+            vCandAlpha = vBaseAlpha;
+            vCandBeta = vBaseBeta;
+        elseif q == 1
+            vCandAlpha = vAlphaHold;
+            vCandBeta = vBetaHold;
+        else
+            directionIndex = mod(q-2,6);
+            angle = double(directionIndex)*pi/3.0;
+            if q <= 7
+                radius = 0.5*step;
+            else
+                radius = step;
+            end
+            vCandAlpha = vBaseAlpha+radius*cos(angle);
+            vCandBeta = vBaseBeta+radius*sin(angle);
+        end
+        [vCandAlpha,vCandBeta] = vector_limit( ...
+            vCandAlpha,vCandBeta,vMax);
+        candidateCost = joint_current_candidate_cost( ...
+            eAlpha,eBeta,iAlpha,iBeta,iControlAlpha,iControlBeta, ...
+            vCandAlpha,vCandBeta,vAlphaHold,vBetaHold,Luse,R,TsUse, ...
+            theta,negD,negQ,filterAlpha,currentScale,vMax);
+        if candidateCost < costBest
+            costBest = candidateCost;
+            vBestAlpha = vCandAlpha;
+            vBestBeta = vCandBeta;
+            bestIndex = double(q);
+        end
+    end
+    vAlphaHold = vBestAlpha;
+    vBetaHold = vBestBeta;
+    costHold = costBest;
+    candidateHold = bestIndex;
+    candidateIndex = candidateHold;
+    tLast = t;
 end
 
-function c = robust_predictive_current_cost(e,i,iRef,v,L,R,Ts)
-% AC-side model used by the validated controller:
-%   L di/dt = e - v - R i.
-% A minimax cost over nearby inductance values gives a small robustness
-% margin before the virtual-flux inductance estimator is connected.
-c = 0.0;
+[va,vb,vc] = alpha_beta_to_abc(vAlphaHold,vBetaHold);
+negativeSequenceA = sqrt(negDWindow*negDWindow+negQWindow*negQWindow);
+negativeSequenceD = negDWindow;
+negativeSequenceQ = negQWindow;
+voltageMargin = max(1.0- ...
+    sqrt(vAlphaHold*vAlphaHold+vBetaHold*vBetaHold)/vMax,0.0);
+tControlLast = tLast;
+end
+
+function cost = joint_current_candidate_cost( ...
+    eAlpha,eBeta,iAlpha,iBeta,iRefAlpha,iRefBeta, ...
+    vAlpha,vBeta,vPreviousAlpha,vPreviousBeta,L,R,Ts,theta, ...
+    negD,negQ,filterAlpha,currentScale,vMax)
+worstCost = 0.0;
+thetaNext = theta+2.0*pi*50.0*Ts;
 for m = 1:3
     if m == 1
         Ltest = 0.7*L;
@@ -966,9 +1128,51 @@ for m = 1:3
     else
         Ltest = 1.3*L;
     end
-    ip = i + (Ts/max(Ltest,1.0e-6))*(e - v - R*i);
-    err = ip - iRef;
-    c = max(c,err*err);
+    iPredAlpha = iAlpha+Ts/max(Ltest,1.0e-6)* ...
+        (eAlpha-vAlpha-R*iAlpha);
+    iPredBeta = iBeta+Ts/max(Ltest,1.0e-6)* ...
+        (eBeta-vBeta-R*iBeta);
+    trackingCost = ((iPredAlpha-iRefAlpha)^2+ ...
+        (iPredBeta-iRefBeta)^2)/(currentScale*currentScale);
+    negDPredSample = iPredAlpha*cos(thetaNext)- ...
+        iPredBeta*sin(thetaNext);
+    negQPredSample = iPredAlpha*sin(thetaNext)+ ...
+        iPredBeta*cos(thetaNext);
+    negDPred = negD+filterAlpha*(negDPredSample-negD);
+    negQPred = negQ+filterAlpha*(negQPredSample-negQ);
+    negativeSequenceCost = (negDPred*negDPred+negQPred*negQPred)/ ...
+        (currentScale*currentScale);
+    worstCost = max(worstCost,trackingCost+0.08*negativeSequenceCost);
+end
+movementCost = ((vAlpha-vPreviousAlpha)^2+ ...
+    (vBeta-vPreviousBeta)^2)/(vMax*vMax);
+margin = max(1.0-sqrt(vAlpha*vAlpha+vBeta*vBeta)/vMax,0.0);
+headroomCost = 1.0e-5/((margin+0.05)*(margin+0.05));
+cost = worstCost+0.01*movementCost+headroomCost;
+end
+
+function [alpha,beta] = abc_to_alpha_beta(a,b,c)
+alpha = (2.0/3.0)*(a-0.5*b-0.5*c);
+beta = (2.0/3.0)*(sqrt(3.0)/2.0)*(b-c);
+end
+
+function [a,b,c] = alpha_beta_to_abc(alpha,beta)
+a = alpha;
+b = -0.5*alpha+(sqrt(3.0)/2.0)*beta;
+c = -0.5*alpha-(sqrt(3.0)/2.0)*beta;
+end
+
+function [alpha,beta] = negative_sequence_to_stationary(theta,dNegative,qNegative)
+alpha = dNegative*cos(theta)+qNegative*sin(theta);
+beta = -dNegative*sin(theta)+qNegative*cos(theta);
+end
+
+function [alpha,beta] = vector_limit(alpha,beta,magnitudeLimit)
+magnitude = sqrt(alpha*alpha+beta*beta);
+if magnitude > magnitudeLimit
+    scale = magnitudeLimit/max(magnitude,1.0);
+    alpha = scale*alpha;
+    beta = scale*beta;
 end
 end
 
@@ -1039,12 +1243,13 @@ end
 
 function [sUpper,nUpper,sLower,nLower,limited] = phase_arm_pair_fcs( ...
     t,phaseIndex,vRefUpper,vRefLower,vcUpper,vcLower,iUpper,iLower, ...
-    N,Vfallback,Vdc,TsPlant)
-persistent nUpperHold nLowerHold tLast initialized
+    N,Vfallback,Vdc,TsPlant,ePhase,iLine,iLineRef,Lline,Rline)
+persistent nUpperHold nLowerHold tLast lineSqFilt initialized
 if isempty(nUpperHold)
     nUpperHold = zeros(1,3,'int32');
     nLowerHold = zeros(1,3,'int32');
     tLast = zeros(1,3);
+    lineSqFilt = zeros(1,3);
     initialized = zeros(1,3);
 end
 idx = int32(limit_scalar(round(phaseIndex),1.0,3.0));
@@ -1064,10 +1269,17 @@ if initialized(idx) < 0.5 || t <= 1.0e-12 || t < tLast(idx)
     nUpperHold(idx) = int32(round(mUpper));
     nLowerHold(idx) = int32(round(mLower));
     tLast(idx) = t;
+    lineSqFilt(idx) = real(iLine)*real(iLine);
     initialized(idx) = 1.0;
 end
 
 if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
+    rmsAlpha = limit_scalar(TsPlant/(20.0e-3+TsPlant),0.0,1.0);
+    lineSqFilt(idx) = lineSqFilt(idx)+rmsAlpha* ...
+        (real(iLine)*real(iLine)-lineSqFilt(idx));
+    lineSqMean = max(mean(lineSqFilt),1.0e-4);
+    phasePriority = limit_scalar(1.0+8.0* ...
+        (lineSqFilt(idx)-lineSqMean)/lineSqMean,0.50,2.0);
     pairFloor = int32(floor(mPair));
     pairCeil = int32(ceil(mPair));
     upperCenter = int32(round(mUpper));
@@ -1087,16 +1299,25 @@ if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
             nU = int32(limit_scalar(double(upperCenter)+double(upperOffset), ...
                 0.0,double(N)));
             nL = nPair-nU;
-            if nL >= 0 && nL <= N
+            insertionStepOkay = abs(double(nU-nUpperHold(idx))) <= 1.0 && ...
+                abs(double(nL-nLowerHold(idx))) <= 1.0;
+            if nL >= 0 && nL <= N && insertionStepOkay
                 vU = prefixUpper(double(nU)+1);
                 vL = prefixLower(double(nL)+1);
                 iCircPred = iCirc + TsPlant/leakageInductance* ...
                     (Vdc-vU-vL);
+                vConverter = 0.5*(vL-vU);
+                iLinePred = real(iLine)+TsPlant/max(Lline,1.0e-6)* ...
+                    (ePhase-vConverter-Rline*real(iLine));
+                lineErrorScale = max(1.0,0.02*abs(real(iLineRef)))/ ...
+                    sqrt(phasePriority);
+                lineTrackingCost = ((iLinePred-real(iLineRef))/ ...
+                    lineErrorScale)^2;
                 diffError = (0.5*(vL-vU)-vDiffTarget)/max(Vfallback,50.0);
                 targetError = (double(nU)-mUpper)^2 + ...
                     (double(nL)-mLower)^2;
-                cost = (iCircPred/180.0)^2 + 0.10*diffError^2 + ...
-                    0.002*targetError;
+                cost = lineTrackingCost+(iCircPred/180.0)^2 + ...
+                    0.05*diffError^2+0.002*targetError;
                 if cost < bestCost
                     bestCost = cost;
                     nUpperBest = nU;
