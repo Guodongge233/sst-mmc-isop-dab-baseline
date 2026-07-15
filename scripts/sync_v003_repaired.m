@@ -59,7 +59,8 @@ startupParameters = { ...
     'V003_StartupArmMatch_s','V003_StartupCloseEarliest_s', ...
     'V003_StartupCurrentRamp_s','V003_StartupArmSlew_Vps', ...
     'V003_StartupIrefSlew_Aps','V003_StartupCircSlew_Aps', ...
-    'V003_StartupInsertionStep','V003_StartupMatchThreshold_V'};
+    'V003_StartupInsertionStep','V003_StartupMatchThreshold_V', ...
+    'V003_PowerStep_s'};
 for k = 1:numel(startupParameters)
     ensure_chart_parameter(chart,startupParameters{k},'1');
     set_chart_data_type(chart,startupParameters{k},'double');
@@ -70,6 +71,17 @@ assert(strcmp(sourceTextHash,chartTextHashAfter), ...
     'V003:ACSync:HashMismatch','Controller chart hash differs after sync.');
 secondaryMeasurementInfo = ...
     ensure_v003_dab_secondary_measurements(modelName);
+powerguiBlock = [modelName '/powergui'];
+if ~strcmp(get_param(powerguiBlock,'SimulationMode'),'Discrete')
+    set_param(powerguiBlock,'SimulationMode','Discrete');
+end
+if ~strcmp(get_param(powerguiBlock,'SampleTime'),'1e-6')
+    set_param(powerguiBlock,'SampleTime','1e-6');
+end
+if ~strcmp(get_param(powerguiBlock,'SolverType'), ...
+        'Tustin/Backward Euler (TBE)')
+    set_param(powerguiBlock,'SolverType','Tustin/Backward Euler (TBE)');
+end
 if saveModel
     save_system(modelName);
 end
@@ -85,6 +97,8 @@ info.chart_text_sha256_before = chartTextHashBefore;
 info.chart_text_sha256_after = chartTextHashAfter;
 info.chart_rewritten = rewritten;
 info.secondary_measurement = secondaryMeasurementInfo;
+info.powergui_sample_time_s = str2double(get_param(powerguiBlock,'SampleTime'));
+info.powergui_solver = get_param(powerguiBlock,'SolverType');
 info.model_saved = logical(saveModel);
 end
 

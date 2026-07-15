@@ -12,6 +12,8 @@ cfg.label = caseId;
 cfg.stopTime_s = 0.020;
 cfg.previewEnable = 0.0;
 cfg.forceRun = true;
+cfg.powerguiSolver = 'Tustin/Backward Euler (TBE)';
+cfg.powerguiSampleTime_s = 1.0e-6;
 cfg.parameterOverrides = struct();
 cfg.actual = zero_load_trace();
 cfg.forecast = cfg.actual;
@@ -22,6 +24,11 @@ switch caseId
     case 'W2_startup_200us'
         cfg.label = 'W2 high-resolution startup 200 us';
         cfg.stopTime_s = 200e-6;
+    case 'W2_startup_200us_tustin_prime_r1'
+        cfg.label = 'W2 Tustin matched-gate prime at t=0';
+        cfg.stopTime_s = 200e-6;
+        cfg.powerguiSolver = 'Tustin';
+        cfg.powerguiSampleTime_s = 2.0e-6;
     case 'W2_startup_close_12ms'
         cfg.label = 'W2 synchronized AC close through 12 ms';
         cfg.stopTime_s = 0.012;
@@ -88,6 +95,11 @@ switch caseId
     case 'W6_M1_voltage_aware_100ms_r15'
         cfg.label = 'W6 M1 voltage-aware phase-invariant DAB candidate repair';
         cfg.stopTime_s = 0.100;
+    case 'W6_M1_tustin_100ms_r16'
+        cfg.label = 'W6 M1 Tustin numerical-loss diagnosis';
+        cfg.stopTime_s = 0.100;
+        cfg.powerguiSolver = 'Tustin';
+        cfg.powerguiSampleTime_s = 2.0e-6;
     case 'W6_M2_no_load_260ms'
         cfg.label = 'W6 M2 DAB no-load LV regulation';
         cfg.stopTime_s = 0.260;
@@ -95,6 +107,30 @@ switch caseId
         cfg.label = 'W6 M3 0.3 MW DAB physical-control gate';
         cfg.stopTime_s = 0.320;
         cfg.actual = constant_power_trace(0.3e6,0.22,0.05);
+        cfg.forecast = cfg.actual;
+    case 'W6_M3_0p3MW_320ms_r2'
+        cfg.label = 'W6 M3 voltage-aware 0.3 MW physical-control gate';
+        cfg.stopTime_s = 0.320;
+        cfg.powerguiSampleTime_s = 2.0e-6;
+        cfg.actual = constant_power_trace(0.3e6,0.22,0.05);
+        cfg.forecast = cfg.actual;
+    case 'W6_M3_0p3MW_numerical_120ms_r3'
+        cfg.label = 'W6 M3 TBE numerical-loss and observer diagnosis';
+        cfg.stopTime_s = 0.120;
+        cfg.powerguiSampleTime_s = 2.0e-6;
+        cfg.actual = constant_power_trace(0.3e6,0.085,0.015);
+        cfg.forecast = cfg.actual;
+    case 'W6_M3_0p3MW_numerical_120ms_r4'
+        cfg.label = 'W6 M3 module-event TBE loss correction validation';
+        cfg.stopTime_s = 0.120;
+        cfg.powerguiSampleTime_s = 2.0e-6;
+        cfg.actual = constant_power_trace(0.3e6,0.085,0.015);
+        cfg.forecast = cfg.actual;
+    case 'W6_M3_0p3MW_1us_120ms_r5'
+        cfg.label = 'W6 M3 1 us gate-resolution validation';
+        cfg.stopTime_s = 0.120;
+        cfg.powerguiSampleTime_s = 1.0e-6;
+        cfg.actual = constant_power_trace(0.3e6,0.085,0.015);
         cfg.forecast = cfg.actual;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';

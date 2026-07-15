@@ -83,6 +83,7 @@ classdef test_v003_repaired_w6 < matlab.unittest.TestCase
                 'abs(currentNow+pulseCurrent)'));
             defaults = init_v003_repaired_defaults();
             testCase.verifyEqual(defaults.V001_DAB_PHASE_SIGN,1.0);
+            testCase.verifyEqual(defaults.V003_PowerStep_s,1e-6);
         end
 
         function testGateResolutionDefinesPhysicalCandidateSet(testCase)
@@ -92,12 +93,15 @@ classdef test_v003_repaired_w6 < matlab.unittest.TestCase
                 plant.Vlv_ref_V/(2*plant.fs_DAB_Hz*plant.L_DAB_H)* ...
                 (quantum/pi)*(1-quantum/pi);
 
-            testCase.verifyEqual(quantum,0.251327412287183, ...
+            testCase.verifyEqual(quantum,0.125663706143592, ...
                 AbsTol=1e-12);
-            testCase.verifyGreaterThan(pOneSlot,90e3);
-            testCase.verifyLessThan(pOneSlot,100e3);
-            testCase.verifyGreaterThan(24*pOneSlot,2.1e6);
-            testCase.verifyLessThan(24*pOneSlot,2.4e6);
+            testCase.verifyGreaterThan(pOneSlot,45e3);
+            testCase.verifyLessThan(pOneSlot,55e3);
+            pTwoSlots = plant.Vpri_nom_V*plant.turns_ratio_pri_sec* ...
+                plant.Vlv_ref_V/(2*plant.fs_DAB_Hz*plant.L_DAB_H)* ...
+                (2*quantum/pi)*(1-2*quantum/pi);
+            testCase.verifyGreaterThan(24*pTwoSlots,2.1e6);
+            testCase.verifyLessThan(24*pTwoSlots,2.4e6);
         end
 
         function testVoltageAwareCurrentPredictionIsPhaseInvariant(testCase)
@@ -112,7 +116,7 @@ classdef test_v003_repaired_w6 < matlab.unittest.TestCase
             predictedSecondaryPeak = ...
                 plant.turns_ratio_pri_sec*predictedPeak;
 
-            testCase.verifyEqual(edgeStepPeak,252.04,AbsTol=0.5);
+            testCase.verifyEqual(edgeStepPeak,126.02,AbsTol=0.5);
             testCase.verifyLessThan(predictedPeak,285);
             testCase.verifyLessThan(predictedSecondaryPeak,297);
 
@@ -133,7 +137,7 @@ classdef test_v003_repaired_w6 < matlab.unittest.TestCase
                 -ones(1,ceil(samplesPerPeriod/2))];
             bridge = [first second];
 
-            testCase.verifyEqual(samplesPerPeriod,25);
+            testCase.verifyEqual(samplesPerPeriod,50);
             testCase.verifyEqual(sum(bridge),0);
             for shift = -3:3
                 differential = bridge-circshift(bridge,[0 shift]);
@@ -142,6 +146,45 @@ classdef test_v003_repaired_w6 < matlab.unittest.TestCase
             offsets = round((0:plant.Ndab-1)* ...
                 samplesPerPeriod/plant.Ndab);
             testCase.verifyNumElements(unique(offsets),plant.Ndab);
+        end
+
+        function testSolverDiagnosisAndPowerAlignmentAreAuditable(testCase)
+            baseline = v003_repaired_cases('W6_M1_voltage_aware_100ms_r15');
+            diagnostic = v003_repaired_cases('W6_M1_tustin_100ms_r16');
+            testCase.verifyEqual(baseline.powerguiSolver, ...
+                'Tustin/Backward Euler (TBE)');
+            testCase.verifyEqual(diagnostic.powerguiSolver,'Tustin');
+            fineStep = v003_repaired_cases('W6_M3_0p3MW_1us_120ms_r5');
+            testCase.verifyEqual(fineStep.powerguiSampleTime_s,1e-6);
+
+            repoRoot = fileparts(fileparts(mfilename('fullpath')));
+            runner = fileread(fullfile(repoRoot,'scripts', ...
+                'run_v003_repaired_case.m'));
+            required = {"in.setBlockParameter([plant.modelName '/powergui']", ...
+                "'P_DAB_model_W'", ...
+                "'P_DAB_bridge_primary_W'", ...
+                "'P_DAB_bridge_secondary_W'", ...
+                "'P_DAB_primary_filter_W'", ...
+                "'P_DAB_secondary_filter_W'"};
+            for k = 1:numel(required)
+                testCase.verifyTrue(contains(runner,required{k}));
+            end
+            testCase.verifyTrue(contains(runner, ...
+                'tbe_numerical_damping_power'));
+            testCase.verifyTrue(contains(runner, ...
+                '0.5*L*(Delta i)^2'));
+            testCase.verifyTrue(contains(runner, ...
+                'P_DAB_model_primary_observer_nrmse'));
+            testCase.verifyTrue(contains(runner, ...
+                'observerCycles = 4;'));
+            testCase.verifyTrue(contains(runner, ...
+                'pNumericalSelected = double(isTbe)*pNumericalModule;'));
+            testCase.verifyTrue(contains(runner, ...
+                'P_DAB_bridge_residual_module_corrected_W'));
+            testCase.verifyTrue(contains(runner, ...
+                'P_DAB_model_primary_observer_nrmse < 0.05'));
+            testCase.verifyTrue(contains(runner, ...
+                'P_DAB_primary_secondary_corrected_residual_ratio < 0.05'));
         end
 
         function testModelParametersAndDabLogsArePhysical(testCase)
@@ -161,6 +204,11 @@ classdef test_v003_repaired_w6 < matlab.unittest.TestCase
             testCase.verifyEqual(str2double(values('L1'))+ ...
                 str2double(values('TL1'))+(25/24)^2* ...
                 str2double(values('TL2')),plant.L_DAB_H,AbsTol=1e-12);
+            powerguiBlock = [plant.modelName '/powergui'];
+            testCase.verifyEqual(str2double(get_param( ...
+                powerguiBlock,'SampleTime')),plant.powergui_Ts_s);
+            testCase.verifyEqual(get_param(powerguiBlock,'SolverType'), ...
+                'Tustin/Backward Euler (TBE)');
 
             idcLog = find_system(plant.modelName,'SearchDepth',1, ...
                 'BlockType','ToWorkspace','VariableName','log_IdcL');

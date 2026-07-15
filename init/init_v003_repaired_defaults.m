@@ -29,6 +29,7 @@ cfg.V003_StartupIrefSlew_Aps = 20.0e3;
 cfg.V003_StartupCircSlew_Aps = 12.0e3;
 cfg.V003_StartupInsertionStep = 1.0;
 cfg.V003_StartupMatchThreshold_V = 1.20e3;
+cfg.V003_PowerStep_s = 1.0e-6;
 
 cfg.V003_TaskPreviewEnable = 0.0;
 cfg.FF_LongPreviewHorizon = 0.12;

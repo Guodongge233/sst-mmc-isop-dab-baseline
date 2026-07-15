@@ -83,8 +83,8 @@ corner is approximately `0.44 rad`.
 - `phiNext` may be evaluated once per 50 us control interval.
 - Each module copies `phiNext` to `phiActive` only at its own interleaved
   switching-period boundary.
-- With the `2 us` power-system step, the realizable edge-shift quantum is
-  `2*pi*fs*Ts = 0.251327 rad`. Candidate phases are integer multiples of this
+- With the `1 us` production power-system step, the realizable edge-shift quantum is
+  `2*pi*fs*Ts = 0.125664 rad`. Candidate phases are integer multiples of this
   quantum; fractional candidates are forbidden because the sampled bridge
   would realize them as a full one-step edge shift.
 - The default optimizer changes the aggregate command by at most one module
@@ -98,10 +98,11 @@ corner is approximately `0.44 rad`.
 - Vpri balancing is a zero-sum power redistribution, so it cannot alter the
   requested total DAB power.
 
-One positive slot transfers approximately `96.6 kW` at the nominal operating
-point. Consequently the 24 interleaved modules provide the fine aggregate
-power resolution even though an individual bridge cannot realize a small
-continuous phase angle at the model's present time step.
+One positive slot transfers approximately `50.4 kW` at the nominal operating
+point; two slots transfer approximately `96.6 kW`. Consequently the 24
+interleaved modules provide the fine aggregate power resolution even though an
+individual bridge cannot realize a small continuous phase angle at the model's
+present time step.
 
 The bridge-power observer integrates only strictly increasing simulation
 timestamps. Simulink can evaluate the controller more than once at a single
@@ -211,13 +212,62 @@ truth filters. A module-level current-transition cost estimates the one-edge
 current excursion
 
 ```text
-Delta I = (abs(Vpri)+abs(n*Vlv))*2 us/Lsigma,
+Delta I = (abs(Vpri)+abs(n*Vlv))*V003_PowerStep_s/Lsigma,
 ```
 
-which is approximately `252 A` at nominal voltage. Candidates predicted to
+which is approximately `126 A` at the production `1 us` step. Candidates predicted to
 exceed the temporary `285 A` module peak gate are strongly rejected. This
 prevents a new phase slot from being assigned to a module that already has a
 large positive leakage-current offset.
+
+## Discretization And Numerical-Loss Repair
+
+The original repaired model used a `2 us` powergui step at `20 kHz`, only 25
+electrical samples per switching period. A controlled solver-only diagnostic
+proved that the remaining DAB power discrepancy was mostly numerical:
+
+| Case | Solver / step | Model-primary NRMSE | Primary-secondary residual | Raw arm peak |
+| --- | --- | ---: | ---: | ---: |
+| `W6_M3_0p3MW_numerical_120ms_r4` | TBE / 2 us | 6.93% raw, 3.47% with 200 us causal observer | 9.61% raw, 0.660% after module-event TBE accounting | 547.2 A |
+| `W6_M1_tustin_100ms_r16` | Tustin / 2 us | 3.50% | 2.73% | 4.82 kA at 4 us (reject) |
+| `W6_M3_0p3MW_1us_120ms_r5` | TBE / 1 us | 4.05% raw, 2.21% observed | 4.58% raw, 0.261% corrected | 302.3 A |
+
+These are discretization diagnostics, not substitutes for the formal W6
+continuous operating case. In particular, the `1 us` case passes every DAB
+sub-gate but its compressed 120 ms trajectory does not provide the settled AC
+and MMC-energy window required for an overall W6 pass. The formal gate is run
+separately from `t=0` with the normal precharge and load timing.
+
+Pure Tustin is not accepted for the full converter because the present ideal
+switch network has no finite RC commutation snubbers and produces a common
+six-arm numerical initialization impulse. The production model therefore
+keeps TBE and reduces the step to `1 us`. This halves the realizable DAB phase
+quantum from `0.251327 rad` to `0.125664 rad` and the nominal one-edge current
+increment from about `252 A` to `126 A`.
+
+For auditability, the runner reports the Backward-Euler discrete energy loss
+at each module switching event,
+
+```text
+E_num,j = 0.5*L*(Delta i_j)^2.
+```
+
+The `2 us` loaded case produced `32.67 kW` by this module-event calculation,
+against a measured unexplained mean of `31.54 kW`. The all-network event
+estimate (`59.61 kW`) is retained as a rejected upper bound because it counts
+unchanged modules whenever any other interleaved module commutates. Both raw
+and corrected residuals remain in the result files; numerical loss is never
+reported as a physical transformer or semiconductor loss.
+
+A causal observer-horizon scan gave model-primary NRMSE of `6.93%, 5.38%,
+4.43%, 3.47%` for `50, 100, 150, 200 us`. Production uses `200 us` to cover
+phase latching, one-cycle power measurement, and finite transfer-current
+settling while remaining much faster than the LVdc energy dynamics.
+
+MathWorks documents that TBE combines Tustin and Backward Euler, and notes
+that accurate non-interpolated PWM simulation commonly needs substantially
+more samples per switching period than the original configuration:
+<https://www.mathworks.com/help/sps/powersys/ref/powergui.html>.
 
 ## Hardware Evidence Boundary
 
