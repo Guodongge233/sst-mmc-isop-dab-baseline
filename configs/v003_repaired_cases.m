@@ -132,6 +132,12 @@ switch caseId
         cfg.powerguiSampleTime_s = 1.0e-6;
         cfg.actual = constant_power_trace(0.3e6,0.085,0.015);
         cfg.forecast = cfg.actual;
+    case 'W6_M3_0p3MW_320ms_1us_r6'
+        cfg.label = 'W6 M3 formal 1 us continuous physical-control gate';
+        cfg.stopTime_s = 0.320;
+        cfg.powerguiSampleTime_s = 1.0e-6;
+        cfg.actual = constant_power_trace(0.3e6,0.22,0.05);
+        cfg.forecast = cfg.actual;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

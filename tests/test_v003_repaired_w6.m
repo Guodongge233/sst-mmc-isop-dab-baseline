@@ -156,6 +156,12 @@ classdef test_v003_repaired_w6 < matlab.unittest.TestCase
             testCase.verifyEqual(diagnostic.powerguiSolver,'Tustin');
             fineStep = v003_repaired_cases('W6_M3_0p3MW_1us_120ms_r5');
             testCase.verifyEqual(fineStep.powerguiSampleTime_s,1e-6);
+            formal = v003_repaired_cases('W6_M3_0p3MW_320ms_1us_r6');
+            testCase.verifyEqual(formal.stopTime_s,0.320,AbsTol=eps);
+            testCase.verifyEqual(formal.powerguiSampleTime_s,1e-6);
+            testCase.verifyEqual(formal.actual.P1_W,0.3e6);
+            testCase.verifyEqual(formal.actual.start_s,0.22,AbsTol=eps);
+            testCase.verifyEqual(formal.actual.ramp_s,0.05,AbsTol=eps);
 
             repoRoot = fileparts(fileparts(mfilename('fullpath')));
             runner = fileread(fullfile(repoRoot,'scripts', ...
@@ -185,6 +191,21 @@ classdef test_v003_repaired_w6 < matlab.unittest.TestCase
                 'P_DAB_model_primary_observer_nrmse < 0.05'));
             testCase.verifyTrue(contains(runner, ...
                 'P_DAB_primary_secondary_corrected_residual_ratio < 0.05'));
+            testCase.verifyTrue(contains(runner, ...
+                'metrics.ledger_P_dab_primary_mean_W'));
+            testCase.verifyTrue(contains(runner, ...
+                'metrics.ledger_P_dab_secondary_mean_W'));
+            testCase.verifyFalse(contains(runner, ...
+                'metrics.P_dab_primary_mean_W ='));
+            testCase.verifyFalse(contains(runner, ...
+                'metrics.P_dab_secondary_mean_W ='));
+
+            normalizer = fileread(fullfile(repoRoot,'scripts', ...
+                'normalize_v003_result_schema.m'));
+            testCase.verifyTrue(contains(normalizer, ...
+                'unique(lower(names))'));
+            testCase.verifyTrue(contains(normalizer, ...
+                'ledger_P_dab_primary_mean_W'));
         end
 
         function testModelParametersAndDabLogsArePhysical(testCase)

@@ -96,8 +96,6 @@
     "P_mmc_dc_mean_W": 477718.87919013103,
     "I_mvdc_mean_A": 23.895147243137682,
     "V_mvdc_mean_V": 20000.585138864273,
-    "P_dab_primary_mean_W": 311026.1351455659,
-    "P_dab_secondary_mean_W": 296186.05713070394,
     "P_load_truth_mean_W": 297654.2104175915,
     "W_fbsm_start_J": 141860.61193278208,
     "W_fbsm_end_J": 138982.45416318753,
@@ -229,7 +227,9 @@
     "dab_control_pass": true,
     "dab_failure_class": "none",
     "pass": false,
-    "failure_class": "AC truth assertion"
+    "failure_class": "AC truth assertion",
+    "ledger_P_dab_primary_mean_W": 311026.1351455659,
+    "ledger_P_dab_secondary_mean_W": 296186.05713070394
   },
   "startup_trace_csv": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W6_M3_0p3MW_1us_120ms_r5/W6_M3_0p3MW_1us_120ms_r5_startup_trace.csv",
   "power_ledger_csv": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W6_M3_0p3MW_1us_120ms_r5/W6_M3_0p3MW_1us_120ms_r5_power_ledger.csv",

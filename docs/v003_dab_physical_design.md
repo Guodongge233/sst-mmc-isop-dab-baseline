@@ -264,6 +264,33 @@ A causal observer-horizon scan gave model-primary NRMSE of `6.93%, 5.38%,
 phase latching, one-cycle power measurement, and finite transfer-current
 settling while remaining much faster than the LVdc energy dynamics.
 
+## Formal W6 Continuous Acceptance
+
+`W6_M3_0p3MW_320ms_1us_r6` ran continuously from `t=0` to `0.32 s` with
+normal precharge, DAB enable, and a `0.3 MW` load ramp beginning at `0.22 s`.
+It completed in `14611.98 s` and passed the AC truth, current balance, MMC
+energy, full power ledger, and every DAB control gate.
+
+| Metric | Result |
+| --- | ---: |
+| LVdc mean / min / max / peak-to-peak | `799.870 / 798.620 / 801.041 / 2.421 V` |
+| Raw six-arm current peak | `300.712 A at 0.269786 s` |
+| Phase-current RMS A / B / C | `24.570 / 24.572 / 24.569 A` |
+| Phase RMS mismatch / negative sequence | `0.01094% / 0.00759%` |
+| FBSM energy slope | `+4.972 kW` |
+| FBSM capacitor min / max | `1074.441 / 1089.486 V` |
+| Vpri mean / min / max | `834.869 / 795.884 / 869.287 V` |
+| Vpri time-mean std / module-mean std | `14.467 / 2.431 V` |
+| DAB primary / secondary measured power | `312.688 / 297.787 kW` |
+| DAB model-primary raw / observed NRMSE | `3.998% / 2.153%` |
+| Primary-secondary raw / corrected residual | `4.565% / 0.2745%` |
+| Raw primary / secondary DAB current peak | `160.307 / 143.784 A` |
+| phi absolute max / saturation ratio | `0.125664 rad / 0%` |
+
+The compact evidence is stored in
+`results/repaired_v003/W6_M3_0p3MW_320ms_1us_r6/`; the full MAT and dense
+waveform CSV files remain local generated artifacts.
+
 MathWorks documents that TBE combines Tustin and Backward Euler, and notes
 that accurate non-interpolated PWM simulation commonly needs substantially
 more samples per switching period than the original configuration:
