@@ -1,4 +1,4 @@
-function [PWMAP1,PWMAP2,PWMAP3,PWMAP4,PWMAL1,PWMAL2,PWMAL3,PWMAL4,PWMBP1,PWMBP2,PWMBP3,PWMBP4,PWMBL1,PWMBL2,PWMBL3,PWMBL4,DABPWM1,DABPWM2,DABPWM3,DABPWM4,PWMCP1,PWMCP2,PWMCP3,PWMCP4,PWMCL1,PWMCL2,PWMCL3,PWMCL4,ACBreakerCmd,DBG] = f(t,iAP,iAL,iBP,iBL,iCP,iCL,VaP,VaL,VbP,VbL,VcP,VcL,Vpri,Vdc,ILoad,Vabc,Iabc,VdcL,IdcL, V001_DabRampTime, V001_MmcPmax, V001_KphaseEnergy, V001_KulEnergy2w, V001_KulDc, V001_ICircRefMax, V001_KarmBal, V001_fsDab, V001_DAB_PHASE_SIGN, V001_DAB_SECONDARY_SHIFT, V001_DAB_PHI_BIAS, V001_MmcInnerMode, V001_MpcLeqScale, V001_MpcCandidateStepPu, V001_TimeOffset, V001_Circ100HzOptimizationEnable, V003_TaskPreviewEnable, FF_LongPreviewHorizon, FF_TaskP0, FF_TaskP1, FF_TaskStart, FF_TaskRamp, FF_TaskStepTime, FF_TaskStepWidth, FF_TaskStepPower, FF_VoltageMpcWeightV, FF_VoltageMpcWeightP, FF_VoltageMpcWeightPhi, FF_VoltageMpcStep, FF_LvCapEstimate, FF_MvdcBufferCap, FF_MmcPowerPathGain, FF_MmcExecutionHorizon, V003_StartupParamCheck_s, V003_StartupPrime_s, V003_StartupArmMatch_s, V003_StartupCloseEarliest_s, V003_StartupCurrentRamp_s, V003_StartupArmSlew_Vps, V003_StartupIrefSlew_Aps, V003_StartupCircSlew_Aps, V003_StartupInsertionStep, V003_StartupMatchThreshold_V)
+function [PWMAP1,PWMAP2,PWMAP3,PWMAP4,PWMAL1,PWMAL2,PWMAL3,PWMAL4,PWMBP1,PWMBP2,PWMBP3,PWMBP4,PWMBL1,PWMBL2,PWMBL3,PWMBL4,DABPWM1,DABPWM2,DABPWM3,DABPWM4,PWMCP1,PWMCP2,PWMCP3,PWMCP4,PWMCL1,PWMCL2,PWMCL3,PWMCL4,ACBreakerCmd,DBG] = f(t,iAP,iAL,iBP,iBL,iCP,iCL,VaP,VaL,VbP,VbL,VcP,VcL,Vpri,Vdc,ILoad,Vabc,Iabc,VdcL,IdcL,IdcSec,VbridgePri,VbridgeSec,ImagDab,IpriDcDab,IsecDcDab, V001_DabRampTime, V001_MmcPmax, V001_KphaseEnergy, V001_KulEnergy2w, V001_KulDc, V001_ICircRefMax, V001_KarmBal, V001_fsDab, V001_DAB_PHASE_SIGN, V001_DAB_SECONDARY_SHIFT, V001_DAB_PHI_BIAS, V001_MmcInnerMode, V001_MpcLeqScale, V001_MpcCandidateStepPu, V001_TimeOffset, V001_Circ100HzOptimizationEnable, V003_TaskPreviewEnable, FF_LongPreviewHorizon, FF_TaskP0, FF_TaskP1, FF_TaskStart, FF_TaskRamp, FF_TaskStepTime, FF_TaskStepWidth, FF_TaskStepPower, FF_VoltageMpcWeightV, FF_VoltageMpcWeightP, FF_VoltageMpcWeightPhi, FF_VoltageMpcStep, FF_LvCapEstimate, FF_MvdcBufferCap, FF_MmcPowerPathGain, FF_MmcExecutionHorizon, V003_StartupParamCheck_s, V003_StartupPrime_s, V003_StartupArmMatch_s, V003_StartupCloseEarliest_s, V003_StartupCurrentRamp_s, V003_StartupArmSlew_Vps, V003_StartupIrefSlew_Aps, V003_StartupCircSlew_Aps, V003_StartupInsertionStep, V003_StartupMatchThreshold_V)
 % Production controller for the repaired full MMC-ISOP-DAB model.
 % Vabc is fixed to [Vab,Vbc,Vca] and is reconstructed to virtual phase
 % voltages before current-reference generation or AC power calculation.
@@ -22,8 +22,13 @@ Cmvdc = 4.0e-3;
 Cpri = 720e-6;
 ClvEq = double(Ndab)*720e-6;
 LarmPhysical = 5.0e-3;
-LdabPhysical = 2.5e-6;
-RdabPhysical = 1.0;
+LdabExternal = 2.5e-6;
+LdabPrimaryLeakage = 5.3e-6;
+LdabSecondaryLeakage = 5.0e-6;
+LdabMagnetizing = 0.50e-3;
+RdabPrimary = 5.0e-3;
+RdabSecondary = 4.8e-3;
+RdabSwitchOn = 1.0e-3;
 VllRms = 10000.0;
 VacPk = sqrt(2.0)*(VllRms/sqrt(3.0));
 Fgrid = 50.0;
@@ -65,15 +70,16 @@ startupInsertionStep = limit_scalar(round(V003_StartupInsertionStep),1.0,6.0);
 startupMatchThreshold = limit_scalar(V003_StartupMatchThreshold_V, ...
     0.25*VcapNom,2.0*VcapNom);
 
-DabStartTime = 0.20;
-DabRampTime = V001_DabRampTime;
+DabCarrierStartTime = 0.08;
 fsDab = V001_fsDab;
-LdabEq = 13.22e-6;
+DabStartTime = DabCarrierStartTime+4.0/fsDab;
+DabRampTime = V001_DabRampTime;
+LdabEq = 13.225347e-6;
 nPriSec = 25.0/24.0;
 VlvRef = 800.0;
 PloadNom = 2.4e6;
 PdabMaxTotal = 2.8e6;
-KpriBal = 0.0;
+KpriBal = 50.0;
 PpriBalLimit = 0.45*(PloadNom/double(Ndab));
 phiMax = 0.30*pi;
 DAB_PHASE_SIGN = V001_DAB_PHASE_SIGN;
@@ -96,6 +102,13 @@ vcP = vec_fixed(VcP,Nmmc,VcapNom);
 vcL = vec_fixed(VcL,Nmmc,VcapNom);
 vpri = vec_fixed(Vpri,Ndab,833.0);
 vlv = vec_fixed(Vdc,Ndab,800.0);
+iDabPrimary = vec_fixed(IdcL,Ndab,0.0);
+iDabSecondary = vec_fixed(IdcSec,Ndab,0.0);
+vDabBridgePrimary = vec_fixed(VbridgePri,Ndab,0.0);
+vDabBridgeSecondary = vec_fixed(VbridgeSec,Ndab,0.0);
+iDabMagnetizing = vec_fixed(ImagDab,Ndab,0.0);
+iDabPrimaryDc = vec_fixed(IpriDcDab,Ndab,0.0);
+iDabSecondaryDc = vec_fixed(IsecDcDab,Ndab,0.0);
 
 vcapAll = [vaP vaL vbP vbL vcP vcL];
 vcapAvg = mean_abs(vcapAll,VcapNom);
@@ -128,7 +141,10 @@ wVpri = 0.5*Cpri*sum_square_vec(vpri,Ndab);
 wLv = 0.5*ClvEq*mean_abs(vlv,800.0)^2;
 wArmL = 0.5*LarmPhysical*(real(iAP)^2+real(iAL)^2+ ...
     real(iBP)^2+real(iBL)^2+real(iCP)^2+real(iCL)^2);
-wDabL = 0.5*LdabPhysical*sum_square_vec(IdcL,Ndab);
+wDabL = 0.5*(LdabExternal+LdabPrimaryLeakage)* ...
+    sum_square_vec(iDabPrimary,Ndab)+ ...
+    0.5*LdabSecondaryLeakage*sum_square_vec(iDabSecondary,Ndab)+ ...
+    0.5*LdabMagnetizing*sum_square_vec(iDabMagnetizing,Ndab);
 wStoredTotal = wFbsm+wMvdc+wVpri+wLv+wArmL+wDabL;
 
 theta = Wgrid*tAbs;
@@ -136,6 +152,8 @@ vabcMeas = vec_fixed(Vabc,3,0.0);
 iabcMeas = vec_fixed(Iabc,3,0.0);
 vdcLMean = mean_abs(VdcL,0.0);
 idcLMean = mean_abs(IdcL,0.0);
+iDabMagnetizingRms = sqrt(sum_square_vec(iDabMagnetizing,Ndab)/ ...
+    double(Ndab));
 
 vRaw1 = vabcMeas(1);
 vRaw2 = vabcMeas(2);
@@ -170,18 +188,27 @@ pDabCostMean = 0.0;
 pDabShortPreview = 0.0;
 pDabBaseLoad = pLoadMeasured;
 [DABPWM1,DABPWM2,DABPWM3,DABPWM4,pDabTotalRef,pDabModel,phiMin,phiMaxNow,phiSatRatio,pCmdSatRatio,dabEnabled,pDabVoltagePred,pDabCostMean, ...
-    phiHoldDbg,dabControlTime,lvFilterState,lvFilterTime] = ...
-    dab_lv_voltage_fcs_mpc(tAbs,vpri,vlv,ILoad,DabStartTime,DabRampTime, ...
+    phiHoldDbg,dabControlTime,lvFilterState,lvFilterTime, ...
+    pDabMeasuredFilt,pDabSecondaryMeasuredFilt,pDabModelError, ...
+    phiLatchFraction] = ...
+    dab_lv_voltage_fcs_mpc(tAbs,vpri,vlv,iDabPrimary,iDabSecondary, ...
+    iDabPrimaryDc,iDabSecondaryDc,ILoad, ...
+    DabCarrierStartTime,DabStartTime,DabRampTime, ...
     fsDab,LdabEq,nPriSec,VlvRef,PdabMaxTotal,KpriBal,PpriBalLimit,phiMax, ...
     DAB_PHASE_SIGN,DAB_SECONDARY_SHIFT,DAB_PHI_BIAS,FF_VoltageMpcWeightV, ...
     FF_VoltageMpcWeightP,FF_VoltageMpcWeightPhi,FF_VoltageMpcStep, ...
     FF_LvCapEstimate,TsCtrl);
-[pDabPrimaryRaw,pDabSecondaryRaw,pDabInductorPortRaw, ...
-    pDabInductorStoredRaw,pDabCopperLossRaw,dabVoltageEquationRms] = ...
-    dab_bridge_power_truth(DABPWM1,DABPWM2,DABPWM3,DABPWM4, ...
-    vpri,vlv,VdcL,IdcL,nPriSec,RdabPhysical,Ndab);
+[pDabBridgePrimaryDiagnostic,pDabBridgeSecondaryDiagnostic, ...
+    pDabInductorPortRaw, ...
+    pDabCopperLossRaw] = ...
+    dab_bridge_power_truth(vDabBridgePrimary,vDabBridgeSecondary, ...
+    VdcL,iDabPrimary,iDabSecondary,nPriSec, ...
+    RdabPrimary,RdabSecondary,RdabSwitchOn,Ndab);
+[pDabPrimaryRaw,pDabSecondaryRaw] = dab_dc_terminal_power( ...
+    vpri,vlv,iDabPrimaryDc,iDabSecondaryDc,Ndab);
+pDabInductorStoredRaw = magnetic_energy_rate(tAbs,wDabL);
 pDabBridgeResidualRaw = pDabPrimaryRaw-pDabSecondaryRaw- ...
-    pDabInductorPortRaw;
+    pDabInductorStoredRaw-pDabCopperLossRaw;
 dabModeMarker = 5.0;
 
 pTaskNow = ff_task_power(tAbs,FF_TaskP0,FF_TaskP1,FF_TaskStart,FF_TaskRamp,FF_TaskStepTime,FF_TaskStepWidth,FF_TaskStepPower);
@@ -423,12 +450,12 @@ DBG(39) = dabEnabled;
 DBG(40) = pDabModel;
 DBG(41) = pDabPrimaryRaw;
 DBG(42) = pDabSecondaryRaw;
-DBG(43) = vdcLMean;
-DBG(44) = idcLMean;
-DBG(45) = 0.0; % no LVdc PI/fast-damping power path
-DBG(46) = 0.0;
-DBG(47) = 0.0;
-DBG(48) = Circ100HzOptimizationEnable;
+DBG(43) = pDabBridgePrimaryDiagnostic;
+DBG(44) = pDabBridgeSecondaryDiagnostic;
+DBG(45) = pDabMeasuredFilt;
+DBG(46) = pDabModelError;
+DBG(47) = phiLatchFraction;
+DBG(48) = pDabSecondaryMeasuredFilt;
 DBG(49) = KulEnergy2w;
 DBG(50) = FF_MmcExecutionHorizon;
 DBG(51) = V003_TaskPreviewEnable;
@@ -594,7 +621,7 @@ DBG(236) = pLoadMeasured;
 DBG(237) = pDabInductorStoredRaw;
 DBG(238) = pDabCopperLossRaw;
 DBG(239) = pDabBridgeResidualRaw;
-DBG(240) = dabVoltageEquationRms;
+DBG(240) = iDabMagnetizingRms;
 DBG(241) = iMmcDcUpper;
 DBG(242) = iMmcDcLower;
 DBG(243) = vdcEst;
@@ -631,150 +658,417 @@ for k = 1:n
 end
 end
 
-function [pPri,pSec,pInductorPort,pInductorStored,pCopper,vEquationRms] = ...
-    dab_bridge_power_truth(g1,g2,g3,g4,vpri,vlv,vL,iL,nps,rL,n)
-% Gate-derived bridge terminal powers are the W4 physical fallback when
-% per-module DC current sensors are unavailable.
-g1v = vec_fixed(g1,n,0.0);
-g2v = vec_fixed(g2,n,0.0);
-g3v = vec_fixed(g3,n,0.0);
-g4v = vec_fixed(g4,n,0.0);
-vp = vec_fixed(vpri,n,0.0);
-vs = vec_fixed(vlv,n,0.0);
+function [pPri,pSec,pInductorPort,pCopper] = ...
+    dab_bridge_power_truth(vBridgePri,vBridgeSec,vL,iPri,iSec, ...
+    nps,rPri,rSec,rSwitch,n)
+% Physical bridge-terminal voltage and winding-current measurements avoid
+% one-step gate/plant timing ambiguity in instantaneous power products.
+vPriVec = vec_fixed(vBridgePri,n,0.0);
+vSecVec = vec_fixed(vBridgeSec,n,0.0);
 vInd = vec_fixed(vL,n,0.0);
-iInd = vec_fixed(iL,n,0.0);
+iPriVec = vec_fixed(iPri,n,0.0);
+iSecVec = vec_fixed(iSec,n,0.0);
 pPri = 0.0;
 pSec = 0.0;
 pInductorPort = 0.0;
-pInductorStored = 0.0;
 pCopper = 0.0;
-vEquationSq = 0.0;
 for k = 1:n
-    vBridgePri = (g1v(k)-g2v(k))*vp(k);
-    vBridgeSecReferred = nps*(g3v(k)-g4v(k))*vs(k);
-    pPri = pPri+vBridgePri*iInd(k);
-    pSec = pSec+vBridgeSecReferred*iInd(k);
-    pInductorPort = pInductorPort+vInd(k)*iInd(k);
-    pCopper = pCopper+rL*iInd(k)*iInd(k);
-    pInductorStored = pInductorStored+ ...
-        (vInd(k)-rL*iInd(k))*iInd(k);
-    vResidual = vBridgePri-vBridgeSecReferred-vInd(k);
-    vEquationSq = vEquationSq+vResidual*vResidual;
+    pPri = pPri+vPriVec(k)*iPriVec(k);
+    pSec = pSec+vSecVec(k)*iSecVec(k);
+    pInductorPort = pInductorPort+vInd(k)*iPriVec(k);
+    pCopper = pCopper+(rPri+2.0*rSwitch)*iPriVec(k)*iPriVec(k)+ ...
+        (rSec+2.0*rSwitch)*iSecVec(k)*iSecVec(k);
 end
-vEquationRms = sqrt(vEquationSq/max(double(n),1.0));
 end
 
-function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow,phiSatRatio,pCmdSatRatio,enabled,vPredBest,costBest,phiHoldDbg,tControlLastDbg,lvFilterState,lvFilterTime] = dab_lv_voltage_fcs_mpc(t,vpri,vlv,ILoad,tStart,tRamp,fs,Lsigma,nps,VlvRef,PmaxTotal,Kbal,pBalLim,phiLim,phaseSign,secondaryShift,phiBias,wV,wP,wPhi,dphiBase,lvCapEstimate,Ts)
-% Direct finite-control-set MPC. Measured load is a disturbance in the
-% capacitor-energy prediction; it is not added to a PI power command.
-persistent phiHold tControlLast
-N = numel(vpri);
-if isempty(phiHold)
-    phiHold = zeros(1,24);
-    tControlLast = t - Ts;
-elseif t < 1.0e-12 || t < tControlLast
-    phiHold = zeros(1,24);
-    tControlLast = t - Ts;
+function [pPri,pSec] = dab_dc_terminal_power(vpri,vlv,iPriDc,iSecDc,n)
+vp = vec_fixed(vpri,n,0.0);
+vs = vec_fixed(vlv,n,0.0);
+ip = vec_fixed(iPriDc,n,0.0);
+is = vec_fixed(iSecDc,n,0.0);
+pPri = dot_vec(vp,ip,n);
+pSec = dot_vec(vs,is,n);
 end
-g1 = zeros(1,N); g2 = zeros(1,N); g3 = zeros(1,N); g4 = zeros(1,N);
-pTotal = 0.0; pModel = 0.0; phiMin = 0.0; phiMaxNow = 0.0;
+
+function rate = magnetic_energy_rate(t,energy)
+persistent energyLast timeLast rateHold
+if isempty(energyLast)
+    energyLast = energy;
+end
+if isempty(timeLast)
+    timeLast = t;
+end
+if isempty(rateHold)
+    rateHold = 0.0;
+end
+if t <= 1.0e-12 || t < timeLast
+    energyLast = energy;
+    timeLast = t;
+    rateHold = 0.0;
+else
+    dt = t-timeLast;
+    if dt > 0.0 && dt < 5.0e-3
+        rateHold = (energy-energyLast)/dt;
+        energyLast = energy;
+        timeLast = t;
+    elseif dt >= 5.0e-3
+        energyLast = energy;
+        timeLast = t;
+        rateHold = 0.0;
+    end
+end
+rate = rateHold;
+end
+
+function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow, ...
+    phiSatRatio,pCmdSatRatio,enabled,vPredBest,costBest,phiHoldDbg, ...
+    tControlLastDbg,lvFilterState,lvFilterTime,pMeasuredDbg, ...
+    pMeasuredSecDbg,modelErrorDbg,phiLatchFraction] = ...
+    dab_lv_voltage_fcs_mpc(t,vpri,vlv,iL,iSec,iPriDc,iSecDc, ...
+    ILoad,tCarrierStart,tPowerStart, ...
+    tRamp,fs,Lsigma,nps,VlvRef,PmaxTotal,Kbal,pBalLim,phiLim, ...
+    phaseSign,secondaryShift,phiBias,wV,wP,wPhi,dphiBase, ...
+    lvCapEstimate,Ts)
+% Cycle-synchronous DAB FCS-MPC with measured bridge-power correction.
+persistent phiNext phiActive carrierCycleLast carrierGateEnabled ...
+    pMeasuredPriFilt pMeasuredSecFilt pPriAccum pSecAccum ...
+    pPriRawLast pSecRawLast tCycleStart powerCycleLast ...
+    tControlLast tPowerLast initialized
+N = numel(vpri);
+gateTimeStep = 2.0e-6;
+samplesPerPeriod = max(round(1.0/(fs*gateTimeStep)),4.0);
+if isempty(initialized)
+    phiNext = zeros(1,24);
+    phiActive = zeros(1,24);
+    carrierCycleLast = zeros(1,24);
+    carrierGateEnabled = zeros(1,24);
+    pMeasuredPriFilt = 0.0;
+    pMeasuredSecFilt = 0.0;
+    pPriAccum = 0.0;
+    pSecAccum = 0.0;
+    pPriRawLast = 0.0;
+    pSecRawLast = 0.0;
+    tCycleStart = t;
+    powerCycleLast = floor(floor(t/gateTimeStep+0.25)/samplesPerPeriod);
+    tControlLast = t-Ts;
+    tPowerLast = t;
+    initialized = 1.0;
+elseif t < 1.0e-12 || t < tPowerLast
+    phiNext = zeros(1,24);
+    phiActive = zeros(1,24);
+    carrierCycleLast = zeros(1,24);
+    carrierGateEnabled = zeros(1,24);
+    pMeasuredPriFilt = 0.0;
+    pMeasuredSecFilt = 0.0;
+    pPriAccum = 0.0;
+    pSecAccum = 0.0;
+    pPriRawLast = 0.0;
+    pSecRawLast = 0.0;
+    tCycleStart = t;
+    powerCycleLast = floor(floor(t/gateTimeStep+0.25)/samplesPerPeriod);
+    tControlLast = t-Ts;
+    tPowerLast = t;
+end
+
+g1 = zeros(1,N); g2 = zeros(1,N);
+g3 = zeros(1,N); g4 = zeros(1,N);
+pTotal = 0.0; pModel = 0.0;
+phiMin = 0.0; phiMaxNow = 0.0;
 phiSatRatio = 0.0; pCmdSatRatio = 0.0; enabled = 0.0;
 vPredBest = VlvRef; costBest = 0.0;
-phiHoldDbg = phiHold;
+phiHoldDbg = phiActive;
 tControlLastDbg = tControlLast;
 lvFilterState = mean_abs(vlv,VlvRef);
 lvFilterTime = t;
+pMeasuredDbg = pMeasuredPriFilt;
+pMeasuredSecDbg = pMeasuredSecFilt;
+modelErrorDbg = 0.0;
+phiLatchFraction = 0.0;
 
-pwmStage = smooth01((t - tStart)/max(tRamp,1.0e-6));
-if pwmStage <= 0.0
-    phiHold = zeros(1,24);
-    tControlLast = t;
-    phiHoldDbg = phiHold;
-    tControlLastDbg = tControlLast;
+vp = vec_fixed(vpri,N,833.0);
+vLvRaw = mean_abs(vlv,VlvRef);
+iLv = vec_fixed(iL,N,0.0);
+iSecLv = vec_fixed(iSec,N,0.0);
+iPriDcLv = vec_fixed(iPriDc,N,0.0);
+iSecDcLv = vec_fixed(iSecDc,N,0.0);
+[vLv,lvFilterState,lvFilterTime] = lvdc_control_voltage(t,vLvRaw);
+pLoad = max(real(ILoad),0.0)*max(vLv,10.0);
+
+if t < tCarrierStart
+    for j = 1:N
+        carrierCycleLast(j) = dab_carrier_cycle_index( ...
+            t,j,N,gateTimeStep,samplesPerPeriod);
+        carrierGateEnabled(j) = 0.0;
+    end
+    phiNext = zeros(1,24);
+    phiActive = zeros(1,24);
+    pMeasuredPriFilt = 0.0;
+    pMeasuredSecFilt = 0.0;
+    pPriAccum = 0.0;
+    pSecAccum = 0.0;
+    pPriRawLast = 0.0;
+    pSecRawLast = 0.0;
+    tCycleStart = t;
+    powerCycleLast = floor(floor(t/gateTimeStep+0.25)/samplesPerPeriod);
+    tControlLast = t-Ts;
+    tPowerLast = t;
     return;
 end
 
-enabled = 1.0;
-vp = vec_fixed(vpri,N,833.0);
-vLvRaw = mean_abs(vlv,VlvRef);
-[vLv,lvFilterState,lvFilterTime] = lvdc_control_voltage(t,vLvRaw);
-pLoad = max(real(ILoad),0.0)*max(vLv,10.0);
-phiStageLim = max(abs(phiLim)*pwmStage,0.0);
-dphi = limit_scalar(abs(dphiBase),2.0e-4,1.0e-3);
+pwmStage = smooth01((t-tPowerStart)/max(tRamp,1.0e-6));
+phiQuantum = 2.0*pi*fs*gateTimeStep;
+maxLevelPhysical = max(floor(abs(phiLim)/phiQuantum+1.0e-9),1.0);
+phiStageLim = 0.0;
 
-if t + 1.0e-12 >= tControlLast + 0.99*Ts
-    vAvg = mean_abs(vp,833.0);
-    pBal = zeros(1,N);
-    for j = 1:N
-        pBal(j) = limit_scalar(Kbal*(abs(vp(j)) - vAvg),-pBalLim,pBalLim);
-    end
-    pBal = pBal - mean(pBal);
+pActiveModelBefore = 0.0;
+for j = 1:N
+    pActiveModelBefore = pActiveModelBefore+ ...
+        dab_power_sps(phiActive(j),vp(j),vLv,nps,Lsigma,fs);
+end
+modelBiasPrimary = limit_scalar(pMeasuredPriFilt-pActiveModelBefore, ...
+    -0.25*PmaxTotal,0.25*PmaxTotal);
+modelBiasSecondary = limit_scalar(pMeasuredSecFilt-pActiveModelBefore, ...
+    -0.25*PmaxTotal,0.25*PmaxTotal);
+measuredLoss = limit_scalar(pMeasuredPriFilt-pMeasuredSecFilt, ...
+    0.0,0.10*PmaxTotal);
 
-    phiBest = zeros(1,24);
-    pBest = 0.0;
-    [costBest,vPredBest] = dab_lv_energy_candidate_cost(0.0,pLoad,vLv,VlvRef,0.0,phiLim,PmaxTotal,lvCapEstimate,Ts,wV,wP,wPhi);
-    firstCandidate = true;
-    for q = -3:3
-        phiCand = zeros(1,24);
-        pCand = 0.0;
-        for j = 1:N
-            phiBal = dab_phi_from_power_sps(pBal(j),vp(j),vLv,nps,Lsigma,fs,phiLim);
-            % Bidirectional candidates let the DAB return startup excess
-            % energy to the MVDC side instead of waiting for passive decay.
-            phiCand(j) = limit_scalar(phiHold(j) + double(q)*dphi + phiBal, ...
-                -phiStageLim,phiStageLim);
-            pCand = pCand + dab_power_sps(phiCand(j),vp(j),vLv,nps,Lsigma,fs);
-        end
-        [costCand,vPredCand] = dab_lv_energy_candidate_cost(pCand,pLoad,vLv,VlvRef,double(q)*dphi,phiLim,PmaxTotal,lvCapEstimate,Ts,wV,wP,wPhi);
-        if firstCandidate || costCand < costBest
-            firstCandidate = false;
-            costBest = costCand;
-            vPredBest = vPredCand;
-            pBest = pCand;
-            phiBest = phiCand;
-        end
-    end
-    phiHold = phiBest;
-    pModel = pBest;
+if pwmStage <= 0.0
+    phiNext = zeros(1,24);
     tControlLast = t;
 else
+    levelLimit = 1.0+floor((maxLevelPhysical-1.0)*pwmStage);
+    levelLimit = limit_scalar(levelLimit,1.0,maxLevelPhysical);
+    phiStageLim = levelLimit*phiQuantum;
+    levelCurrent = zeros(1,24);
     for j = 1:N
-        pModel = pModel + dab_power_sps(phiHold(j),vp(j),vLv,nps,Lsigma,fs);
+        levelCurrent(j) = round(phiNext(j)/phiQuantum);
     end
-    [costBest,vPredBest] = dab_lv_energy_candidate_cost(pModel,pLoad,vLv,VlvRef,0.0,phiLim,PmaxTotal,lvCapEstimate,Ts,wV,wP,wPhi);
+    pCommandNow = 0.0;
+    for j = 1:N
+        pCommandNow = pCommandNow+ ...
+            dab_power_sps(phiNext(j),vp(j),vLv,nps,Lsigma,fs);
+    end
+    [costBest,vPredBest] = dab_lv_energy_candidate_cost( ...
+        pCommandNow+modelBiasSecondary,pCommandNow+modelBiasPrimary, ...
+        pMeasuredSecFilt,pLoad,measuredLoss,vLv,VlvRef,0.0, ...
+        PmaxTotal,lvCapEstimate,Ts,wV,wP,wPhi);
+    if t+1.0e-12 >= tControlLast+0.99*Ts
+        wPriAvg = 0.0;
+        for j = 1:N
+            wPriAvg = wPriAvg+0.5*720e-6*vp(j)*vp(j);
+        end
+        wPriAvg = wPriAvg/double(N);
+        pBal = zeros(1,24);
+        for j = 1:N
+            wPri = 0.5*720e-6*vp(j)*vp(j);
+            pBal(j) = limit_scalar(Kbal*(wPri-wPriAvg), ...
+                -pBalLim,pBalLim);
+        end
+        pBal = pBal-mean(pBal);
+
+        levelStep = 1.0+0.0*dphiBase;
+        phiBest = phiNext;
+        costBest = 1.0e30;
+        for action = 0:(2*N)
+            levelCand = levelCurrent;
+            changedModule = 0.0;
+            candidateValid = 1.0;
+            if action > 0
+                changedModule = ceil(double(action)/2.0);
+                if mod(action,2) == 1
+                    deltaLevel = levelStep;
+                else
+                    deltaLevel = -levelStep;
+                end
+                levelCand(changedModule) = ...
+                    levelCand(changedModule)+deltaLevel;
+                if levelCand(changedModule) < 0.0 || ...
+                        levelCand(changedModule) > levelLimit || ...
+                        abs(levelCand(changedModule)- ...
+                        levelCurrent(changedModule)) > 1.0
+                    candidateValid = 0.0;
+                end
+            end
+            if candidateValid > 0.5
+                phiCand = zeros(1,24);
+                pCandModule = zeros(1,24);
+                pCand = 0.0;
+                for j = 1:N
+                    phiCand(j) = levelCand(j)*phiQuantum;
+                    pCandModule(j) = dab_power_sps(phiCand(j), ...
+                        vp(j),vLv,nps,Lsigma,fs);
+                    pCand = pCand+pCandModule(j);
+                end
+                pPredPrimary = pCand+modelBiasPrimary;
+                pPredSecondary = pCand+modelBiasSecondary;
+                moveMetric = sum(abs(levelCand-levelCurrent));
+                [costCand,vPredCand] = dab_lv_energy_candidate_cost( ...
+                    pPredSecondary,pPredPrimary,pMeasuredSecFilt,pLoad, ...
+                    measuredLoss,vLv,VlvRef,moveMetric,PmaxTotal, ...
+                    lvCapEstimate,Ts,wV,wP,wPhi);
+                wPriPred = zeros(1,24);
+                pCandMean = pCand/double(N);
+                for j = 1:N
+                    wPriPred(j) = 0.5*720e-6*vp(j)*vp(j)- ...
+                        Ts*(pCandModule(j)-pCandMean);
+                end
+                vpriCost = std_fixed(wPriPred)/ ...
+                    max(0.02*wPriAvg,1.0);
+                balanceCost = 0.0;
+                for j = 1:N
+                    balanceError = (pCandModule(j)-pCandMean-pBal(j))/ ...
+                        max(abs(pBalLim),1.0);
+                    balanceCost = balanceCost+balanceError*balanceError;
+                end
+                balanceCost = balanceCost/double(N);
+
+                currentCenterCost = 0.0;
+                currentPeakOver = 0.0;
+                secondaryCurrentCenterCost = 0.0;
+                secondaryCurrentPeakOver = 0.0;
+                if changedModule > 0.5
+                    oldLevel = levelCurrent(changedModule);
+                    newLevel = levelCand(changedModule);
+                    currentNow = iLv(changedModule);
+                    secondaryCurrentNow = iSecLv(changedModule);
+                    predictedPeak = abs(currentNow);
+                    predictedSecondaryPeak = abs(secondaryCurrentNow);
+                    if abs(newLevel) > abs(oldLevel)
+                        pulseCurrent = (abs(vp(changedModule))+ ...
+                            abs(nps*vLv))*gateTimeStep/max(Lsigma,1.0e-9);
+                        secondaryPulseCurrent = nps*pulseCurrent;
+                        predictedPeak = max(predictedPeak, ...
+                            abs(currentNow+pulseCurrent));
+                        predictedSecondaryPeak = max(predictedSecondaryPeak, ...
+                            abs(secondaryCurrentNow+secondaryPulseCurrent));
+                        currentCenterCost = ((currentNow+ ...
+                            0.5*pulseCurrent)/285.0)^2;
+                        secondaryCurrentCenterCost = ((secondaryCurrentNow+ ...
+                            0.5*secondaryPulseCurrent)/297.0)^2;
+                    else
+                        currentCenterCost = (currentNow/285.0)^2;
+                        secondaryCurrentCenterCost = ...
+                            (secondaryCurrentNow/297.0)^2;
+                    end
+                    currentPeakOver = max((predictedPeak-285.0)/28.5,0.0);
+                    secondaryCurrentPeakOver = max( ...
+                        (predictedSecondaryPeak-297.0)/29.7,0.0);
+                end
+                costCand = costCand+0.10*vpriCost*vpriCost+ ...
+                    0.03*balanceCost+0.05*(currentCenterCost+ ...
+                    secondaryCurrentCenterCost)+ ...
+                    50.0*(currentPeakOver*currentPeakOver+ ...
+                    secondaryCurrentPeakOver*secondaryCurrentPeakOver);
+                if costCand < costBest
+                    costBest = costCand;
+                    vPredBest = vPredCand;
+                    phiBest = phiCand;
+                end
+            end
+        end
+        phiNext = phiBest;
+        tControlLast = t;
+    end
 end
 
-phi = zeros(1,N);
+latchCount = 0.0;
+for j = 1:N
+    cycleNow = dab_carrier_cycle_index( ...
+        t,j,N,gateTimeStep,samplesPerPeriod);
+    if cycleNow > carrierCycleLast(j)
+        phiActive(j) = phiNext(j);
+        carrierCycleLast(j) = cycleNow;
+        carrierGateEnabled(j) = 1.0;
+        latchCount = latchCount+1.0;
+    end
+end
+phiLatchFraction = latchCount/double(N);
+
+phiGate = zeros(1,24);
 phiSatCount = 0.0;
 for j = 1:N
-    phi(j) = phiBias + phaseSign*phiHold(j);
-    if phiStageLim > 1.0e-9 && abs(phiHold(j)) > 0.98*phiStageLim
-        phiSatCount = phiSatCount + 1.0;
+    phiGate(j) = phiBias+phaseSign*phiActive(j);
+    if phiStageLim > 1.0e-9 && abs(phiNext(j)) > 0.98*phiStageLim
+        phiSatCount = phiSatCount+1.0;
+    end
+    pTotal = pTotal+dab_power_sps(phiNext(j),vp(j),vLv,nps,Lsigma,fs);
+    pModel = pModel+dab_power_sps(phiActive(j),vp(j),vLv,nps,Lsigma,fs);
+end
+[g1,g2,g3,g4] = dab_sps_gates( ...
+    t,N,fs,phiGate,secondaryShift,gateTimeStep,samplesPerPeriod);
+for j = 1:N
+    if carrierGateEnabled(j) < 0.5
+        g1(j) = 0.0; g2(j) = 0.0;
+        g3(j) = 0.0; g4(j) = 0.0;
     end
 end
-pTotal = pModel;
-phiMin = min(phi);
-phiMaxNow = max(phi);
-phiSatRatio = phiSatCount/double(N);
-phiHoldDbg = phiHold;
-tControlLastDbg = tControlLast;
-if pModel > PmaxTotal*pwmStage + 1.0
-    pCmdSatRatio = 1.0;
+
+pMeasuredPriRaw = 0.0;
+pMeasuredSecRaw = 0.0;
+for j = 1:N
+    pMeasuredPriRaw = pMeasuredPriRaw+vp(j)*iPriDcLv(j);
+    pMeasuredSecRaw = pMeasuredSecRaw+vLvRaw*iSecDcLv(j);
 end
-[g1,g2,g3,g4] = dab_sps_gates(t,N,fs,phi,secondaryShift);
+dtPower = t-tPowerLast;
+if dtPower > 0.0 && dtPower < 5.0e-3
+    pPriAccum = pPriAccum+pPriRawLast*dtPower;
+    pSecAccum = pSecAccum+pSecRawLast*dtPower;
+elseif dtPower >= 5.0e-3
+    pPriAccum = 0.0;
+    pSecAccum = 0.0;
+    tCycleStart = t;
+end
+% Simulink may evaluate this chart repeatedly at one physical timestamp.
+% Repeated algebraic evaluations update the held sample but add no energy.
+pPriRawLast = pMeasuredPriRaw;
+pSecRawLast = pMeasuredSecRaw;
+powerCycleNow = floor(floor(t/gateTimeStep+0.25)/samplesPerPeriod);
+if powerCycleNow > powerCycleLast
+    cycleDuration = t-tCycleStart;
+    if cycleDuration > 0.50/max(fs,1.0)
+        pMeasuredPriFilt = pPriAccum/cycleDuration;
+        pMeasuredSecFilt = pSecAccum/cycleDuration;
+    end
+    pPriAccum = 0.0;
+    pSecAccum = 0.0;
+    tCycleStart = t;
+    powerCycleLast = powerCycleNow;
+end
+if t >= tPowerLast
+    tPowerLast = t;
 end
 
-function [cost,vPred] = dab_lv_energy_candidate_cost(pPred,pLoad,Vlv,VlvRef,dphi,phiLim,PmaxTotal,lvCapEstimate,Ts,wV,wP,wPhi)
+enabled = mean(carrierGateEnabled);
+phiMin = min(phiGate);
+phiMaxNow = max(phiGate);
+phiSatRatio = phiSatCount/double(N);
+phiHoldDbg = phiActive;
+tControlLastDbg = tControlLast;
+pMeasuredDbg = pMeasuredPriFilt;
+pMeasuredSecDbg = pMeasuredSecFilt;
+modelErrorDbg = pMeasuredPriFilt-pModel;
+if abs(pTotal) > PmaxTotal+1.0
+    pCmdSatRatio = 1.0;
+end
+end
+
+function [cost,vPred] = dab_lv_energy_candidate_cost( ...
+    pPredSecondary,pPredPrimary,pDelayed,pLoad,pLoss,Vlv,VlvRef,move, ...
+    PmaxTotal,lvCapEstimate,Ts,wV,wP,wPhi)
 ceq = max(abs(lvCapEstimate),1.0e-6);
 eNow = 0.5*ceq*max(abs(Vlv),10.0)^2;
-predictionSteps = 1.0;
-ePred = max(eNow + predictionSteps*Ts*(pPred - pLoad),0.0);
+predictionStepsAfterDelay = 3.0;
+ePred = max(eNow+Ts*(pDelayed-pLoad)+ ...
+    predictionStepsAfterDelay*Ts*(pPredSecondary-pLoad),0.0);
 vPred = sqrt(2.0*ePred/ceq);
 vErr = (vPred - VlvRef)/max(0.005*abs(VlvRef),1.0);
-pMismatch = (pPred - pLoad)/max(abs(PmaxTotal),1.0);
-phiMove = dphi/max(3.0e-3,1.0e-6);
-pOver = max((pPred - PmaxTotal)/max(abs(PmaxTotal),1.0),0.0);
-cost = max(wV,0.0)*vErr*vErr + max(wP,0.0)*pMismatch*pMismatch + ...
+pMismatchOut = (pPredSecondary-pLoad)/max(abs(PmaxTotal),1.0);
+pMismatchIn = (pPredPrimary-pLoad-pLoss)/max(abs(PmaxTotal),1.0);
+phiMove = move;
+pOver = max((max(abs(pPredPrimary),abs(pPredSecondary))-PmaxTotal)/ ...
+    max(abs(PmaxTotal),1.0),0.0);
+cost = max(wV,0.0)*vErr*vErr+max(wP,0.0)*0.5* ...
+    (pMismatchOut*pMismatchOut+pMismatchIn*pMismatchIn)+ ...
     max(wPhi,0.0)*phiMove*phiMove + 100.0*pOver*pOver;
 end
 
@@ -785,35 +1079,68 @@ if isempty(xFilt) || t < 1.0e-12
     tLast = t;
 end
 dt = t - tLast;
-if ~(dt > 0.0 && dt < 5.0e-3)
-    dt = 50.0e-6;
+if dt > 0.0 && dt < 5.0e-3
+    alpha = limit_scalar(dt/(1.00e-3 + dt),0.0,1.0);
+    xFilt = xFilt + alpha*(x - xFilt);
+    tLast = t;
+elseif dt >= 5.0e-3
+    xFilt = x;
+    tLast = t;
 end
-alpha = limit_scalar(dt/(1.00e-3 + dt),0.0,1.0);
-xFilt = xFilt + alpha*(x - xFilt);
 y = xFilt;
-tLast = t;
 xState = xFilt;
 tState = tLast;
 end
 
-function [g1,g2,g3,g4] = dab_sps_gates(t,N,fs,phi,secondaryShift)
+function [g1,g2,g3,g4] = dab_sps_gates( ...
+    t,N,fs,phi,secondaryShift,gateTimeStep,samplesPerPeriod)
 g1 = zeros(1,N); g2 = zeros(1,N); g3 = zeros(1,N); g4 = zeros(1,N);
+sampleIndex = floor(t/gateTimeStep+0.25);
+phiQuantum = 2.0*pi*fs*gateTimeStep;
+secondaryOffset = round(secondaryShift*samplesPerPeriod);
 for j = 1:N
-    x = t*fs + (double(j) - 1.0)/double(N);
-    dphi = phi(j)/(2.0*pi);
-    g1(j) = sq01(x);
-    g2(j) = sq01(x - 0.5);
-    g3(j) = sq01(x - dphi + secondaryShift);
-    g4(j) = sq01(x - dphi - 0.5 + secondaryShift);
+    carrierOffset = round((double(j)-1.0)*samplesPerPeriod/double(N));
+    primarySlot = sampleIndex+carrierOffset;
+    shiftSamples = round(phi(j)/phiQuantum)-secondaryOffset;
+    secondarySlot = primarySlot-shiftSamples;
+    primaryState = dab_balanced_bridge_state(primarySlot,samplesPerPeriod);
+    secondaryState = dab_balanced_bridge_state(secondarySlot,samplesPerPeriod);
+    if primaryState > 0.0
+        g1(j) = 1.0;
+        g2(j) = 0.0;
+    else
+        g1(j) = 0.0;
+        g2(j) = 1.0;
+    end
+    if secondaryState > 0.0
+        g3(j) = 1.0;
+        g4(j) = 0.0;
+    else
+        g3(j) = 0.0;
+        g4(j) = 1.0;
+    end
 end
 end
 
-function y = sq01(x)
-r = x - floor(x);
-if r < 0.5
-    y = 1.0;
+function cycleIndex = dab_carrier_cycle_index( ...
+    t,moduleIndex,moduleCount,gateTimeStep,samplesPerPeriod)
+sampleIndex = floor(t/gateTimeStep+0.25);
+carrierOffset = round((double(moduleIndex)-1.0)* ...
+    samplesPerPeriod/double(moduleCount));
+cycleIndex = floor((sampleIndex+carrierOffset)/samplesPerPeriod);
+end
+
+function state = dab_balanced_bridge_state(sampleIndex,samplesPerPeriod)
+superPeriod = 2.0*samplesPerPeriod;
+slot = sampleIndex-superPeriod*floor(sampleIndex/superPeriod);
+firstHighEnd = ceil(0.5*samplesPerPeriod);
+firstCycleEnd = samplesPerPeriod;
+secondHighEnd = samplesPerPeriod+floor(0.5*samplesPerPeriod);
+if slot < firstHighEnd || ...
+        (slot >= firstCycleEnd && slot < secondHighEnd)
+    state = 1.0;
 else
-    y = 0.0;
+    state = -1.0;
 end
 end
 
@@ -917,13 +1244,16 @@ elseif t < 1.0e-12 || t < tFilterLast
 end
 
 dt = t-tFilterLast;
-if ~(dt > 0.0 && dt < 5.0e-3)
-    dt = Ts;
+if dt > 0.0 && dt < 5.0e-3
+    alphaPower = limit_scalar(dt/(1.0e-3+dt),0.0,1.0);
+    pGridFilt = pGridFilt+alphaPower*(pGridMeasured-pGridFilt);
+    pDabFilt = pDabFilt+alphaPower*(pDabMeasured-pDabFilt);
+    tFilterLast = t;
+elseif dt >= 5.0e-3
+    pGridFilt = pGridMeasured;
+    pDabFilt = pDabMeasured;
+    tFilterLast = t;
 end
-alphaPower = limit_scalar(dt/(1.0e-3+dt),0.0,1.0);
-pGridFilt = pGridFilt+alphaPower*(pGridMeasured-pGridFilt);
-pDabFilt = pDabFilt+alphaPower*(pDabMeasured-pDabFilt);
-tFilterLast = t;
 if t+1.0e-12 >= tLossLast+0.99*supervisoryTs
     dtLoss = t-tLossLast;
     dWMeasured = (wNow-wLossPrevious)/max(dtLoss,1.0e-9);
@@ -1089,20 +1419,26 @@ elseif t < 1.0e-12 || t < tLast
     tLast = t;
 end
 dt = t - tLast;
-if ~(dt > 0.0 && dt < 5.0e-3)
-    dt = 50.0e-6;
+if dt > 0.0 && dt < 5.0e-3
+    alpha = limit_scalar(dt/(20.0e-3 + dt),0.0,1.0);
+    vllSqFilt = vllSqFilt + alpha*(vllSq - vllSqFilt);
+    vphaseSqFilt = vphaseSqFilt + alpha*(vphaseSq - vphaseSqFilt);
+    ilineSqFilt = ilineSqFilt + alpha*(ilineSq - ilineSqFilt);
+    pFilt = pFilt + alpha*(p - pFilt);
+    qFilt = qFilt + alpha*(q - qFilt);
+    tLast = t;
+elseif dt >= 5.0e-3
+    vllSqFilt = vllSq;
+    vphaseSqFilt = vphaseSq;
+    ilineSqFilt = ilineSq;
+    pFilt = p;
+    qFilt = q;
+    tLast = t;
 end
-alpha = limit_scalar(dt/(20.0e-3 + dt),0.0,1.0);
-vllSqFilt = vllSqFilt + alpha*(vllSq - vllSqFilt);
-vphaseSqFilt = vphaseSqFilt + alpha*(vphaseSq - vphaseSqFilt);
-ilineSqFilt = ilineSqFilt + alpha*(ilineSq - ilineSqFilt);
-pFilt = pFilt + alpha*(p - pFilt);
-qFilt = qFilt + alpha*(q - qFilt);
 vllRms = sqrt(max(vllSqFilt,0.0));
 vphaseRms = sqrt(max(vphaseSqFilt,0.0));
 ilineRms = sqrt(max(ilineSqFilt,0.0));
 pf = pFilt/max(sqrt(pFilt*pFilt + qFilt*qFilt),1.0);
-tLast = t;
 tState = tLast;
 stateDbg = [vllSqFilt vphaseSqFilt ilineSqFilt pFilt qFilt];
 end

@@ -43,6 +43,56 @@ switch caseId
     case 'W5_M0_dab_load_off_50ms_r5'
         cfg.label = 'W5 M0 accepted bounded common-energy current case';
         cfg.stopTime_s = 0.050;
+    case 'W6_M1_phi0_100ms'
+        cfg.label = 'W6 M1 interleaved DAB gates at zero phase shift';
+        cfg.stopTime_s = 0.100;
+    case 'W6_M1_phi0_100ms_r2'
+        cfg.label = 'W6 M1 early no-load damping after four phi-zero cycles';
+        cfg.stopTime_s = 0.100;
+    case 'W6_M1_quantized_82ms_r3'
+        cfg.label = 'W6 M1 quantized-edge minimum reproducer';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_power_observer_82ms_r4'
+        cfg.label = 'W6 M1 duplicate-timestamp power observer repair';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_current_aware_82ms_r5'
+        cfg.label = 'W6 M1 current-aware single-module phase action';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_secondary_truth_82ms_r6'
+        cfg.label = 'W6 M1 independent secondary-current power truth';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_bridge_truth_82ms_r7'
+        cfg.label = 'W6 M1 physical bridge-voltage and winding-current truth';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_dual_current_82ms_r8'
+        cfg.label = 'W6 M1 primary-secondary current-aware phase action';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_forward_sign_82ms_r9'
+        cfg.label = 'W6 M1 physically identified forward phase sign';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_integer_carrier_82ms_r10'
+        cfg.label = 'W6 M1 zero-volt-second integer carrier';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_integer_carrier_imag_82ms_r11'
+        cfg.label = 'W6 M1 integer carrier with measured excitation current';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_dc_power_truth_82ms_r12'
+        cfg.label = 'W6 M1 direct primary and secondary DC terminal power truth';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_lv_cap_kcl_82ms_r13'
+        cfg.label = 'W6 M1 independent LV capacitor-current KCL truth';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M1_multimeter_semantics_82ms_r14'
+        cfg.label = 'W6 M1 corrected SPS Multimeter measurement semantics';
+        cfg.stopTime_s = 0.082;
+    case 'W6_M2_no_load_260ms'
+        cfg.label = 'W6 M2 DAB no-load LV regulation';
+        cfg.stopTime_s = 0.260;
+    case 'W6_M3_0p3MW_320ms'
+        cfg.label = 'W6 M3 0.3 MW DAB physical-control gate';
+        cfg.stopTime_s = 0.320;
+        cfg.actual = constant_power_trace(0.3e6,0.22,0.05);
+        cfg.forecast = cfg.actual;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

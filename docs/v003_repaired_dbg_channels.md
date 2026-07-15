@@ -19,7 +19,12 @@ change the controller interface.
 | 24:26 | `vCmdABC` | V |
 | 27:29 | reconstructed `Va/Vb/Vc` | V |
 | 31:40 | DAB references, limits, status and model power | mixed; see controller source |
-| 41:42 | `PdabPrimaryRaw/PdabSecondaryRaw` | W, gate-derived bridge-terminal truth |
+| 41:42 | `PdabPrimaryRaw/PdabSecondaryRaw` | W, direct primary/secondary DC-terminal truth |
+| 43:44 | `PdabBridgePrimary/PdabBridgeSecondary` | W, bridge AC-terminal voltage-current diagnostic |
+| 45 | `PdabPrimaryMeasuredFilt` | W, one-switching-period filtered primary bridge power used by DAB MPC |
+| 46 | `PdabPrimaryModelError` | W, filtered measured primary power minus active SPS model power |
+| 47 | `PhiLatchFraction` | fraction of modules that latched `phiNext` at the current solver sample |
+| 48 | `PdabSecondaryMeasuredFilt` | W, one-switching-period filtered secondary bridge power used by DAB MPC |
 | 51 | `V003_TaskPreviewEnable` | boolean numeric |
 | 53:76 | task/MMC supervisory diagnostics | W, J, V or status |
 | 73:75 | measured circulating currents | A |
@@ -45,11 +50,11 @@ change the controller interface.
 | 222:224 | `W_UL_A/B/C` | J, upper minus lower arm energy |
 | 225:230 | `W_MVDC/W_Vpri/W_LV/W_armL/W_dabL/W_total` | J |
 | 231:232 | `I_mmc_dc/P_mmc_dc` | A/W, from six physical arm currents and `sum(Vpri)` |
-| 233:234 | `P_dab_primary/P_dab_secondary` | W, measured gates, voltages and `IdcL` |
+| 233:234 | `P_dab_primary/P_dab_secondary` | W, direct `sum(Vpri.*IpriDc)` and `Vlv*sum(IsecDc)` truth |
 | 235 | `sum(VdcL.*IdcL)` | W, transfer-branch terminal power only |
 | 236 | `P_load` | W, measured `Vlv*ILoad` |
-| 237:238 | DAB inductor stored-energy derivative / copper loss | W |
-| 239:240 | DAB bridge residual / voltage-equation RMS | W/V |
+| 237:238 | total DAB magnetic stored-energy derivative / transformer copper loss | W |
+| 239:240 | DAB bridge energy residual / magnetizing-current RMS | W/A |
 | 241:243 | upper/lower DC-current estimates and physical MVDC voltage | A/A/V |
 | 244:245 | phase-energy spread / maximum absolute upper-lower energy | J |
 | 246:248 | `W_FBSM_ref/W_MMC_buffer/W_MMC_target` | J |
@@ -58,3 +63,22 @@ change the controller interface.
 | 253:254 | circulating MPC cost / voltage margin | cost/pu |
 | 255 | MMC loss value used by common-energy MPC | W |
 | 256 | W5 controller marker | fixed `5` |
+
+The DAB physical measurements outside `DBG` are fixed-width root logs:
+
+| Log | Width | Definition |
+| --- | ---: | --- |
+| `log_IdcL` / `log_IdcSec` | 24 / 24 | primary external-inductor and transformer-secondary currents |
+| `log_VbridgePri` / `log_VbridgeSec` | 24 / 24 | bridge AC-terminal voltages |
+| `log_IpriDcDab` / `log_IsecDcDab` | 24 / 24 | direct bridge DC-terminal currents |
+| `log_ImagDab` | 24 | transformer excitation currents selected by the first half of one 48-channel SPS Multimeter |
+| `log_IclvDab` | 24 | each physical LV output-capacitor branch current selected by the second half of the same Multimeter |
+
+One SPS Multimeter is intentionally used for the two 24-channel groups. Two
+independent Multimeter blocks were proven to share/overwrite the same
+selection table in R2024b; that arrangement made `ImagDab` identical to
+`IclvDab` and is prohibited by the W6 model contract. Its selection indices
+must address the SPS global `mesurexmeter` table: C2 branch currents occupy
+the first 24 entries and transformer `Iexc` is every third entry after them.
+Using transformer block ordinals directly is also prohibited because it
+silently swaps the capacitor channel with a mixture of `Iexc/Imag/Flux`.

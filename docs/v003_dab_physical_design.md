@@ -1,0 +1,200 @@
+# V003 DAB Physical Design Decision
+
+## Model Evidence
+
+The repaired model keeps the existing 24-module ISOP-DAB plant. The following
+values come from `get_param` on the `Solid-state Transformer` mask and the first
+physical DAB module, not from controller assumptions:
+
+| Quantity | Model value |
+| --- | ---: |
+| Transformer nominal power per module | 140 kVA |
+| Transformer design frequency | 20 kHz |
+| Primary / secondary rated voltage | 833 / 800 V |
+| External transfer inductance | 2.5 uH |
+| Transformer primary leakage | 5.3 uH |
+| Transformer secondary leakage | 5.0 uH |
+| Turns ratio, primary / secondary | 25 / 24 |
+| Magnetizing inductance | 0.50 mH |
+| Primary / secondary winding resistance | 5.0 / 4.8 mOhm |
+| C1 / C2 | 720 / 720 uF |
+
+The repaired module now enforces the naming contract physically: `C1` is
+connected across the DAB primary DC terminals and `C2` is connected across
+the parallel LV output terminals. Both remain `720 uF`; this repair changes
+the parameter semantics, not the requested capacitance values.
+
+The external `Series RLC Branch` reports `Resistance=1` but is configured as
+`BranchType=L`; Specialized Power Systems therefore treats it as a pure
+inductor. The earlier controller ledger incorrectly interpreted the dormant
+mask value as a physical `1 ohm` series resistance. The repaired ledger uses
+only the transformer winding resistances `5.0 mOhm` and `4.8 mOhm`.
+
+The controller and runner therefore use
+
+```text
+Lsigma = 2.5 + 5.3 + (25/24)^2*5.0 = 13.225347 uH
+fs = 20 kHz
+Ts_DAB = Ts_control = 50 us
+```
+
+The earlier `1.5 kHz` controller setting was inconsistent with the physical
+transformer's `20 kHz` mask parameter and is retained only in forensic files.
+
+## Rated Phase Shift And Current
+
+For SPS operation,
+
+```text
+P = A*d*(1-d)
+A = Vp*n*Vs/(2*fs*Lsigma)
+d = abs(phi)/pi
+```
+
+At `Vp=833.33 V`, `Vs=800 V`, and `P=100 kW/module`:
+
+```text
+A = 1.3127 MW
+d = 0.08305
+phi = 0.2609 rad = 14.95 deg
+I_leak_peak = Vp*d/(2*fs*Lsigma) = 130.8 A
+I_leak_rms  = I_peak*sqrt(1-2*d/3) = 127.1 A
+```
+
+The square-wave magnetizing-current estimate is
+
+```text
+I_mag_peak = Vp/(4*fs*Lm) = 20.8 A.
+```
+
+The 140 kVA transformer gives `168.1 A` rated primary RMS current. The runner
+uses a 10% RMS margin (`184.9 A`) and a 20% margin on rated sinusoidal peak
+(`285.2 A`) as temporary simulation gates. These are engineering screening
+limits, not a semiconductor SOA claim.
+
+With the selected design range `Vpri=0.7..1.3 pu`, `Vlv=792..808 V`, and a
+conservative `Lsigma=0.9..1.1 pu`, the 100 kW phase requirement remains below
+the implemented `0.30*pi rad` limit. The worst low-voltage/high-inductance
+corner is approximately `0.44 rad`.
+
+## Controller Realizability
+
+- All 24 bridges establish their interleaved carriers at `phi=0`.
+- `phiNext` may be evaluated once per 50 us control interval.
+- Each module copies `phiNext` to `phiActive` only at its own interleaved
+  switching-period boundary.
+- With the `2 us` power-system step, the realizable edge-shift quantum is
+  `2*pi*fs*Ts = 0.251327 rad`. Candidate phases are integer multiples of this
+  quantum; fractional candidates are forbidden because the sampled bridge
+  would realize them as a full one-step edge shift.
+- The default optimizer changes the aggregate command by at most one module
+  edge slot per 50 us update, and each module by at most one level. Its finite
+  candidate set is hold, increment one selected module, or decrement one
+  selected module. It never rebuilds the complete module assignment from a
+  fresh sorting order.
+- The FCS cost uses filtered measured primary and secondary bridge power,
+  LVdc energy, all 24 Vpri energies, all 24 measured transfer-inductor
+  currents, and previous active phase.
+- Vpri balancing is a zero-sum power redistribution, so it cannot alter the
+  requested total DAB power.
+
+One positive slot transfers approximately `96.6 kW` at the nominal operating
+point. Consequently the 24 interleaved modules provide the fine aggregate
+power resolution even though an individual bridge cannot realize a small
+continuous phase angle at the model's present time step.
+
+The bridge-power observer integrates only strictly increasing simulation
+timestamps. Simulink can evaluate the controller more than once at a single
+timestamp during network solution; those repeated evaluations update the held
+power sample but contribute zero elapsed energy. Treating every repeated call
+as another `2 us` interval was measured to overstate cycle power by roughly
+two to four times and is prohibited by the W6 regression test.
+
+Each physical DAB module now has a second ideal current measurement between
+the transformer secondary terminal and the secondary bridge. The production
+interface exposes `IdcSec[1x24]`; secondary power is calculated from the
+measured secondary bridge voltage and this current, rather than reusing the
+primary transfer-inductor current. Magnetic stored energy includes the
+external transfer inductance, both transformer leakage inductances, and the
+magnetizing branch.
+
+Primary and secondary DC-terminal current sensors are also placed between
+each capacitor terminal and its bridge. The corresponding truth powers are
+
+```text
+Ppri_dc = sum(Vpri .* IpriDc)
+Psec_dc = Vlv * sum(IsecDc).
+```
+
+All 24 output-capacitor branch currents are measured independently. In
+`W6_M1_lv_cap_kcl_82ms_r13`, the direct LV-node residual
+
+```text
+sum(IsecDc) - ILoad - sum(I_C2)
+```
+
+had `6.30e-8 A` RMS and `5.03e-10` relative RMS error. This proves the LV
+parallel net and DC-current sensor signs at solver precision. The same run
+also exposed an invalid two-Multimeter arrangement: both output vectors were
+identical, so its excitation-current channel is rejected.
+
+`W6_M2_no_load_260ms` then exposed a second measurement-semantic defect. The
+SPS Multimeter `sel` values index the global `mesurexmeter` list, not the list
+of transformer blocks. The first 24 available entries are C2 branch currents;
+each transformer then contributes three entries in `Iexc/Imag/Flux` order.
+Production therefore uses one 48-channel Multimeter, explicitly selects
+`Iexc` by `25+3*(lexicalIndex-1)`, selects C2 current by `lexicalIndex`, and
+feeds a fixed `24+24` Demux. The internal available-measurement width is 96;
+the 48-element selection vector determines the external output width. Both
+groups are reordered to numeric module order.
+
+The corrected `W6_M1_multimeter_semantics_82ms_r14` run confirms the runtime
+semantics rather than only the saved selection table:
+
+```text
+LV KCL residual RMS          6.30e-8 A
+LV KCL relative RMS          5.03e-10
+Iexc RMS mean / maximum      18.62 / 25.03 A
+model-to-primary NRMSE       3.16%
+primary-secondary residual   10.49% (FAIL)
+```
+
+Thus the LV node, direct DC-current sensors, and model-to-primary power path
+are validated, while primary-to-secondary loss/energy closure remains open.
+The 82 ms case contains only 1.8 ms after DAB power enable and cannot certify
+steady loss closure. It is retained as a measurement-semantic regression,
+not as a W6 acceptance result.
+
+The transformer mask is set to SI units. Its detailed SPS netlist resolves
+the values as `R1=0.005 ohm`, `L1=0.0053 mH`, `R2=0.0048 ohm`,
+`L2=0.0050 mH`, and `Lm=0.5 mH`; the dialog's legacy `(pu)` prompt therefore
+does not imply that the supplied SI values were interpreted as per-unit.
+
+The same strictly-increasing-time rule is used by the LVdc, MMC-power, and AC
+truth filters. A module-level current-transition cost estimates the one-edge
+current excursion
+
+```text
+Delta I = (abs(Vpri)+abs(n*Vlv))*2 us/Lsigma,
+```
+
+which is approximately `252 A` at nominal voltage. Candidates predicted to
+exceed the temporary `285 A` module peak gate are strongly rejected. This
+prevents a new phase slot from being assigned to a module that already has a
+large positive leakage-current offset.
+
+## Hardware Evidence Boundary
+
+The SPS Linear Transformer has no core geometry, turns count, saturation,
+device `Coss`, dead time, or thermal model. Consequently this repository can
+verify electrical power, current, voltage, and loss closure, but it cannot yet
+claim a hardware `Bmax`, ZVS range, switching loss, or junction-temperature
+margin. For a chosen flux limit, the missing magnetics requirement is
+
+```text
+Np*Ae >= Vp/(4*fs*Bmax).
+```
+
+For example, `Bmax=0.20 T` requires `Np*Ae >= 0.0521 m^2-turn`. A hardware
+design review must supply the core and device data before those claims are
+closed.

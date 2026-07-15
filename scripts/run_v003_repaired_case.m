@@ -43,6 +43,7 @@ manifestFile = fullfile(outDir,[caseConfig.id '_manifest.json']);
 failureFile = fullfile(outDir,[caseConfig.id '_failure.json']);
 startupTraceFile = fullfile(outDir,[caseConfig.id '_startup_trace.csv']);
 powerLedgerFile = fullfile(outDir,[caseConfig.id '_power_ledger.csv']);
+dabTraceFile = fullfile(outDir,[caseConfig.id '_dab_trace.csv']);
 
 manifest = struct();
 manifest.schema = 'v003_repaired_continuous_case_v1';
@@ -61,11 +62,13 @@ manifest.runtime_s = elapsed;
 manifest.result = result;
 manifest.startup_trace_csv = strrep(startupTraceFile,'\','/');
 manifest.power_ledger_csv = strrep(powerLedgerFile,'\','/');
+manifest.dab_trace_csv = strrep(dabTraceFile,'\','/');
 
 save(matFile,'result','data','manifest','-v7.3');
 writetable(struct2table(result,'AsArray',true),metricsFile);
 write_startup_trace(startupTraceFile,data);
 writetable(data.powerLedger,powerLedgerFile);
+writetable(data.dabTrace,dabTraceFile);
 write_json(manifestFile,manifest);
 if result.pass
     if exist(failureFile,'file') == 2
@@ -117,6 +120,17 @@ limits = v003_repaired_constraints();
 [tDbg,dbg] = v003_logged_signal(out,'log_DBG');
 [tPblock,pBlock] = v003_logged_signal(out,'log_Pgrid_block');
 [tQblock,qBlock] = v003_logged_signal(out,'log_Qgrid_block');
+[tVpri,vpri] = v003_logged_signal(out,'log_Vpri');
+[tVlv,vlv] = v003_logged_signal(out,'log_Vlv');
+[tIdcL,idcL] = v003_logged_signal(out,'log_IdcL');
+[tIdcSec,idcSec] = v003_logged_signal(out,'log_IdcSec');
+[tVdcL,vdcL] = v003_logged_signal(out,'log_VdcL');
+[tVbridgePri,vbridgePri] = v003_logged_signal(out,'log_VbridgePri');
+[tVbridgeSec,vbridgeSec] = v003_logged_signal(out,'log_VbridgeSec');
+[tImagDab,imagDab] = v003_logged_signal(out,'log_ImagDab');
+[tIpriDcDab,ipriDcDab] = v003_logged_signal(out,'log_IpriDcDab');
+[tIsecDcDab,isecDcDab] = v003_logged_signal(out,'log_IsecDcDab');
+[tIclvDab,iclvDab] = v003_logged_signal(out,'log_IclvDab');
 assert(size(dbg,2) >= 96,'V003:Repaired:DbgWidth','DBG must have at least 96 columns.');
 
 windowStart = max(0.0,cfg.stopTime_s-min(20e-3,0.40*cfg.stopTime_s));
@@ -205,17 +219,30 @@ ledgerNames = fieldnames(ledgerMetrics);
 for k = 1:numel(ledgerNames)
     result.(ledgerNames{k}) = ledgerMetrics.(ledgerNames{k});
 end
+[dabMetrics,dabTrace] = dab_control_metrics(tDbg,dbg,tVpri,vpri, ...
+    tVlv,vlv,tIdcL,idcL,tIdcSec,idcSec,tVdcL,vdcL, ...
+    tVbridgePri,vbridgePri,tVbridgeSec,vbridgeSec, ...
+    tImagDab,imagDab,tIpriDcDab,ipriDcDab, ...
+    tIsecDcDab,isecDcDab,tIclvDab,iclvDab,cfg,plant);
+dabNames = fieldnames(dabMetrics);
+for k = 1:numel(dabNames)
+    result.(dabNames{k}) = dabMetrics.(dabNames{k});
+end
 isW2 = startsWith(string(cfg.id),"W2_");
 isW3 = startsWith(string(cfg.id),"W3_");
 isW4 = startsWith(string(cfg.id),"W4_");
 isW5 = startsWith(string(cfg.id),"W5_");
+isW6 = startsWith(string(cfg.id),"W6_");
 result.pass = result.ac_truth_pass && ...
     (~isW2 || result.startup_current_pass) && ...
     (~isW3 || (result.startup_current_pass && currentPass)) && ...
     (~isW4 || (result.startup_current_pass && currentPass && ...
     result.power_ledger_pass)) && ...
     (~isW5 || (result.startup_current_pass && currentPass && ...
-    result.power_ledger_pass && result.mmc_energy_stability_pass));
+    result.power_ledger_pass && result.mmc_energy_stability_pass)) && ...
+    (~isW6 || (result.startup_current_pass && currentPass && ...
+    result.power_ledger_pass && result.mmc_energy_stability_pass && ...
+    result.dab_control_pass));
 if result.pass
     result.failure_class = "none";
 elseif ~result.ac_truth_pass
@@ -226,6 +253,8 @@ elseif isW4 && ~result.power_ledger_pass
     result.failure_class = "physical power ledger assertion";
 elseif isW5 && ~result.mmc_energy_stability_pass
     result.failure_class = "MMC hierarchical energy assertion";
+elseif isW6 && ~result.dab_control_pass
+    result.failure_class = string(result.dab_failure_class);
 else
     result.failure_class = "startup raw arm current above 1.2 kA";
 end
@@ -240,6 +269,7 @@ data.arm = arm(keepArm,:);
 data.armEnvelope = armEnvelope(keepArm);
 data.Vll_nominal_V = plant.Vll_rms_V;
 data.powerLedger = powerLedger;
+data.dabTrace = dabTrace;
 end
 
 function [metrics,trace] = power_energy_ledger_metrics(t,dbg,cfg,plant)
@@ -392,6 +422,353 @@ trace = table(tc,pAc,pMmcDc,pDabPri,pDabSec,pLoad, ...
     'P_DAB_inductor_port_W', ...
     'P_DAB_inductor_stored_W','P_DAB_copper_W','P_DAB_bridge_residual_W', ...
     'P_loss_total_est_W','P_loss_mmc_est_W'});
+end
+
+function [metrics,trace] = dab_control_metrics(tDbg,dbg,tVpri,vpri, ...
+    tVlv,vlv,tIdcL,idcL,tIdcSec,idcSec,tVdcL,vdcL, ...
+    tVbridgePri,vbridgePri,tVbridgeSec,vbridgeSec, ...
+    tImagDab,imagDab,tIpriDcDab,ipriDcDab, ...
+    tIsecDcDab,isecDcDab,tIclvDab,iclvDab,cfg,plant)
+assert(size(vpri,2) == plant.Ndab,'V003:Repaired:VpriWidth', ...
+    'Vpri must contain one column per DAB module.');
+assert(size(idcL,2) == plant.Ndab,'V003:Repaired:IdcLWidth', ...
+    'IdcL must contain one column per DAB module.');
+assert(size(idcSec,2) == plant.Ndab,'V003:Repaired:IdcSecWidth', ...
+    'IdcSec must contain one column per DAB module.');
+assert(size(vdcL,2) == plant.Ndab,'V003:Repaired:VdcLWidth', ...
+    'VdcL must contain one column per DAB module.');
+assert(size(vbridgePri,2) == plant.Ndab,'V003:Repaired:VbridgePriWidth', ...
+    'VbridgePri must contain one column per DAB module.');
+assert(size(vbridgeSec,2) == plant.Ndab,'V003:Repaired:VbridgeSecWidth', ...
+    'VbridgeSec must contain one column per DAB module.');
+assert(size(imagDab,2) == plant.Ndab,'V003:Repaired:ImagDabWidth', ...
+    'ImagDab must contain one column per DAB module.');
+assert(size(ipriDcDab,2) == plant.Ndab,'V003:Repaired:IpriDcDabWidth', ...
+    'IpriDcDab must contain one column per DAB module.');
+assert(size(isecDcDab,2) == plant.Ndab,'V003:Repaired:IsecDcDabWidth', ...
+    'IsecDcDab must contain one column per DAB module.');
+assert(size(iclvDab,2) == plant.Ndab,'V003:Repaired:IclvDabWidth', ...
+    'IclvDab must contain one column per DAB module.');
+
+tCarrierStart = 0.080;
+tPowerStart = tCarrierStart+4.0/plant.fs_DAB_Hz;
+normalStart = max(tCarrierStart+4.0/plant.fs_DAB_Hz, ...
+    cfg.stopTime_s-min(20e-3,0.40*cfg.stopTime_s));
+useDbg = tDbg >= normalStart;
+useVpri = tVpri >= normalStart;
+useVlv = tVlv >= normalStart;
+useIdc = tIdcL >= normalStart;
+useIdcSec = tIdcSec >= normalStart;
+useVdcL = tVdcL >= normalStart;
+useImag = tImagDab >= normalStart;
+
+vpriMeanByModule = mean(vpri(useVpri,:),1);
+idcRmsByModule = sqrt(mean(idcL(useIdc,:).^2,1));
+idcSecRmsByModule = sqrt(mean(idcSec(useIdcSec,:).^2,1));
+vdcLRmsByModule = sqrt(mean(vdcL(useVdcL,:).^2,1));
+idcAbs = abs(idcL);
+[idcPeak,idcLinearIndex] = max(idcAbs(:));
+[idcPeakRow,idcPeakModule] = ind2sub(size(idcAbs),idcLinearIndex);
+idcSecAbs = abs(idcSec);
+[idcSecPeak,idcSecLinearIndex] = max(idcSecAbs(:));
+[idcSecPeakRow,idcSecPeakModule] = ...
+    ind2sub(size(idcSecAbs),idcSecLinearIndex);
+idcSecOnPrimaryTime = interp1(tIdcSec,idcSec,tIdcL, ...
+    'previous','extrap');
+iMagInferred = idcL-idcSecOnPrimaryTime/plant.turns_ratio_pri_sec;
+iMagRmsByModule = sqrt(mean(imagDab(useImag,:).^2,1));
+iMagMeasuredOnPrimaryTime = interp1(tImagDab,imagDab,tIdcL, ...
+    'previous','extrap');
+iMagInferenceError = iMagInferred-iMagMeasuredOnPrimaryTime;
+
+vlvNormal = vlv(useVlv);
+vpriNormal = vpri(useVpri,:);
+metrics = struct();
+metrics.dab_normal_start_s = normalStart;
+metrics.Vlv_mean_V = mean(vlvNormal);
+metrics.Vlv_min_V = min(vlvNormal);
+metrics.Vlv_max_V = max(vlvNormal);
+metrics.Vlv_pp_V = metrics.Vlv_max_V-metrics.Vlv_min_V;
+metrics.Vpri_mean_V = mean(vpriNormal,'all');
+metrics.Vpri_min_V = min(vpriNormal,[],'all');
+metrics.Vpri_max_V = max(vpriNormal,[],'all');
+metrics.Vpri_time_mean_std_V = mean(std(vpriNormal,0,2));
+metrics.Vpri_module_mean_std_V = std(vpriMeanByModule);
+metrics.IdcL_raw_peak_A = idcPeak;
+metrics.IdcL_raw_peak_time_s = tIdcL(idcPeakRow);
+metrics.IdcL_raw_peak_module = idcPeakModule;
+metrics.IdcL_rms_max_A = max(idcRmsByModule);
+metrics.IdcL_rms_mean_A = mean(idcRmsByModule);
+metrics.Isec_raw_peak_A = idcSecPeak;
+metrics.Isec_raw_peak_time_s = tIdcSec(idcSecPeakRow);
+metrics.Isec_raw_peak_module = idcSecPeakModule;
+metrics.Isec_rms_max_A = max(idcSecRmsByModule);
+metrics.Isec_rms_mean_A = mean(idcSecRmsByModule);
+metrics.Imag_rms_max_A = max(iMagRmsByModule);
+metrics.Imag_rms_mean_A = mean(iMagRmsByModule);
+metrics.Imag_inference_error_rms_A = ...
+    sqrt(mean(iMagInferenceError(useIdc,:).^2,'all'));
+metrics.VdcL_rms_max_V = max(vdcLRmsByModule);
+metrics.bridge_primary_time_aligned = isequal(tVbridgePri,tIdcL);
+metrics.bridge_secondary_time_aligned = isequal(tVbridgeSec,tIdcSec);
+
+iPriOnBridgeTime = interp1(tIdcL,idcL,tVbridgePri,'linear','extrap');
+iSecOnBridgeTime = interp1(tIdcSec,idcSec,tVbridgeSec,'linear','extrap');
+bridgePriSensorRaw = sum(vbridgePri.*iPriOnBridgeTime,2);
+bridgeSecSensorRaw = sum(vbridgeSec.*iSecOnBridgeTime,2);
+[cycleTimeBridgePri,cycleBridgePri] = complete_cycle_average( ...
+    tVbridgePri,bridgePriSensorRaw,plant.fs_DAB_Hz);
+[cycleTimeBridgeSec,cycleBridgeSec] = complete_cycle_average( ...
+    tVbridgeSec,bridgeSecSensorRaw,plant.fs_DAB_Hz);
+useBridgePri = cycleTimeBridgePri >= normalStart;
+useBridgeSec = cycleTimeBridgeSec >= normalStart;
+metrics.P_DAB_bridge_primary_sensor_mean_W = ...
+    mean(cycleBridgePri(useBridgePri));
+metrics.P_DAB_bridge_secondary_sensor_mean_W = ...
+    mean(cycleBridgeSec(useBridgeSec));
+
+iPriDcOnVpriTime = interp1(tIpriDcDab,ipriDcDab,tVpri, ...
+    'linear','extrap');
+pPriSensorRaw = sum(vpri.*iPriDcOnVpriTime,2);
+vLvOnSecDcTime = interp1(tVlv,vlv,tIsecDcDab,'linear','extrap');
+pSecSensorRaw = sum(isecDcDab,2).*vLvOnSecDcTime;
+[cycleTimePriSensor,cyclePriSensor] = complete_cycle_average( ...
+    tVpri,pPriSensorRaw,plant.fs_DAB_Hz);
+[cycleTimeSecSensor,cycleSecSensor] = complete_cycle_average( ...
+    tIsecDcDab,pSecSensorRaw,plant.fs_DAB_Hz);
+usePriSensor = cycleTimePriSensor >= normalStart;
+useSecSensor = cycleTimeSecSensor >= normalStart;
+metrics.P_DAB_primary_sensor_direct_mean_W = ...
+    mean(cyclePriSensor(usePriSensor));
+metrics.P_DAB_secondary_sensor_direct_mean_W = ...
+    mean(cycleSecSensor(useSecSensor));
+metrics.primary_dc_sensor_time_aligned = isequal(tIpriDcDab,tVpri);
+metrics.secondary_dc_sensor_time_aligned = isequal(tIsecDcDab,tVlv);
+metrics.IpriDc_raw_peak_A = max(abs(ipriDcDab),[],'all');
+metrics.IsecDc_raw_peak_A = max(abs(isecDcDab),[],'all');
+
+iSecOnCapTime = interp1(tIsecDcDab,sum(isecDcDab,2),tIclvDab, ...
+    'linear','extrap');
+iLoadOnCapTime = interp1(tDbg,dbg(:,15),tIclvDab,'previous','extrap');
+iCapSum = sum(iclvDab,2);
+iLvKclResidual = iSecOnCapTime-iLoadOnCapTime-iCapSum;
+[cycleTimeKcl,cycleKcl] = complete_cycle_average(tIclvDab, ...
+    [iSecOnCapTime iLoadOnCapTime iCapSum iLvKclResidual], ...
+    plant.fs_DAB_Hz);
+useKcl = cycleTimeKcl >= normalStart;
+if nnz(useKcl) < 4
+    useKcl = (1:numel(cycleTimeKcl)).' > floor(numel(cycleTimeKcl)/2);
+end
+kclScale = max(rms_value(cycleKcl(useKcl,1)),1.0);
+metrics.lv_cap_current_time_aligned = isequal(tIclvDab,tIsecDcDab);
+metrics.Iclv_sum_mean_A = mean(cycleKcl(useKcl,3));
+metrics.lvdc_kcl_residual_mean_A = mean(cycleKcl(useKcl,4));
+metrics.lvdc_kcl_residual_rms_A = rms_value(cycleKcl(useKcl,4));
+metrics.lvdc_kcl_residual_ratio = ...
+    metrics.lvdc_kcl_residual_rms_A/kclScale;
+
+gateStart = tVlv >= tCarrierStart & ...
+    tVlv <= min(cfg.stopTime_s,tCarrierStart+20e-3);
+if nnz(gateStart) >= 2
+    metrics.Vlv_gate_start_pp_V = max(vlv(gateStart))-min(vlv(gateStart));
+else
+    metrics.Vlv_gate_start_pp_V = 0.0;
+end
+powerStart = tVlv >= tPowerStart & ...
+    tVlv <= min(cfg.stopTime_s,tPowerStart+50e-3);
+if nnz(powerStart) >= 2
+    metrics.Vlv_power_start_pp_V = max(vlv(powerStart))-min(vlv(powerStart));
+else
+    metrics.Vlv_power_start_pp_V = 0.0;
+end
+
+phi = dbg(:,113:136);
+phiDelta = diff(phi,1,1);
+metrics.phi_min_rad = min(phi(useDbg,:),[],'all');
+metrics.phi_max_rad = max(phi(useDbg,:),[],'all');
+metrics.phi_abs_max_rad = max(abs(phi(useDbg,:)),[],'all');
+metrics.phi_slew_max_rad_per_period = max(abs(phiDelta),[],'all');
+metrics.phi_saturation_ratio = mean(dbg(useDbg,36));
+metrics.Pcmd_saturation_ratio = mean(dbg(useDbg,37));
+metrics.dab_enabled_final = dbg(end,39);
+metrics.phi_latch_event_count = nnz(dbg(:,47) > 0.0);
+
+dtDbg = median(diff(tDbg));
+boundaryToleranceCycles = 1.10*plant.fs_DAB_Hz*dtDbg+1e-9;
+updateCount = 0;
+boundaryViolationCount = 0;
+for module = 1:plant.Ndab
+    updates = find(abs(phiDelta(:,module)) > 1e-10)+1;
+    updates = updates(tDbg(updates) >= tPowerStart);
+    updateCount = updateCount+numel(updates);
+    phaseAtUpdate = tDbg(updates)*plant.fs_DAB_Hz+ ...
+        (double(module)-1.0)/double(plant.Ndab);
+    phaseDistance = abs(phaseAtUpdate-round(phaseAtUpdate));
+    boundaryViolationCount = boundaryViolationCount+ ...
+        nnz(phaseDistance > boundaryToleranceCycles);
+end
+metrics.phi_update_count = updateCount;
+metrics.phi_midcycle_update_count = boundaryViolationCount;
+
+zeroTransfer = tDbg >= tCarrierStart+1.0/plant.fs_DAB_Hz & ...
+    tDbg < min(cfg.stopTime_s,tPowerStart);
+metrics.zero_transfer_gate_sample_count = nnz(zeroTransfer);
+metrics.zero_transfer_gate_mismatch_count = nnz( ...
+    dbg(zeroTransfer,166) ~= dbg(zeroTransfer,168) | ...
+    dbg(zeroTransfer,167) ~= dbg(zeroTransfer,169));
+if any(zeroTransfer)
+    metrics.interleaved_primary_gate_state_count = ...
+        numel(unique(dbg(zeroTransfer,166)));
+else
+    metrics.interleaved_primary_gate_state_count = 0;
+end
+
+[cycleTime,cyclePower] = complete_cycle_average(tDbg, ...
+    dbg(:,[40 233 234 237 238]),plant.fs_DAB_Hz);
+useCycle = cycleTime >= normalStart;
+if nnz(useCycle) < 4
+    useCycle = (1:numel(cycleTime)).' > floor(numel(cycleTime)/2);
+end
+pModel = cyclePower(useCycle,1);
+pPrimary = cyclePower(useCycle,2);
+pSecondary = cyclePower(useCycle,3);
+pInductorStored = cyclePower(useCycle,4);
+pCopper = cyclePower(useCycle,5);
+modelError = pModel-pPrimary;
+powerScale = max(rms_value(pPrimary),0.02*plant.P_rated_W);
+bridgeResidual = pPrimary-pSecondary-pInductorStored-pCopper;
+metrics.P_DAB_model_mean_W = mean(pModel);
+metrics.P_DAB_primary_mean_W = mean(pPrimary);
+metrics.P_DAB_secondary_mean_W = mean(pSecondary);
+metrics.P_DAB_primary_dbg_sensor_error_W = metrics.P_DAB_primary_mean_W- ...
+    metrics.P_DAB_primary_sensor_direct_mean_W;
+metrics.P_DAB_secondary_dbg_sensor_error_W = ...
+    metrics.P_DAB_secondary_mean_W- ...
+    metrics.P_DAB_secondary_sensor_direct_mean_W;
+metrics.P_DAB_model_primary_error_rms_W = rms_value(modelError);
+metrics.P_DAB_model_primary_nrmse = rms_value(modelError)/powerScale;
+metrics.P_DAB_primary_secondary_residual_rms_W = ...
+    rms_value(bridgeResidual);
+metrics.P_DAB_primary_secondary_residual_ratio = ...
+    rms_value(bridgeResidual)/powerScale;
+
+vpriDbg = interp1(tVpri,vpri,tDbg,'previous','extrap');
+vlvDbg = interp1(tVlv,vlv,tDbg,'previous','extrap');
+idcDbg = interp1(tIdcL,idcL,tDbg,'previous','extrap');
+idcSecDbg = interp1(tIdcSec,idcSec,tDbg,'previous','extrap');
+vdcLDbg = interp1(tVdcL,vdcL,tDbg,'previous','extrap');
+vbridgePriDbg = interp1(tVbridgePri,vbridgePri,tDbg,'previous','extrap');
+vbridgeSecDbg = interp1(tVbridgeSec,vbridgeSec,tDbg,'previous','extrap');
+imagDabDbg = interp1(tImagDab,imagDab,tDbg,'previous','extrap');
+ipriDcDbg = interp1(tIpriDcDab,ipriDcDab,tDbg,'previous','extrap');
+isecDcDbg = interp1(tIsecDcDab,isecDcDab,tDbg,'previous','extrap');
+iclvDbg = interp1(tIclvDab,iclvDab,tDbg,'previous','extrap');
+powerCoefficient = abs(vpriDbg).* ...
+    (plant.turns_ratio_pri_sec*abs(vlvDbg))/ ...
+    (2.0*plant.fs_DAB_Hz*plant.L_DAB_H);
+duty = min(abs(phi)/pi,0.499);
+pModuleModel = sign(phi).*powerCoefficient.*duty.*(1.0-duty);
+moduleMeanPower = mean(pModuleModel(useDbg,:),1);
+metrics.P_DAB_module_model_min_mean_W = min(moduleMeanPower);
+metrics.P_DAB_module_model_max_mean_W = max(moduleMeanPower);
+metrics.P_DAB_module_model_std_mean_W = std(moduleMeanPower);
+
+limits = v003_repaired_constraints();
+metrics.dab_lv_normal_pass = metrics.Vlv_min_V >= limits.Vlv_min_V && ...
+    metrics.Vlv_max_V <= limits.Vlv_max_V;
+metrics.dab_start_transient_pass = ...
+    metrics.Vlv_gate_start_pp_V <= 30.0 && ...
+    metrics.Vlv_power_start_pp_V <= 30.0;
+metrics.dab_vpri_pass = metrics.Vpri_min_V >= limits.Vpri_min_V && ...
+    metrics.Vpri_max_V <= limits.Vpri_max_V && ...
+    metrics.Vpri_time_mean_std_V <= 150.0;
+metrics.dab_current_pass = ...
+    metrics.IdcL_raw_peak_A <= plant.DAB_module_peak_current_limit_A && ...
+    metrics.IdcL_rms_max_A <= plant.DAB_module_rms_current_limit_A && ...
+    metrics.Isec_raw_peak_A <= ...
+    plant.DAB_secondary_peak_current_limit_A && ...
+    metrics.Isec_rms_max_A <= plant.DAB_secondary_rms_current_limit_A;
+normalLoad = mean(abs(dbg(useDbg,236)));
+if normalLoad > 0.05*plant.P_rated_W
+    metrics.dab_power_model_pass = ...
+        metrics.P_DAB_model_primary_nrmse < 0.05;
+else
+    metrics.dab_power_model_pass = ...
+        metrics.P_DAB_model_primary_error_rms_W < 0.05*plant.P_rated_W;
+end
+metrics.dab_bridge_power_pass = ...
+    metrics.P_DAB_primary_secondary_residual_ratio < 0.05;
+metrics.dab_cycle_sync_pass = boundaryViolationCount == 0;
+metrics.dab_zero_transfer_sync_pass = ...
+    metrics.zero_transfer_gate_mismatch_count == 0;
+metrics.dab_saturation_pass = ...
+    metrics.phi_saturation_ratio <= limits.phi_saturation_ratio_max && ...
+    metrics.Pcmd_saturation_ratio <= ...
+    limits.power_command_saturation_ratio_max;
+metrics.dab_control_pass = metrics.dab_lv_normal_pass && ...
+    metrics.dab_start_transient_pass && metrics.dab_vpri_pass && ...
+    metrics.dab_current_pass && metrics.dab_power_model_pass && ...
+    metrics.dab_bridge_power_pass && metrics.dab_cycle_sync_pass && ...
+    metrics.dab_zero_transfer_sync_pass && metrics.dab_saturation_pass;
+if ~metrics.dab_cycle_sync_pass
+    metrics.dab_failure_class = "DAB mid-cycle phase update";
+elseif ~metrics.dab_zero_transfer_sync_pass
+    metrics.dab_failure_class = "DAB phi-zero bridge synchronization";
+elseif ~metrics.dab_lv_normal_pass
+    metrics.dab_failure_class = "DAB LVdc normal band";
+elseif ~metrics.dab_start_transient_pass
+    metrics.dab_failure_class = "DAB startup LVdc transient";
+elseif ~metrics.dab_vpri_pass
+    metrics.dab_failure_class = "DAB Vpri balance or bounds";
+elseif ~metrics.dab_current_pass
+    metrics.dab_failure_class = "DAB module current rating";
+elseif ~metrics.dab_power_model_pass
+    metrics.dab_failure_class = "DAB model-to-primary power error";
+elseif ~metrics.dab_bridge_power_pass
+    metrics.dab_failure_class = "DAB primary-secondary power closure";
+elseif ~metrics.dab_saturation_pass
+    metrics.dab_failure_class = "DAB persistent saturation";
+else
+    metrics.dab_failure_class = "none";
+end
+
+keep = downsample_indices(numel(tDbg),20000);
+trace = table(tDbg(keep),vlvDbg(keep),'VariableNames',{'time_s','Vlv_V'});
+for module = 1:plant.Ndab
+    suffix = sprintf('%02d',module);
+    trace.(['Vpri_' suffix '_V']) = vpriDbg(keep,module);
+    trace.(['IdcL_' suffix '_A']) = idcDbg(keep,module);
+    trace.(['Isec_' suffix '_A']) = idcSecDbg(keep,module);
+    trace.(['VdcL_' suffix '_V']) = vdcLDbg(keep,module);
+    trace.(['VbridgePri_' suffix '_V']) = vbridgePriDbg(keep,module);
+    trace.(['VbridgeSec_' suffix '_V']) = vbridgeSecDbg(keep,module);
+    trace.(['ImagDab_' suffix '_A']) = imagDabDbg(keep,module);
+    trace.(['IpriDc_' suffix '_A']) = ipriDcDbg(keep,module);
+    trace.(['IsecDc_' suffix '_A']) = isecDcDbg(keep,module);
+    trace.(['Iclv_' suffix '_A']) = iclvDbg(keep,module);
+    trace.(['phi_' suffix '_rad']) = phi(keep,module);
+    trace.(['Pmodel_' suffix '_W']) = pModuleModel(keep,module);
+end
+end
+
+function [cycleTime,cycleData] = complete_cycle_average(t,x,fs)
+dt = median(diff(t));
+samplesPerCycle = max(round(1.0/(fs*dt)),1);
+cycleNumber = floor((t+0.25*dt)*fs);
+cycleIds = unique(cycleNumber);
+keep = false(size(cycleIds));
+for k = 1:numel(cycleIds)
+    keep(k) = nnz(cycleNumber == cycleIds(k)) >= ...
+        max(floor(0.80*samplesPerCycle),2);
+end
+cycleIds = cycleIds(keep);
+cycleTime = zeros(numel(cycleIds),1);
+cycleData = zeros(numel(cycleIds),size(x,2));
+for k = 1:numel(cycleIds)
+    use = cycleNumber == cycleIds(k);
+    cycleTime(k) = mean(t(use));
+    cycleData(k,:) = mean(x(use,:),1);
+end
 end
 
 function value = rms_value(x)

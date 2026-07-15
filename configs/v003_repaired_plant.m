@@ -23,8 +23,28 @@ cfg.Vdc_bus_ref_V = 20.0e3;
 cfg.P_rated_W = 2.4e6;
 cfg.Ts_ctrl_s = 50e-6;
 cfg.powergui_Ts_s = 2e-6;
-cfg.fs_DAB_Hz = 1.5e3;
-cfg.L_DAB_H = 13.22e-6;
+cfg.fs_DAB_Hz = 20.0e3;
+cfg.L_DAB_H = 13.225347e-6;
+cfg.DAB_external_inductance_H = 2.5e-6;
+cfg.DAB_primary_leakage_H = 5.3e-6;
+cfg.DAB_secondary_leakage_H = 5.0e-6;
 cfg.turns_ratio_pri_sec = 25.0/24.0;
 cfg.phi_max_rad = 0.30*pi;
+cfg.DAB_module_rated_VA = 140.0e3;
+cfg.DAB_transformer_primary_V = 833.0;
+cfg.DAB_transformer_secondary_V = 800.0;
+cfg.DAB_magnetizing_H = 0.50e-3;
+cfg.DAB_primary_resistance_Ohm = 5.0e-3;
+cfg.DAB_secondary_resistance_Ohm = 4.8e-3;
+cfg.DAB_switch_on_resistance_Ohm = 1.0e-3;
+cfg.DAB_module_rms_current_limit_A = ...
+    1.10*cfg.DAB_module_rated_VA/cfg.DAB_transformer_primary_V;
+cfg.DAB_module_peak_current_limit_A = ...
+    1.20*sqrt(2.0)*cfg.DAB_module_rated_VA/ ...
+    cfg.DAB_transformer_primary_V;
+cfg.DAB_secondary_rms_current_limit_A = ...
+    1.10*cfg.DAB_module_rated_VA/cfg.DAB_transformer_secondary_V;
+cfg.DAB_secondary_peak_current_limit_A = ...
+    1.20*sqrt(2.0)*cfg.DAB_module_rated_VA/ ...
+    cfg.DAB_transformer_secondary_V;
 end

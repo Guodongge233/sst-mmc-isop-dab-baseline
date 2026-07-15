@@ -10,16 +10,17 @@ classdef test_v003_repaired_w4 < matlab.unittest.TestCase
     end
 
     methods (Test)
-        function testControllerUsesBridgePowerTruth(testCase)
+        function testControllerUsesIndependentDabPowerTruth(testCase)
             repoRoot = fileparts(fileparts(mfilename('fullpath')));
             text = fileread(fullfile(repoRoot,'controllers', ...
                 'SST_Controller_v003_repaired.m'));
 
+            testCase.verifyTrue(contains(text,'dab_dc_terminal_power'));
+            testCase.verifyTrue(contains(text, ...
+                'pPri = dot_vec(vp,ip,n);'));
+            testCase.verifyTrue(contains(text, ...
+                'pSec = dot_vec(vs,is,n);'));
             testCase.verifyTrue(contains(text,'dab_bridge_power_truth'));
-            testCase.verifyTrue(contains(text, ...
-                'vBridgePri = (g1v(k)-g2v(k))*vp(k);'));
-            testCase.verifyTrue(contains(text, ...
-                'vBridgeSecReferred = nps*(g3v(k)-g4v(k))*vs(k);'));
             testCase.verifyFalse(contains(text, ...
                 'pDabPhysicalRaw = dot_vec(VdcL,IdcL,Ndab);'));
         end

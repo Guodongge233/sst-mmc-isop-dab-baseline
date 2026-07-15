@@ -2,14 +2,14 @@ function cfg = init_v003_repaired_defaults()
 %INIT_V003_REPAIRED_DEFAULTS Repaired production controller defaults.
 
 cfg = struct();
-cfg.V001_DabRampTime = 0.05;
+cfg.V001_DabRampTime = 0.005;
 cfg.V001_MmcPmax = 8.0e6;
 cfg.V001_KphaseEnergy = 2.0;
 cfg.V001_KulEnergy2w = -0.22;
 cfg.V001_KulDc = 15.0;
 cfg.V001_ICircRefMax = 320.0;
 cfg.V001_KarmBal = 0.0;
-cfg.V001_fsDab = 1.5e3;
+cfg.V001_fsDab = 20.0e3;
 cfg.V001_Circ100HzOptimizationEnable = 1.0;
 cfg.V001_DAB_PHASE_SIGN = 1.0;
 cfg.V001_DAB_SECONDARY_SHIFT = 0.0;
@@ -41,8 +41,8 @@ cfg.FF_TaskStepWidth = 0.20;
 cfg.FF_TaskStepPower = 0.80e6;
 cfg.FF_VoltageMpcWeightV = 1.0;
 cfg.FF_VoltageMpcWeightP = 2.0;
-cfg.FF_VoltageMpcWeightPhi = 0.10;
-cfg.FF_VoltageMpcStep = 0.00020;
+cfg.FF_VoltageMpcWeightPhi = 0.002;
+cfg.FF_VoltageMpcStep = 0.00100;
 cfg.FF_LvCapEstimate = 720e-6*24;
 cfg.FF_MvdcBufferCap = 4.0e-3;
 cfg.FF_MmcPowerPathGain = 0.72;
