@@ -907,17 +907,22 @@ else
                     measuredLoss,vLv,VlvRef,moveMetric,PmaxTotal, ...
                     lvCapEstimate,Ts,wV,wP,wPhi);
                 wPriPred = zeros(1,24);
-                pCandMean = pCand/double(N);
+                pInputModule = zeros(1,24);
+                vpriSum = max(sum_abs(vp),100.0);
+                iSeriesPred = pCand/vpriSum;
                 for j = 1:N
-                    wPriPred(j) = 0.5*720e-6*vp(j)*vp(j)- ...
-                        Ts*(pCandModule(j)-pCandMean);
+                    pInputModule(j) = vp(j)*iSeriesPred;
+                    wPriPred(j) = 0.5*720e-6*vp(j)*vp(j)+ ...
+                        Ts*(pInputModule(j)-pCandModule(j));
                 end
                 vpriCost = std_fixed(wPriPred)/ ...
                     max(0.02*wPriAvg,1.0);
+                balanceScale = max(abs(dab_power_sps(phiQuantum, ...
+                    mean_abs(vp,833.0),vLv,nps,Lsigma,fs)),1.0e3);
                 balanceCost = 0.0;
                 for j = 1:N
-                    balanceError = (pCandModule(j)-pCandMean-pBal(j))/ ...
-                        max(abs(pBalLim),1.0);
+                    balanceError = (pCandModule(j)- ...
+                        pInputModule(j)-pBal(j))/balanceScale;
                     balanceCost = balanceCost+balanceError*balanceError;
                 end
                 balanceCost = balanceCost/double(N);
@@ -926,38 +931,30 @@ else
                 currentPeakOver = 0.0;
                 secondaryCurrentCenterCost = 0.0;
                 secondaryCurrentPeakOver = 0.0;
-                if changedModule > 0.5
-                    oldLevel = levelCurrent(changedModule);
-                    newLevel = levelCand(changedModule);
-                    currentNow = iLv(changedModule);
-                    secondaryCurrentNow = iSecLv(changedModule);
-                    predictedPeak = abs(currentNow);
-                    predictedSecondaryPeak = abs(secondaryCurrentNow);
-                    if abs(newLevel) > abs(oldLevel)
-                        pulseCurrent = (abs(vp(changedModule))+ ...
-                            abs(nps*vLv))*gateTimeStep/max(Lsigma,1.0e-9);
-                        secondaryPulseCurrent = nps*pulseCurrent;
-                        predictedPeak = max(predictedPeak, ...
-                            abs(currentNow+pulseCurrent));
-                        predictedSecondaryPeak = max(predictedSecondaryPeak, ...
-                            abs(secondaryCurrentNow+secondaryPulseCurrent));
-                        currentCenterCost = ((currentNow+ ...
-                            0.5*pulseCurrent)/285.0)^2;
-                        secondaryCurrentCenterCost = ((secondaryCurrentNow+ ...
-                            0.5*secondaryPulseCurrent)/297.0)^2;
-                    else
-                        currentCenterCost = (currentNow/285.0)^2;
-                        secondaryCurrentCenterCost = ...
-                            (secondaryCurrentNow/297.0)^2;
+                for j = 1:N
+                    predictedPeak = dab_sps_current_peak(phiCand(j), ...
+                        vp(j),vLv,nps,Lsigma,fs);
+                    if levelCand(j) > 0.5
+                        edgeStepPeak = (abs(vp(j))+abs(nps*vLv))* ...
+                            gateTimeStep/max(Lsigma,1.0e-9);
+                        predictedPeak = max(predictedPeak,edgeStepPeak);
                     end
-                    currentPeakOver = max((predictedPeak-285.0)/28.5,0.0);
+                    predictedSecondaryPeak = nps*predictedPeak;
+                    currentCenterCost = currentCenterCost+ ...
+                        (predictedPeak/285.0)^2/double(N);
+                    secondaryCurrentCenterCost = ...
+                        secondaryCurrentCenterCost+ ...
+                        (predictedSecondaryPeak/297.0)^2/double(N);
+                    currentPeakOver = max(currentPeakOver, ...
+                        max((predictedPeak-285.0)/28.5,0.0));
                     secondaryCurrentPeakOver = max( ...
-                        (predictedSecondaryPeak-297.0)/29.7,0.0);
+                        secondaryCurrentPeakOver,max( ...
+                        (predictedSecondaryPeak-297.0)/29.7,0.0));
                 end
                 costCand = costCand+0.10*vpriCost*vpriCost+ ...
-                    0.03*balanceCost+0.05*(currentCenterCost+ ...
+                    0.50*balanceCost+0.02*(currentCenterCost+ ...
                     secondaryCurrentCenterCost)+ ...
-                    50.0*(currentPeakOver*currentPeakOver+ ...
+                    80.0*(currentPeakOver*currentPeakOver+ ...
                     secondaryCurrentPeakOver*secondaryCurrentPeakOver);
                 if costCand < costBest
                     costBest = costCand;
@@ -1175,6 +1172,19 @@ Vs = max(abs(nps*Vlv),10.0);
 A = Vp*Vs/(2.0*fs*Lsigma);
 d = min(abs(phi)/pi,0.499);
 p = sign(phi)*A*d*(1.0-d);
+end
+
+function peak = dab_sps_current_peak(phi,Vpri,Vlv,nps,Lsigma,fs)
+% Phase-invariant SPS steady-state leakage-current extrema. This avoids
+% biasing interleaved modules by the current sample seen at one global tick.
+vp = max(abs(Vpri),10.0);
+vs = max(abs(nps*Vlv),10.0);
+delta = min(abs(phi),0.499*pi);
+omegaL = max(2.0*pi*fs*Lsigma,1.0e-9);
+halfCycleDelta = (vp*pi+vs*(2.0*delta-pi))/omegaL;
+iAtPrimaryEdge = -0.5*halfCycleDelta;
+iAtShiftedEdge = iAtPrimaryEdge+(vp+vs)*delta/omegaL;
+peak = max(abs(iAtPrimaryEdge),abs(iAtShiftedEdge));
 end
 
 function p = ff_task_power(t,p0,p1,tStart,tRamp,tStep,tWidth,pStep)

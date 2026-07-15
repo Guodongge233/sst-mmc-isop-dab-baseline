@@ -23,6 +23,13 @@ classdef test_v003_repaired_w4 < matlab.unittest.TestCase
             testCase.verifyTrue(contains(text,'dab_bridge_power_truth'));
             testCase.verifyFalse(contains(text, ...
                 'pDabPhysicalRaw = dot_vec(VdcL,IdcL,Ndab);'));
+
+            runnerText = fileread(fullfile(repoRoot,'scripts', ...
+                'run_v003_repaired_case.m'));
+            testCase.verifyTrue(contains(runnerText, ...
+                "sqrt(mean(iabcTruth.*iabcTruth,'all'))"));
+            testCase.verifyTrue(contains(runnerText, ...
+                'sPhysical = sqrt(3.0)*vllRms*ilineRms;'));
         end
 
         function testEnergyHierarchyIsExplicit(testCase)

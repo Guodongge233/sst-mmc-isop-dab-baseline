@@ -170,6 +170,42 @@ the values as `R1=0.005 ohm`, `L1=0.0053 mH`, `R2=0.0048 ohm`,
 `L2=0.0050 mH`, and `Lm=0.5 mH`; the dialog's legacy `(pu)` prompt therefore
 does not imply that the supplied SI values were interpreted as per-unit.
 
+## Voltage-Aware Candidate Repair
+
+The first `W6_M3_0p3MW_320ms` run exposed a deterministic interleaving bias.
+Modules 13 and 14 remained at `phi=0` throughout the final 20 ms, rose to
+approximately `1235 V`, and carried approximately `396 A` peak leakage
+current from the primary/secondary voltage mismatch alone. The old candidate
+cost sampled instantaneous current at one global control tick and then added
+one edge-current increment. Because every interleaved module is observed at a
+fixed carrier phase, that cost permanently disadvantaged particular modules.
+
+The repaired candidate uses the phase-invariant SPS extrema
+
+```text
+DeltaI_half = [Vp*pi + n*Vs*(2*delta-pi)]/(2*pi*fs*Lsigma)
+i0          = -DeltaI_half/2
+i_delta     = i0 + (Vp+n*Vs)*delta/(2*pi*fs*Lsigma)
+Ipk         = max(abs(i0),abs(i_delta),edge-step floor)
+```
+
+and evaluates every module against the same primary/secondary current limits.
+It also replaces the incorrect equal-input-power assumption with the actual
+series-path relation
+
+```text
+Iseries_pred = Pdab_pred/sum(Vpri)
+Pin_j_pred   = Vpri_j*Iseries_pred
+Wpri_j_next  = Wpri_j + Ts*(Pin_j_pred-Pdab_j_pred).
+```
+
+In `W6_M1_voltage_aware_100ms_r15`, this reduced `Vpri` from the failed
+`637..1245 V` range to `804..843 V`, module-mean standard deviation to
+`6.58 V`, primary peak current from `395.8 A` to `262.1 A`, and secondary
+peak current to `260.6 A`. LVdc remained within `797.97..803.38 V`. This is
+a successful short physical regression; the loaded power/loss closure still
+requires the subsequent 0.3 MW continuous case.
+
 The same strictly-increasing-time rule is used by the LVdc, MMC-power, and AC
 truth filters. A module-level current-transition cost estimates the one-edge
 current excursion

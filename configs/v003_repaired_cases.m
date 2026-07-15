@@ -85,6 +85,9 @@ switch caseId
     case 'W6_M1_multimeter_semantics_82ms_r14'
         cfg.label = 'W6 M1 corrected SPS Multimeter measurement semantics';
         cfg.stopTime_s = 0.082;
+    case 'W6_M1_voltage_aware_100ms_r15'
+        cfg.label = 'W6 M1 voltage-aware phase-invariant DAB candidate repair';
+        cfg.stopTime_s = 0.100;
     case 'W6_M2_no_load_260ms'
         cfg.label = 'W6 M2 DAB no-load LV regulation';
         cfg.stopTime_s = 0.260;

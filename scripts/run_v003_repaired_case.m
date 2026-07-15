@@ -140,15 +140,21 @@ maskQ = tQblock >= windowStart;
 pTrue = mean(dbg(mask,88));
 qTrue = mean(dbg(mask,89));
 pClarke = mean(dbg(mask,90));
-vllRms = mean(abs(dbg(mask,91)));
-ilineRms = mean(abs(dbg(mask,93)));
-pf = mean(dbg(mask,94));
+vabcTruth = dbg(mask,84:86);
+iabcTruth = dbg(mask,7:9);
+vabTruth = vabcTruth(:,1)-vabcTruth(:,2);
+vbcTruth = vabcTruth(:,2)-vabcTruth(:,3);
+vcaTruth = vabcTruth(:,3)-vabcTruth(:,1);
+vllRms = sqrt(mean((vabTruth.*vabTruth+vbcTruth.*vbcTruth+ ...
+    vcaTruth.*vcaTruth)/3.0));
+ilineRms = sqrt(mean(iabcTruth.*iabcTruth,'all'));
 pBlockMean = mean(pBlock(maskP));
 qBlockMean = mean(qBlock(maskQ));
 sPhysical = sqrt(3.0)*vllRms*ilineRms;
+pf = max(min(pTrue/max(sPhysical,1.0),1.0),-1.0);
 
 boundPass = abs(pTrue) <= 1.02*sPhysical + 1.0;
-pfPass = abs(pf) <= 1.02;
+pfPass = abs(pf) >= limits.PF_min && abs(pf) <= 1.0+1e-9;
 pBlockPass = abs(pTrue-pBlockMean) <= max(0.02*abs(pBlockMean),20e3);
 pClarkePass = abs(pTrue-pClarke) <= max(0.005*abs(pTrue),5e3);
 
