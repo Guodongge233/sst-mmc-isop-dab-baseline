@@ -72,7 +72,10 @@ manifest.operating_point_used = false;
 manifest.model_sha256 = v003_sha256_file(plant.modelFile);
 manifest.controller_sha256 = v003_sha256_file(plant.controllerFile);
 manifest.initializer_sha256 = v003_sha256_file(plant.initializerFile);
+manifest.load_trace_sha256 = v003_sha256_file(plant.loadFile);
 manifest.chart_text_sha256 = syncInfo.chart_text_sha256_after;
+manifest.load_chart_text_sha256 = syncInfo.load_chart_text_sha256_after;
+manifest.load_chart_body_sha256 = syncInfo.load_chart_body_sha256_after;
 manifest.runtime_s = elapsed;
 manifest.result = result;
 manifest.startup_trace_csv = strrep(startupTraceFile,'\','/');
@@ -110,6 +113,11 @@ values.V003_ActualStepTime = actual.stepTime_s;
 values.V003_ActualStepWidth = actual.stepWidth_s;
 values.V003_ActualStepPower = actual.stepPower_W;
 values.V003_ActualPmax = actual.Pmax_W;
+values.V003_ActualProfileEnable = double(actual.profileEnable);
+values.V003_ActualBreakCount = actual.breakCount;
+values.V003_ActualBreakTime = reshape(actual.breakTime_s,1,4);
+values.V003_ActualBreakRamp = reshape(actual.breakRamp_s,1,4);
+values.V003_ActualBreakPower = reshape(actual.breakPower_W,1,4);
 values.FF_TaskP0 = forecast.P0_W;
 values.FF_TaskP1 = forecast.P1_W;
 values.FF_TaskStart = forecast.start_s;
@@ -252,6 +260,12 @@ dabNames = fieldnames(dabMetrics);
 for k = 1:numel(dabNames)
     result.(dabNames{k}) = dabMetrics.(dabNames{k});
 end
+[taskMetrics,taskPass] = task_scenario_metrics( ...
+    tDbg,dbg,tVlv,vlv,tVpri,vpri,cfg,limits);
+taskNames = fieldnames(taskMetrics);
+for k = 1:numel(taskNames)
+    result.(taskNames{k}) = taskMetrics.(taskNames{k});
+end
 numericalNames = setdiff(dabNumericalTrace.Properties.VariableNames, ...
     {'time_s'},'stable');
 for k = 1:numel(numericalNames)
@@ -264,6 +278,7 @@ isW3 = startsWith(string(cfg.id),"W3_");
 isW4 = startsWith(string(cfg.id),"W4_");
 isW5 = startsWith(string(cfg.id),"W5_");
 isW6 = startsWith(string(cfg.id),"W6_");
+isW7 = startsWith(string(cfg.id),"R0_");
 result.pass = result.ac_truth_pass && ...
     (~isW2 || result.startup_current_pass) && ...
     (~isW3 || (result.startup_current_pass && currentPass)) && ...
@@ -273,7 +288,10 @@ result.pass = result.ac_truth_pass && ...
     result.power_ledger_pass && result.mmc_energy_stability_pass)) && ...
     (~isW6 || (result.startup_current_pass && currentPass && ...
     result.power_ledger_pass && result.mmc_energy_stability_pass && ...
-    result.dab_control_pass));
+    result.dab_control_pass)) && ...
+    (~isW7 || (result.startup_current_pass && currentPass && ...
+    result.power_ledger_pass && result.mmc_energy_stability_pass && ...
+    result.dab_control_pass && taskPass));
 if result.pass
     result.failure_class = "none";
 elseif ~result.ac_truth_pass
@@ -285,6 +303,18 @@ elseif isW4 && ~result.power_ledger_pass
 elseif isW5 && ~result.mmc_energy_stability_pass
     result.failure_class = "MMC hierarchical energy assertion";
 elseif isW6 && ~result.dab_control_pass
+    result.failure_class = string(result.dab_failure_class);
+elseif isW7 && ~result.startup_current_pass
+    result.failure_class = "startup raw arm current above 1.2 kA";
+elseif isW7 && ~currentPass
+    result.failure_class = "three-phase current balance assertion";
+elseif isW7 && ~result.task_hard_constraints_pass
+    result.failure_class = string(result.task_failure_class);
+elseif isW7 && ~result.power_ledger_pass
+    result.failure_class = "physical power ledger assertion";
+elseif isW7 && ~result.mmc_energy_stability_pass
+    result.failure_class = "MMC hierarchical energy assertion";
+elseif isW7 && ~result.dab_control_pass
     result.failure_class = string(result.dab_failure_class);
 else
     result.failure_class = "startup raw arm current above 1.2 kA";
@@ -302,6 +332,112 @@ data.Vll_nominal_V = plant.Vll_rms_V;
 data.powerLedger = powerLedger;
 data.dabTrace = dabTrace;
 data.dabNumericalTrace = dabNumericalTrace;
+
+function [metrics,pass] = task_scenario_metrics( ...
+    tDbg,dbg,tVlv,vlv,tVpri,vpri,cfg,limits)
+if cfg.taskMetricsEnable
+    windowStart = cfg.taskEvaluationStart_s;
+else
+    windowStart = max(0.0,cfg.stopTime_s-min(20e-3,0.40*cfg.stopTime_s));
+end
+useDbg = tDbg >= windowStart;
+useVlv = tVlv >= windowStart;
+useVpri = tVpri >= windowStart;
+assert(nnz(useDbg) >= 2 && nnz(useVlv) >= 2 && nnz(useVpri) >= 2, ...
+    'V003:Repaired:TaskWindow','Task metric window is empty.');
+
+vLvCommon = mean(vlv(useVlv,:),2);
+tLv = tVlv(useVlv);
+vError = vLvCommon-limits.Vlv_ref_V;
+vMvdc = dbg(useDbg,243);
+vCapMax = dbg(useDbg,10);
+vCapMin = dbg(useDbg,11);
+vPriWindow = vpri(useVpri,:);
+
+finalStart = max(windowStart,cfg.stopTime_s-cfg.finalEnergyWindow_s);
+useFinal = tDbg >= finalStart;
+wFbsmSlope = linear_slope(tDbg(useFinal),dbg(useFinal,221));
+wMvdcSlope = linear_slope(tDbg(useFinal),dbg(useFinal,225));
+wVpriSlope = linear_slope(tDbg(useFinal),dbg(useFinal,226));
+wTotalSlope = linear_slope(tDbg(useFinal),dbg(useFinal,230));
+
+metrics = struct();
+metrics.task_metrics_enabled = logical(cfg.taskMetricsEnable);
+metrics.task_window_start_s = windowStart;
+metrics.task_window_end_s = cfg.stopTime_s;
+metrics.task_load_min_W = min(dbg(useDbg,236));
+metrics.task_load_max_W = max(dbg(useDbg,236));
+metrics.task_load_final_mean_W = mean(dbg(useFinal,236));
+metrics.task_vlv_mean_V = mean(vLvCommon);
+metrics.task_vlv_min_V = min(vLvCommon);
+metrics.task_vlv_max_V = max(vLvCommon);
+metrics.task_vlv_pp_V = max(vLvCommon)-min(vLvCommon);
+metrics.task_vlv_rms_error_V = sqrt(mean(vError.*vError));
+metrics.task_vlv_iae_Vs = trapz(tLv,abs(vError));
+metrics.task_vlv_max_abs_error_V = max(abs(vError));
+metrics.task_mvdc_min_V = min(vMvdc);
+metrics.task_mvdc_max_V = max(vMvdc);
+metrics.task_mvdc_pp_V = max(vMvdc)-min(vMvdc);
+metrics.task_vcap_min_V = min(vCapMin);
+metrics.task_vcap_max_V = max(vCapMax);
+metrics.task_vpri_min_V = min(vPriWindow,[],'all');
+metrics.task_vpri_max_V = max(vPriWindow,[],'all');
+metrics.task_vpri_std_mean_V = mean(std(vPriWindow,0,2));
+metrics.task_vpri_std_max_V = max(std(vPriWindow,0,2));
+metrics.task_phi_saturation_mean = mean(dbg(useDbg,36));
+metrics.task_power_command_saturation_mean = mean(dbg(useDbg,37));
+metrics.task_final_window_start_s = finalStart;
+metrics.task_final_fbsm_energy_slope_W = wFbsmSlope;
+metrics.task_final_mvdc_energy_slope_W = wMvdcSlope;
+metrics.task_final_vpri_energy_slope_W = wVpriSlope;
+metrics.task_final_total_energy_slope_W = wTotalSlope;
+
+metrics.task_vlv_constraint_pass = ...
+    metrics.task_vlv_min_V >= limits.Vlv_min_V && ...
+    metrics.task_vlv_max_V <= limits.Vlv_max_V;
+metrics.task_mvdc_constraint_pass = ...
+    metrics.task_mvdc_min_V >= limits.Vdc_bus_min_V && ...
+    metrics.task_mvdc_max_V <= limits.Vdc_bus_max_V;
+metrics.task_fbsm_constraint_pass = ...
+    metrics.task_vcap_min_V >= limits.Vcap_min_V && ...
+    metrics.task_vcap_max_V <= limits.Vcap_max_V;
+metrics.task_vpri_constraint_pass = ...
+    metrics.task_vpri_min_V >= limits.Vpri_min_V && ...
+    metrics.task_vpri_max_V <= limits.Vpri_max_V;
+metrics.task_energy_drift_pass = ...
+    abs(wFbsmSlope) <= limits.final_buffer_energy_slope_max_W && ...
+    abs(wMvdcSlope) <= limits.final_buffer_energy_slope_max_W && ...
+    abs(wVpriSlope) <= limits.final_buffer_energy_slope_max_W && ...
+    abs(wTotalSlope) <= limits.final_total_energy_slope_max_W;
+metrics.task_saturation_pass = ...
+    metrics.task_phi_saturation_mean <= ...
+    limits.phi_saturation_ratio_max && ...
+    metrics.task_power_command_saturation_mean <= ...
+    limits.power_command_saturation_ratio_max;
+metrics.task_hard_constraints_pass = ...
+    metrics.task_vlv_constraint_pass && ...
+    metrics.task_mvdc_constraint_pass && ...
+    metrics.task_fbsm_constraint_pass && ...
+    metrics.task_vpri_constraint_pass && ...
+    metrics.task_energy_drift_pass && metrics.task_saturation_pass;
+
+if metrics.task_hard_constraints_pass
+    metrics.task_failure_class = "none";
+elseif ~metrics.task_vlv_constraint_pass
+    metrics.task_failure_class = "LVdc normal-operation constraint";
+elseif ~metrics.task_fbsm_constraint_pass
+    metrics.task_failure_class = "FBSM capacitor constraint";
+elseif ~metrics.task_vpri_constraint_pass
+    metrics.task_failure_class = "Vpri constraint";
+elseif ~metrics.task_mvdc_constraint_pass
+    metrics.task_failure_class = "MVDC selected-range constraint";
+elseif ~metrics.task_energy_drift_pass
+    metrics.task_failure_class = "final 100 ms energy drift";
+else
+    metrics.task_failure_class = "persistent saturation";
+end
+pass = ~cfg.taskMetricsEnable || metrics.task_hard_constraints_pass;
+end
 end
 
 function [metrics,trace] = power_energy_ledger_metrics(t,dbg,cfg,plant)

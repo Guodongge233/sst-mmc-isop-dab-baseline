@@ -13,6 +13,7 @@ end
 modelName = char(string(modelName));
 modelFile = fullfile(repoRoot,'models',[modelName '.slx']);
 controllerFile = fullfile(repoRoot,'controllers','SST_Controller_v003_repaired.m');
+loadFile = fullfile(repoRoot,'loads','Actual_Load_Trace_v003_phase01.m');
 dbgSize = '[256 1]';
 
 load_system(modelFile);
@@ -69,6 +70,41 @@ end
 chartTextHashAfter = sha256_text(chart.Script);
 assert(strcmp(sourceTextHash,chartTextHashAfter), ...
     'V003:ACSync:HashMismatch','Controller chart hash differs after sync.');
+
+loadChart = find(rt,'-isa','Stateflow.EMChart', ...
+    'Path',[modelName '/CPL_Load_Current_Ref']);
+assert(numel(loadChart) == 1,'V003:ACSync:LoadChart', ...
+    'Expected one physical-load chart.');
+loadText = fileread(loadFile);
+loadSourceHash = sha256_text(loadText);
+loadSourceBodyHash = sha256_text(chart_body(loadText));
+loadChartHashBefore = sha256_text(loadChart.Script);
+loadChartBodyHashBefore = sha256_text(chart_body(loadChart.Script));
+loadRewritten = ~strcmp(loadSourceBodyHash,loadChartBodyHashBefore);
+if loadRewritten
+    loadChart.Script = loadText;
+end
+loadScalarParameters = {'V001_TimeOffset','V003_ActualP0', ...
+    'V003_ActualP1','V003_ActualStart','V003_ActualRamp', ...
+    'V003_ActualStepTime','V003_ActualStepWidth', ...
+    'V003_ActualStepPower','V003_ActualPmax', ...
+    'V003_ActualProfileEnable','V003_ActualBreakCount'};
+for k = 1:numel(loadScalarParameters)
+    ensure_chart_parameter(loadChart,loadScalarParameters{k},'1');
+    set_chart_data_type(loadChart,loadScalarParameters{k},'double');
+end
+loadVectorParameters = {'V003_ActualBreakTime', ...
+    'V003_ActualBreakRamp','V003_ActualBreakPower'};
+for k = 1:numel(loadVectorParameters)
+    ensure_chart_parameter(loadChart,loadVectorParameters{k},'[1 4]');
+    set_chart_data_type(loadChart,loadVectorParameters{k},'double');
+end
+loadChartHashAfter = sha256_text(loadChart.Script);
+loadChartBodyHashAfter = sha256_text(chart_body(loadChart.Script));
+assert(strcmp(loadSourceBodyHash,loadChartBodyHashAfter), ...
+    'V003:ACSync:LoadHashMismatch', ...
+    'Physical-load chart body differs after Stateflow signature normalization.');
+
 secondaryMeasurementInfo = ...
     ensure_v003_dab_secondary_measurements(modelName);
 powerguiBlock = [modelName '/powergui'];
@@ -96,6 +132,14 @@ info.source_text_sha256 = sourceTextHash;
 info.chart_text_sha256_before = chartTextHashBefore;
 info.chart_text_sha256_after = chartTextHashAfter;
 info.chart_rewritten = rewritten;
+info.load_file = loadFile;
+info.load_source_text_sha256 = loadSourceHash;
+info.load_source_body_sha256 = loadSourceBodyHash;
+info.load_chart_text_sha256_before = loadChartHashBefore;
+info.load_chart_body_sha256_before = loadChartBodyHashBefore;
+info.load_chart_text_sha256_after = loadChartHashAfter;
+info.load_chart_body_sha256_after = loadChartBodyHashAfter;
+info.load_chart_rewritten = loadRewritten;
 info.secondary_measurement = secondaryMeasurementInfo;
 info.powergui_sample_time_s = str2double(get_param(powerguiBlock,'SampleTime'));
 info.powergui_solver = get_param(powerguiBlock,'SolverType');
@@ -170,4 +214,13 @@ bytes = unicode2native(value,'UTF-8');
 md.update(typecast(uint8(bytes),'int8'));
 digest = typecast(md.digest(),'uint8');
 hash = lower(reshape(dec2hex(digest,2).',1,[]));
+end
+
+function body = chart_body(value)
+value = strrep(value,sprintf('\r\n'),sprintf('\n'));
+value = strrep(value,sprintf('\r'),sprintf('\n'));
+marker = strfind(value,'%#codegen');
+assert(~isempty(marker),'V003:ACSync:CodegenMarker', ...
+    'MATLAB Function source must contain %%#codegen.');
+body = value(marker(1):end);
 end

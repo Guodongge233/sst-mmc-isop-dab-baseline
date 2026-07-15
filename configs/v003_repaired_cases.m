@@ -15,6 +15,9 @@ cfg.forceRun = true;
 cfg.powerguiSolver = 'Tustin/Backward Euler (TBE)';
 cfg.powerguiSampleTime_s = 1.0e-6;
 cfg.parameterOverrides = struct();
+cfg.taskMetricsEnable = false;
+cfg.taskEvaluationStart_s = 0.0;
+cfg.finalEnergyWindow_s = 0.10;
 cfg.actual = zero_load_trace();
 cfg.forecast = cfg.actual;
 
@@ -138,6 +141,15 @@ switch caseId
         cfg.powerguiSampleTime_s = 1.0e-6;
         cfg.actual = constant_power_trace(0.3e6,0.22,0.05);
         cfg.forecast = cfg.actual;
+    case 'R0_repaired_no_preview'
+        cfg.label = 'W7 strong repaired no-preview baseline';
+        cfg.stopTime_s = 0.900;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = true;
+        cfg.taskEvaluationStart_s = 0.220;
+        cfg.finalEnergyWindow_s = 0.100;
+        cfg.actual = full_task_trace();
+        cfg.forecast = cfg.actual;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;
@@ -154,11 +166,27 @@ end
 function trace = zero_load_trace()
 trace = struct('P0_W',0.0,'P1_W',0.0,'start_s',1.0, ...
     'ramp_s',0.10,'stepTime_s',2.0,'stepWidth_s',0.0, ...
-    'stepPower_W',0.0,'Pmax_W',2.4e6);
+    'stepPower_W',0.0,'Pmax_W',2.4e6, ...
+    'profileEnable',false,'breakCount',0.0, ...
+    'breakTime_s',zeros(1,4),'breakRamp_s',1e-3*ones(1,4), ...
+    'breakPower_W',zeros(1,4));
 end
 
 function trace = constant_power_trace(power_W,start_s,ramp_s)
 trace = struct('P0_W',0.0,'P1_W',power_W,'start_s',start_s, ...
     'ramp_s',ramp_s,'stepTime_s',2.0,'stepWidth_s',0.0, ...
-    'stepPower_W',0.0,'Pmax_W',2.4e6);
+    'stepPower_W',0.0,'Pmax_W',2.4e6, ...
+    'profileEnable',false,'breakCount',0.0, ...
+    'breakTime_s',zeros(1,4),'breakRamp_s',1e-3*ones(1,4), ...
+    'breakPower_W',zeros(1,4));
+end
+
+function trace = full_task_trace()
+trace = zero_load_trace();
+trace.Pmax_W = 2.4e6;
+trace.profileEnable = true;
+trace.breakCount = 4.0;
+trace.breakTime_s = [0.210 0.300 0.380 0.680];
+trace.breakRamp_s = [0.010 0.010 0.100 0.040];
+trace.breakPower_W = [0.30e6 1.20e6 2.40e6 1.60e6];
 end

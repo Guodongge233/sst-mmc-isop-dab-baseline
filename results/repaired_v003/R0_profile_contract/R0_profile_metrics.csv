@@ -1,0 +1,2 @@
+case_id,preview_enable,startup_max_W,stage_0p3MW_mean_W,stage_1p2MW_mean_W,stage_2p4MW_mean_W,recovery_1p6MW_mean_W,peak_W,pass
+R0_repaired_no_preview,0,0,300000,1200000,2400000,1600000,2400000,1

@@ -58,6 +58,11 @@ cfg.V003_ActualStepTime = 0.30;
 cfg.V003_ActualStepWidth = 0.20;
 cfg.V003_ActualStepPower = 0.80e6;
 cfg.V003_ActualPmax = 2.40e6;
+cfg.V003_ActualProfileEnable = 0.0;
+cfg.V003_ActualBreakCount = 0.0;
+cfg.V003_ActualBreakTime = zeros(1,4);
+cfg.V003_ActualBreakRamp = 1.0e-3*ones(1,4);
+cfg.V003_ActualBreakPower = zeros(1,4);
 
 names = fieldnames(cfg);
 for k = 1:numel(names)

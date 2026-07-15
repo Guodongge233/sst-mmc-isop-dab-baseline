@@ -7,6 +7,7 @@ cfg.modelName = 'TFFMMC_fullMMC_ISOPDAB_v003_repaired';
 cfg.modelFile = fullfile(root,'models',[cfg.modelName '.slx']);
 cfg.controllerFile = fullfile(root,'controllers','SST_Controller_v003_repaired.m');
 cfg.initializerFile = fullfile(root,'init','init_v003_repaired_defaults.m');
+cfg.loadFile = fullfile(root,'loads','Actual_Load_Trace_v003_phase01.m');
 
 cfg.Nmmc = 22;
 cfg.Ndab = 24;
