@@ -248,8 +248,9 @@ modulationRamp = smooth01((tAbs-startupPrimeEnd)/startupArmMatch);
 currentRamp = smooth01((tAbs-startupCloseEarliest)/startupCurrentRamp);
 [iArefRaw,iBrefRaw,iCrefRaw] = current_ref_pq_abc( ...
     ea,eb,ec,currentRamp*pGridToMmc,0.0,Imax);
-[iAref,iBref,iCref,currentRefLimited] = slew_vector3( ...
-    tAbs,iArefRaw,iBrefRaw,iCrefRaw,startupIrefSlew,1);
+[iAref,iBref,iCref,currentRefLimited] = ...
+    slew_current_reference_dq(tAbs,theta,iArefRaw,iBrefRaw,iCrefRaw, ...
+    startupIrefSlew);
 
 [vAcmd,vBcmd,vCcmd,currentMpcCost,currentNegSeqA, ...
     currentVoltageMargin,currentControlTime,currentCandidateIndex, ...
@@ -1729,6 +1730,41 @@ if magnitude > magnitudeLimit
     alpha = scale*alpha;
     beta = scale*beta;
 end
+end
+
+function [a,b,c,limited] = slew_current_reference_dq( ...
+    t,theta,aTarget,bTarget,cTarget,rate)
+% Slew the current-vector magnitude in the synchronous frame. Applying an
+% A/s limit independently in abc clips the derivative of a healthy 50 Hz
+% sinusoid after startup and therefore destroys the requested active power.
+persistent dHold qHold tLast
+[alphaTarget,betaTarget] = abc_to_alpha_beta( ...
+    aTarget,bTarget,cTarget);
+s = sin(theta);
+cTheta = cos(theta);
+dTarget = s*alphaTarget-cTheta*betaTarget;
+qTarget = cTheta*alphaTarget+s*betaTarget;
+if isempty(tLast)
+    dHold = 0.0;
+    qHold = 0.0;
+    tLast = t;
+elseif t <= 1.0e-12 || t < tLast
+    dHold = 0.0;
+    qHold = 0.0;
+    tLast = t;
+end
+dt = limit_scalar(t-tLast,0.0,1.0e-3);
+maxStep = max(rate,0.0)*dt;
+dStep = limit_scalar(dTarget-dHold,-maxStep,maxStep);
+qStep = limit_scalar(qTarget-qHold,-maxStep,maxStep);
+limited = double(abs(dTarget-dHold-dStep) > 1.0e-9 || ...
+    abs(qTarget-qHold-qStep) > 1.0e-9);
+dHold = dHold+dStep;
+qHold = qHold+qStep;
+tLast = t;
+alpha = dHold*s+qHold*cTheta;
+beta = -dHold*cTheta+qHold*s;
+[a,b,c] = alpha_beta_to_abc(alpha,beta);
 end
 
 function [a,b,c,limited] = slew_vector3(t,aTarget,bTarget,cTarget,rate,bank)

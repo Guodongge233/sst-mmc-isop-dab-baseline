@@ -84,5 +84,19 @@ classdef test_v003_repaired_w7 < matlab.unittest.TestCase
             testCase.verifyEqual(limits.final_buffer_energy_slope_max_W,48e3);
             testCase.verifyEqual(limits.final_total_energy_slope_max_W,72e3);
         end
+
+        function testCurrentReferenceSlewUsesSynchronousFrame(testCase)
+            source = fileread(fullfile(testCase.RepoRoot,'controllers', ...
+                'SST_Controller_v003_repaired.m'));
+
+            testCase.verifyTrue(contains(source, ...
+                'slew_current_reference_dq(tAbs,theta'));
+            testCase.verifyFalse(contains(source, ...
+                'slew_vector3(tAbs,iArefRaw'));
+            report = audit_v003_reference_slew(false);
+            testCase.verifyGreaterThan(report.new_vector_mean_A,419.0);
+            testCase.verifyLessThan(report.new_tracking_rms_A,0.5);
+            testCase.verifyGreaterThan(report.old_tracking_rms_A,100.0);
+        end
     end
 end

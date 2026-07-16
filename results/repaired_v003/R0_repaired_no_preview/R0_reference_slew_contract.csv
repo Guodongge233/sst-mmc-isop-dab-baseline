@@ -1,0 +1,2 @@
+schema,target_peak_A,grid_frequency_Hz,slew_rate_A_per_s,required_sinusoidal_slope_A_per_s,old_vector_mean_A,new_vector_mean_A,old_tracking_rms_A,new_tracking_rms_A,pass
+v003_reference_slew_audit_v1,420,50,20000,131946.891450771,81.7496271846035,420,288.041669999478,1.59534981721184e-13,1
