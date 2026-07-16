@@ -19,9 +19,35 @@ classdef test_v003_repaired_w5 < matlab.unittest.TestCase
             testCase.verifyTrue(contains(text, ...
                 'joint_predictive_circulating_voltage'));
             testCase.verifyTrue(contains(text,'common_energy_current_mpc'));
+            testCase.verifyTrue(contains(text, ...
+                'joint_arm_energy_distribution_mpc'));
+            testCase.verifyTrue(contains(text, ...
+                'slew_circulating_energy_reference'));
             testCase.verifyFalse(contains(text,'tauGrid = 37.0e-3'));
             testCase.verifyFalse(contains(text,'0.80*energyDelta'));
             testCase.verifyFalse(contains(text,'circ_pr_2w'));
+            testCase.verifyFalse(contains(text,'slew_vector3('));
+            testCase.verifyTrue(contains(text, ...
+                '-2.0*ePhase(phase)*iCandidate'));
+            testCase.verifyTrue(contains(text, ...
+                '0.5*Vdc*iLine(phase)'));
+        end
+
+        function testArmEnergyAllocatorIsZeroSumAndConstraintFirst(testCase)
+            report = audit_v003_arm_energy_allocator(false);
+
+            testCase.verifyEqual(report.no_load_2w_A,0.0,AbsTol=eps);
+            testCase.verifyGreaterThan(report.rated_2w_A,70.0);
+            testCase.verifyLessThan(report.rated_2w_A,100.0);
+            testCase.verifyEqual(sum([report.selected_offset_A, ...
+                report.selected_offset_B,report.selected_offset_C]), ...
+                0.0,AbsTol=1e-9);
+            testCase.verifyLessThan(report.selected_hard_violation_J, ...
+                report.hold_hard_violation_J);
+            testCase.verifyLessThan(report.selected_arm_spread_J, ...
+                report.hold_arm_spread_J);
+            testCase.verifyGreaterThan(report.selected_CL_predicted_J, ...
+                report.hold_CL_predicted_J);
         end
 
         function testRecordedM0Passes(testCase)

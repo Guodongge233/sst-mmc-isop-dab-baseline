@@ -25,6 +25,8 @@ change the controller interface.
 | 46 | `PdabPrimaryModelError` | W, filtered measured primary power minus active SPS model power |
 | 47 | `PhiLatchFraction` | fraction of modules that latched `phiNext` at the current solver sample |
 | 48 | `PdabSecondaryMeasuredFilt` | W, one-switching-period filtered secondary bridge power used by DAB MPC |
+| 49 | `iZ2Amplitude` | A, analytical 100 Hz circulating-current envelope for upper/lower arm energy |
+| 50 | `armEnergyHardViolation` | J, best two-step predicted absolute arm-energy constraint violation |
 | 51 | `V003_TaskPreviewEnable` | boolean numeric |
 | 53:76 | task/MMC supervisory diagnostics | W, J, V or status |
 | 73:75 | measured circulating currents | A |
@@ -43,7 +45,9 @@ change the controller interface.
 | 109:141 | controller dynamic-state diagnostics | mixed |
 | 142:169 | packed MMC/DAB gate vectors | exact binary packing |
 | 170:183 | AC closure and filter states | mixed |
-| 184:211 | startup, inserted-voltage, joint-current-MPC and mapping diagnostics | mixed |
+| 184:207 | startup, inserted-voltage, joint-current-MPC and mapping diagnostics | mixed |
+| 208 | `armEnergyControlTime` | s, last 1 ms arm-energy candidate update |
+| 209:211 | joint-current negative-sequence diagnostics | A/pu |
 | 212:217 | `W_AP/W_AL/W_BP/W_BL/W_CP/W_CL` | J, physical FBSM arm energies |
 | 218:220 | `W_phase_A/B/C` | J |
 | 221 | `W_FBSM` | J, all 132 FBSM capacitors |
@@ -59,10 +63,10 @@ change the controller interface.
 | 244:245 | phase-energy spread / maximum absolute upper-lower energy | J |
 | 246:248 | `W_FBSM_ref/W_MMC_buffer/W_MMC_target` | J |
 | 249 | `P_loss_total_est` | W, 1 ms physical energy-balance observer |
-| 250:252 | common DC feedforward / total-energy / phase-energy `iZ` terms | A |
+| 250:252 | common DC feedforward / total-energy / maximum zero-sum residual arm-energy `iZ` term | A |
 | 253:254 | circulating MPC cost / voltage margin | cost/pu |
 | 255 | MMC loss value used by common-energy MPC | W |
-| 256 | W5 controller marker | fixed `5` |
+| 256 | hierarchical arm-energy MPC marker | fixed `6` |
 
 The DAB physical measurements outside `DBG` are fixed-width root logs:
 

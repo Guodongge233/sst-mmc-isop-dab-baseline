@@ -48,12 +48,7 @@ PgridLimit = min(Pmax,PgridCurrentMax);
 Kcirc = 1.2;
 KcircR2 = 120.0;
 KphaseEnergy = V001_KphaseEnergy;
-KulEnergy2w = V001_KulEnergy2w;
 Circ100HzOptimizationEnable = V001_Circ100HzOptimizationEnable;
-if Circ100HzOptimizationEnable >= 0.5
-    KulEnergy2w = 0.0;
-end
-KulEnergyDc = V001_KulDc;
 ICircRefMax = V001_ICircRefMax;
 KarmBal = V001_KarmBal;
 KFbsmEnergyToVdc = 14.0;
@@ -284,9 +279,6 @@ ePhB = VcapNom - vPhB;
 ePhC = VcapNom - vPhC;
 ePh0 = (ePhA + ePhB + ePhC)/3.0;
 
-thA = theta;
-thB = theta - 2.0*pi/3.0;
-thC = theta + 2.0*pi/3.0;
 wPhaseAvg = (wPhaseA+wPhaseB+wPhaseC)/3.0;
 kPhaseEnergyAperJ = 1.0e-3*KphaseEnergy;
 iZPhaseA = kPhaseEnergyAperJ*(wPhaseAvg-wPhaseA);
@@ -301,14 +293,17 @@ iZCommonFF = -pDabPrimaryFilt/max(3.0*vdcEst,1.0);
     common_energy_current_mpc(tAbs,wFbsm+wArmL,wFbsmRef, ...
     pGridMeasuredRaw,pMmcDcPhysical,pTotalLossEstimate,vdcEst,iZCommonFF, ...
     TsCtrl,ICircRefMax);
-iCircRefA = limit_scalar(iZCommonFF+iZTotalEnergy+iZPhaseA, ...
-    -ICircRefMax,ICircRefMax);
-iCircRefB = limit_scalar(iZCommonFF+iZTotalEnergy+iZPhaseB, ...
-    -ICircRefMax,ICircRefMax);
-iCircRefC = limit_scalar(iZCommonFF+iZTotalEnergy+iZPhaseC, ...
-    -ICircRefMax,ICircRefMax);
-[iCircRefA,iCircRefB,iCircRefC,circRefLimited] = slew_vector3( ...
-    tAbs,iCircRefA,iCircRefB,iCircRefC,startupCircSlew,2);
+[iZ2Amplitude,iZArmOffsetA,iZArmOffsetB,iZArmOffsetC, ...
+    armEnergyHardViolation,armEnergyControlTime] = ...
+    joint_arm_energy_distribution_mpc(tAbs,theta,wPhaseA,wPhaseB,wPhaseC, ...
+    wUlA,wUlB,wUlC,ea,eb,ec,iA,iB,iC,iCircA,iCircB,iCircC, ...
+    vdcEst,pGridToMmc,iZCommonFF,VacPk,VcapNom,Csm,Nmmc,ICircRefMax, ...
+    Circ100HzOptimizationEnable);
+commonCircTarget = iZCommonFF+iZTotalEnergy;
+[iCircRefA,iCircRefB,iCircRefC,circRefLimited] = ...
+    slew_circulating_energy_reference(tAbs,theta,commonCircTarget, ...
+    iZ2Amplitude,iZPhaseA+iZArmOffsetA,iZPhaseB+iZArmOffsetB, ...
+    iZPhaseC+iZArmOffsetC,startupCircSlew,ICircRefMax);
 [vCircA,vCircB,vCircC,circFilterTime,circFilterState, ...
     circMpcCost,circVoltageMargin] = ...
     joint_predictive_circulating_voltage(tAbs,iCircA,iCircB,iCircC, ...
@@ -458,8 +453,8 @@ DBG(45) = pDabMeasuredFilt;
 DBG(46) = pDabModelError;
 DBG(47) = phiLatchFraction;
 DBG(48) = pDabSecondaryMeasuredFilt;
-DBG(49) = KulEnergy2w;
-DBG(50) = FF_MmcExecutionHorizon;
+DBG(49) = iZ2Amplitude;
+DBG(50) = armEnergyHardViolation;
 DBG(51) = V003_TaskPreviewEnable;
 DBG(52) = 0.0; % task prediction is applied only to the MMC
 DBG(53) = pTaskNow;
@@ -591,7 +586,7 @@ DBG(204) = iA-iArmDerivedA;
 DBG(205) = iB-iArmDerivedB;
 DBG(206) = iC-iArmDerivedC;
 DBG(207) = 3.0; % audited identity mapping and joint alpha-beta MPC
-DBG(208) = startupArmSlew;
+DBG(208) = armEnergyControlTime;
 DBG(209) = currentNegD;
 DBG(210) = currentNegQ;
 DBG(211) = negativeSequenceCompensation;
@@ -636,11 +631,12 @@ DBG(248) = wMmcTarget;
 DBG(249) = pTotalLossEstimate;
 DBG(250) = iZCommonFF;
 DBG(251) = iZTotalEnergy;
-DBG(252) = max([abs(iZPhaseA),abs(iZPhaseB),abs(iZPhaseC)]);
+DBG(252) = max([abs(iZPhaseA+iZArmOffsetA), ...
+    abs(iZPhaseB+iZArmOffsetB),abs(iZPhaseC+iZArmOffsetC)]);
 DBG(253) = circMpcCost;
 DBG(254) = circVoltageMargin;
 DBG(255) = pMmcLossEstimate;
-DBG(256) = 5.0; % W5 physical energy and predictive circulation marker
+DBG(256) = 6.0; % hierarchical arm-energy MPC marker
 end
 
 function y = dot_vec(a,b,n)
@@ -1767,39 +1763,169 @@ beta = -dHold*cTheta+qHold*s;
 [a,b,c] = alpha_beta_to_abc(alpha,beta);
 end
 
-function [a,b,c,limited] = slew_vector3(t,aTarget,bTarget,cTarget,rate,bank)
-persistent xHold tLast initialized
-if isempty(xHold)
-    xHold = zeros(2,3);
-    tLast = zeros(1,2);
-    initialized = zeros(1,2);
+function [amplitude2w,offsetA,offsetB,offsetC,hardViolation,tState] = ...
+    joint_arm_energy_distribution_mpc( ...
+    t,theta,wPhaseA,wPhaseB,wPhaseC,wUlA,wUlB,wUlC, ...
+    eA,eB,eC,iA,iB,iC,iCircA,iCircB,iCircC,Vdc,pGridCommand, ...
+    iZCommon,ePeak,VcapNom,Csm,N,iLimit,enable)
+% A physical 2w component reduces inherent upper/lower energy ripple. A
+% zero-sum finite candidate then minimizes absolute arm-energy constraint
+% violation lexicographically before arm spread and command movement.
+persistent offsetHold hardHold tLast initialized
+if isempty(initialized)
+    offsetHold = zeros(1,3);
+    hardHold = 0.0;
+    tLast = t-1.0e-3;
+    initialized = 1.0;
+elseif t <= 1.0e-12 || t < tLast
+    offsetHold = zeros(1,3);
+    hardHold = 0.0;
+    tLast = t-1.0e-3;
 end
-idx = int32(limit_scalar(round(bank),1.0,2.0));
-if initialized(idx) < 0.5 || t <= 1.0e-12 || t < tLast(idx)
-    xHold(idx,:) = zeros(1,3);
-    tLast(idx) = t;
-    initialized(idx) = 1.0;
+
+addLimit = max(0.5*iLimit,1.0);
+iPeak = max(pGridCommand,0.0)/max(1.5*ePeak,1.0);
+amplitudeDenominator = 0.5*Vdc*Vdc+(20.0/9.0)*ePeak*ePeak;
+amplitude2w = (1.25*Vdc*ePeak*iPeak+ ...
+    4.0*ePeak*ePeak*iZCommon)/max(amplitudeDenominator,1.0);
+amplitude2w = limit_scalar(amplitude2w,0.0,addLimit);
+if enable < 0.5
+    amplitude2w = 0.0;
+    offsetHold = zeros(1,3);
+    hardHold = 0.0;
 end
-dt = limit_scalar(t-tLast(idx),0.0,1.0e-3);
+
+phaseShift = [0.0,-2.0*pi/3.0,2.0*pi/3.0];
+base2w = zeros(1,3);
+for phase = 1:3
+    base2w(phase) = amplitude2w*cos(2.0*(theta+phaseShift(phase)));
+end
+wPhase = [wPhaseA,wPhaseB,wPhaseC];
+wUl = [wUlA,wUlB,wUlC];
+ePhase = [eA,eB,eC];
+iLine = [iA,iB,iC];
+iCirc = [iCircA,iCircB,iCircC];
+armNominal = double(N)*0.5*Csm*VcapNom*VcapNom;
+hardLow = 0.90*0.90*armNominal;
+hardHigh = 1.10*1.10*armNominal;
+horizon = 2.0e-3;
+
+if enable >= 0.5 && t+1.0e-12 >= tLast+0.99e-3
+    bestHard = 1.0e30;
+    bestSpread = 1.0e30;
+    bestMove = 1.0e30;
+    bestOffset = offsetHold;
+    candidateStep = addLimit/8.0;
+    for qa = -8:8
+        for qb = -8:8
+            offset = candidateStep*[double(qa),double(qb), ...
+                -double(qa)-double(qb)];
+            proposedAdd = base2w+offset;
+            if max(abs(proposedAdd)) <= addLimit+1.0e-9
+                wPhasePred = zeros(1,3);
+                wUlPred = zeros(1,3);
+                for phase = 1:3
+                    iCandidate = iCirc(phase)+proposedAdd(phase);
+                    wPhasePred(phase) = wPhase(phase)+horizon*( ...
+                        ePhase(phase)*iLine(phase)+Vdc*iCandidate);
+                    wUlPred(phase) = wUl(phase)+horizon*( ...
+                        -2.0*ePhase(phase)*iCandidate- ...
+                        0.5*Vdc*iLine(phase));
+                end
+                wArmPred = [0.5*(wPhasePred+wUlPred), ...
+                    0.5*(wPhasePred-wUlPred)];
+                candidateHard = max([max(hardLow-wArmPred), ...
+                    max(wArmPred-hardHigh),0.0]);
+                candidateSpread = max(wArmPred)-min(wArmPred);
+                candidateMove = sum((offset-offsetHold).^2);
+                if candidateHard < bestHard-1.0e-9 || ...
+                        (abs(candidateHard-bestHard) <= 1.0e-9 && ...
+                        (candidateSpread < bestSpread-1.0e-9 || ...
+                        (abs(candidateSpread-bestSpread) <= 1.0e-9 && ...
+                        candidateMove < bestMove)))
+                    bestHard = candidateHard;
+                    bestSpread = candidateSpread;
+                    bestMove = candidateMove;
+                    bestOffset = offset;
+                end
+            end
+        end
+    end
+    offsetHold = bestOffset;
+    hardHold = bestHard;
+    tLast = t;
+end
+offsetA = offsetHold(1);
+offsetB = offsetHold(2);
+offsetC = offsetHold(3);
+hardViolation = hardHold;
+tState = tLast;
+end
+
+function [a,b,c,limited] = slew_circulating_energy_reference( ...
+    t,theta,commonTarget,amplitudeTarget,residualA,residualB,residualC, ...
+    rate,iLimit)
+% Slew only the common, 2w-envelope, and residual states. Slewing the
+% rotating abc samples directly would suppress a valid 100 Hz reference.
+persistent commonHold amplitudeHold residualHold tLast initialized
+if isempty(initialized)
+    commonHold = 0.0;
+    amplitudeHold = 0.0;
+    residualHold = zeros(1,3);
+    tLast = t;
+    initialized = 1.0;
+elseif t <= 1.0e-12 || t < tLast
+    commonHold = 0.0;
+    amplitudeHold = 0.0;
+    residualHold = zeros(1,3);
+    tLast = t;
+end
+dt = limit_scalar(t-tLast,0.0,1.0e-3);
 maxStep = max(rate,0.0)*dt;
-target = [aTarget bTarget cTarget];
-limited = 0.0;
-for k = 1:3
-    delta = target(k)-xHold(idx,k);
+commonTarget = limit_scalar(commonTarget,-0.5*iLimit,0.5*iLimit);
+amplitudeTarget = limit_scalar(amplitudeTarget,0.0,0.5*iLimit);
+commonStep = limit_scalar(commonTarget-commonHold,-maxStep,maxStep);
+amplitudeStep = limit_scalar( ...
+    amplitudeTarget-amplitudeHold,-maxStep,maxStep);
+limited = double(abs(commonTarget-commonHold-commonStep) > 1.0e-9 || ...
+    abs(amplitudeTarget-amplitudeHold-amplitudeStep) > 1.0e-9);
+commonHold = commonHold+commonStep;
+amplitudeHold = amplitudeHold+amplitudeStep;
+residualTarget = [residualA,residualB,residualC];
+residualTarget = residualTarget-mean(residualTarget);
+for phase = 1:3
+    delta = residualTarget(phase)-residualHold(phase);
     step = limit_scalar(delta,-maxStep,maxStep);
     if abs(delta-step) > 1.0e-9
         limited = 1.0;
     end
-    xHold(idx,k) = xHold(idx,k)+step;
+    residualHold(phase) = residualHold(phase)+step;
 end
-if idx == 1
-    z = sum(xHold(idx,:))/3.0;
-    xHold(idx,:) = xHold(idx,:)-z;
+residualHold = residualHold-mean(residualHold);
+tLast = t;
+
+phaseShift = [0.0,-2.0*pi/3.0,2.0*pi/3.0];
+zeroComponent = zeros(1,3);
+for phase = 1:3
+    zeroComponent(phase) = amplitudeHold*cos( ...
+        2.0*(theta+phaseShift(phase)))+residualHold(phase);
 end
-tLast(idx) = t;
-a = xHold(idx,1);
-b = xHold(idx,2);
-c = xHold(idx,3);
+zeroComponent = zeroComponent-mean(zeroComponent);
+zeroPeak = max(abs(zeroComponent));
+zeroLimit = 0.5*iLimit;
+if zeroPeak > zeroLimit
+    zeroComponent = zeroComponent*(zeroLimit/zeroPeak);
+    limited = 1.0;
+end
+reference = commonHold+zeroComponent;
+referencePeak = max(abs(reference));
+if referencePeak > iLimit
+    reference = reference*(iLimit/referencePeak);
+    limited = 1.0;
+end
+a = reference(1);
+b = reference(2);
+c = reference(3);
 end
 
 function [a,b,c,d,e,f,limited] = arm_reference_slew6( ...

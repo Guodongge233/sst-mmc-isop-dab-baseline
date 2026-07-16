@@ -37,6 +37,8 @@ vPhase = smoothSignal(dbg(:,84:86));
 iLine = smoothSignal(dbg(:,7:9));
 iCirc = smoothSignal(dbg(:,73:75));
 vdc = smoothSignal(dbg(:,243));
+pGridCommand = smoothSignal(dbg(:,3));
+iZCommon = smoothSignal(dbg(:,250));
 
 dWPhase = gradient_matrix(wPhase,Ts);
 dWUl = gradient_matrix(wUl,Ts);
@@ -69,7 +71,8 @@ for ku = 1:numel(ulTauCandidates)
     for kp = 1:numel(phaseTauCandidates)
         candidate = simulate_energy_damping(t,wPhase,wUl,vPhase, ...
             iLine,iCirc,vdc,dWPhase,dWUl,phaseModel,ulModel, ...
-            plant,ulTauCandidates(ku),phaseTauCandidates(kp),160.0);
+            plant,ulTauCandidates(ku),phaseTauCandidates(kp),160.0, ...
+            'combined');
         lowerMargin = candidate.vArmEqMin_V-0.90*plant.Vcap_nom_V;
         upperMargin = 1.10*plant.Vcap_nom_V-candidate.vArmEqMax_V;
         violation = max(-lowerMargin,0.0)+max(-upperMargin,0.0);
@@ -102,7 +105,7 @@ if ~isfield(best,'ul_tau_s')
     best = simulate_energy_damping(t,wPhase,wUl,vPhase, ...
         iLine,iCirc,vdc,dWPhase,dWUl,phaseModel,ulModel,plant, ...
         sweep.ul_time_constant_s(bestIndex), ...
-        sweep.phase_time_constant_s(bestIndex),160.0);
+        sweep.phase_time_constant_s(bestIndex),160.0,'combined');
     best.ul_tau_s = sweep.ul_time_constant_s(bestIndex);
     best.phase_tau_s = sweep.phase_time_constant_s(bestIndex);
 end
@@ -117,11 +120,68 @@ writetable(sweep,fullfile(outDir,'W7_fbsm_damping_screen.csv'));
 write_screen_figure(t,wPhase,wUl,best,plant,fullfile(outDir, ...
     'W7_fbsm_damping_screen.png'));
 
+phaseOnly = simulate_energy_damping(t,wPhase,wUl,vPhase, ...
+    iLine,iCirc,vdc,dWPhase,dWUl,phaseModel,ulModel,plant, ...
+    best.ul_tau_s,best.phase_tau_s,160.0,'phase_only');
+ulOnly = simulate_energy_damping(t,wPhase,wUl,vPhase, ...
+    iLine,iCirc,vdc,dWPhase,dWUl,phaseModel,ulModel,plant, ...
+    best.ul_tau_s,best.phase_tau_s,160.0,'ul_only');
+physical2w = simulate_physical_2omega(t,wPhase,wUl,vPhase, ...
+    iCirc,vdc,dWPhase,dWUl,phaseModel,ulModel,plant, ...
+    pGridCommand,iZCommon);
+jointEnergyMpc = simulate_joint_energy_mpc(t,wPhase,wUl,vPhase, ...
+    iLine,iCirc,vdc,dWPhase,dWUl,phaseModel,ulModel,plant, ...
+    pGridCommand,iZCommon,false);
+physicalPhaseModel = repmat([0.0,1.0,1.0],3,1);
+physicalUlModel = repmat([0.0,1.0,1.0],3,1);
+jointEnergyMpcPhysical = simulate_joint_energy_mpc(t,wPhase,wUl,vPhase, ...
+    iLine,iCirc,vdc,dWPhase,dWUl,physicalPhaseModel,physicalUlModel, ...
+    plant,pGridCommand,iZCommon,false);
+jointEnergyMpcPhysicalPredictor = simulate_joint_energy_mpc(t,wPhase,wUl, ...
+    vPhase,iLine,iCirc,vdc,dWPhase,dWUl,physicalPhaseModel, ...
+    physicalUlModel,plant,pGridCommand,iZCommon,true);
+ablation = [energy_screen_row("measured_replay", ...
+    min(sqrt(max(2.0*[0.5*(wPhase+wUl), ...
+    0.5*(wPhase-wUl)]/(plant.Nmmc*plant.C0_F),0.0)),[],'all'), ...
+    max(sqrt(max(2.0*[0.5*(wPhase+wUl), ...
+    0.5*(wPhase-wUl)]/(plant.Nmmc*plant.C0_F),0.0)),[],'all'), ...
+    0.0,max(max(wPhase,[],2)-min(wPhase,[],2)),max(abs(wUl),[],'all')); ...
+    energy_screen_row("phase_power_feedforward_only",phaseOnly.vArmEqMin_V, ...
+    phaseOnly.vArmEqMax_V,phaseOnly.iAddAbsMax_A, ...
+    phaseOnly.phaseSpreadMax_J,phaseOnly.ulAbsMax_J); ...
+    energy_screen_row("upper_lower_current_only",ulOnly.vArmEqMin_V, ...
+    ulOnly.vArmEqMax_V,ulOnly.iAddAbsMax_A, ...
+    ulOnly.phaseSpreadMax_J,ulOnly.ulAbsMax_J); ...
+    energy_screen_row("physical_optimal_2omega",physical2w.vArmEqMin_V, ...
+    physical2w.vArmEqMax_V,physical2w.iAddAbsMax_A, ...
+    physical2w.phaseSpreadMax_J,physical2w.ulAbsMax_J); ...
+    energy_screen_row("joint_arm_energy_mpc",jointEnergyMpc.vArmEqMin_V, ...
+    jointEnergyMpc.vArmEqMax_V,jointEnergyMpc.iAddAbsMax_A, ...
+    jointEnergyMpc.phaseSpreadMax_J,jointEnergyMpc.ulAbsMax_J); ...
+    energy_screen_row("joint_arm_energy_mpc_physical", ...
+    jointEnergyMpcPhysical.vArmEqMin_V,jointEnergyMpcPhysical.vArmEqMax_V, ...
+    jointEnergyMpcPhysical.iAddAbsMax_A, ...
+    jointEnergyMpcPhysical.phaseSpreadMax_J, ...
+    jointEnergyMpcPhysical.ulAbsMax_J); ...
+    energy_screen_row("joint_arm_energy_mpc_physical_predictor", ...
+    jointEnergyMpcPhysicalPredictor.vArmEqMin_V, ...
+    jointEnergyMpcPhysicalPredictor.vArmEqMax_V, ...
+    jointEnergyMpcPhysicalPredictor.iAddAbsMax_A, ...
+    jointEnergyMpcPhysicalPredictor.phaseSpreadMax_J, ...
+    jointEnergyMpcPhysicalPredictor.ulAbsMax_J); ...
+    energy_screen_row("combined_current_allocator",best.vArmEqMin_V, ...
+    best.vArmEqMax_V,best.iAddAbsMax_A,best.phaseSpreadMax_J, ...
+    best.ulAbsMax_J)];
+writetable(ablation,fullfile(outDir,'W7_fbsm_damping_ablation.csv'));
+
 result = struct();
 result.case_id = caseId;
 result.phase_models = phaseRows;
 result.arm_power_models = armRows;
 result.sweep = sweep;
+result.ablation = ablation;
+result.physical_2omega_peak_A = physical2w.iAddAbsMax_A;
+result.joint_energy_mpc_peak_A = jointEnergyMpc.iAddAbsMax_A;
 result.selected_ul_time_constant_s = best.ul_tau_s;
 result.selected_phase_time_constant_s = best.phase_tau_s;
 result.selected_kUl_A_per_J = best.kUl_A_per_J;
@@ -203,7 +263,7 @@ end
 
 function out = simulate_energy_damping(t,wPhaseMeasured,wUlMeasured, ...
     vPhase,iLine,iCirc,vdc,dWPhaseMeasured,dWUlMeasured, ...
-    phaseModel,ulModel,plant,ulTau,phaseTau,limitA)
+    phaseModel,ulModel,plant,ulTau,phaseTau,limitA,mode)
 Ts = median(diff(t));
 n = numel(t);
 wPhase = zeros(n,3);
@@ -232,6 +292,9 @@ for k = 1:n-1
     iPhaseBaseline = kPhaseBaseline* ...
         (phaseAverageMeasured-wPhaseMeasured(k,:));
     iPhaseBaseline = iPhaseBaseline-mean(iPhaseBaseline);
+    if strcmp(mode,'ul_only')
+        iPhaseDesired = iPhaseBaseline;
+    end
     iBase = iCirc(k,:)-iPhaseBaseline+iPhaseDesired;
     for phase = 1:3
         ulCurrentGain = ulModel(phase,2);
@@ -247,7 +310,11 @@ for k = 1:n-1
         iPhaseAdd(k,phase) = iPhaseDesired(phase)- ...
             iPhaseBaseline(phase);
     end
-    iUl(k,:) = project_zero_sum_box3(iUl(k,:),limitA);
+    if strcmp(mode,'phase_only')
+        iUl(k,:) = zeros(1,3);
+    else
+        iUl(k,:) = project_zero_sum_box3(iUl(k,:),limitA);
+    end
     iAdd(k,:) = iUl(k,:)+iPhaseAdd(k,:);
     iAdd(k,:) = project_zero_sum_box3(iAdd(k,:),limitA);
     for phase = 1:3
@@ -290,6 +357,186 @@ out.vArmEqMin_V = min(vArmEq,[],'all');
 out.vArmEqMax_V = max(vArmEq,[],'all');
 out.phaseSpreadMax_J = max(max(wPhase,[],2)-min(wPhase,[],2));
 out.ulAbsMax_J = max(abs(wUl),[],'all');
+end
+
+function out = simulate_physical_2omega(t,wPhaseMeasured,wUlMeasured, ...
+    vPhase,iCirc,vdc,dWPhaseMeasured,dWUlMeasured, ...
+    phaseModel,ulModel,plant,pGridCommand,iZCommon)
+Ts = median(diff(t));
+n = numel(t);
+wPhase = zeros(n,3);
+wUl = zeros(n,3);
+iAdd = zeros(n,3);
+wPhase(1,:) = wPhaseMeasured(1,:);
+wUl(1,:) = wUlMeasured(1,:);
+ePeak = sqrt(2.0)*(plant.Vll_rms_V/sqrt(3.0));
+phaseShift = [0.0,-2.0*pi/3.0,2.0*pi/3.0];
+for k = 1:n-1
+    iPeak = max(pGridCommand(k),0.0)/max(1.5*ePeak,1.0);
+    denominator = 0.5*vdc(k)*vdc(k)+(20.0/9.0)*ePeak*ePeak;
+    amplitude2w = (1.25*vdc(k)*ePeak*iPeak+ ...
+        4.0*ePeak*ePeak*iZCommon(k))/max(denominator,1.0);
+    amplitude2w = limit_local(amplitude2w,0.0,160.0);
+    for phase = 1:3
+        thetaPhase = 2.0*pi*50.0*t(k)+phaseShift(phase);
+        iAdd(k,phase) = amplitude2w*cos(2.0*thetaPhase);
+        phaseCurrentTerm = vdc(k)*iCirc(k,phase);
+        ulCurrentTerm = -2.0*vPhase(k,phase)*iCirc(k,phase);
+        phaseExternal = dWPhaseMeasured(k,phase)- ...
+            phaseModel(phase,3)*phaseCurrentTerm;
+        ulExternal = dWUlMeasured(k,phase)- ...
+            ulModel(phase,2)*ulCurrentTerm;
+        dPhaseNew = phaseExternal+phaseModel(phase,3)*vdc(k)* ...
+            (iCirc(k,phase)+iAdd(k,phase));
+        dUlNew = ulExternal+ulModel(phase,2)*(-2.0*vPhase(k,phase)* ...
+            (iCirc(k,phase)+iAdd(k,phase)));
+        wPhase(k+1,phase) = max(wPhase(k,phase)+Ts*dPhaseNew,100.0);
+        wUl(k+1,phase) = wUl(k,phase)+Ts*dUlNew;
+    end
+end
+iAdd(end,:) = iAdd(end-1,:);
+wUpper = 0.5*(wPhase+wUl);
+wLower = 0.5*(wPhase-wUl);
+wArm = [wUpper(:,1),wLower(:,1),wUpper(:,2),wLower(:,2), ...
+    wUpper(:,3),wLower(:,3)];
+vArmEq = sqrt(max(2.0*wArm/(plant.Nmmc*plant.C0_F),0.0));
+out = struct();
+out.vArmEqMin_V = min(vArmEq,[],'all');
+out.vArmEqMax_V = max(vArmEq,[],'all');
+out.iAddAbsMax_A = max(abs(iAdd),[],'all');
+out.phaseSpreadMax_J = max(max(wPhase,[],2)-min(wPhase,[],2));
+out.ulAbsMax_J = max(abs(wUl),[],'all');
+end
+
+function out = simulate_joint_energy_mpc(t,wPhaseMeasured,wUlMeasured, ...
+    vPhase,iLine,iCirc,vdc,dWPhaseMeasured,dWUlMeasured, ...
+    phaseModel,ulModel,plant,pGridCommand,iZCommon,usePhysicalPredictor)
+Ts = median(diff(t));
+n = numel(t);
+wPhase = zeros(n,3);
+wUl = zeros(n,3);
+iAdd = zeros(n,3);
+wPhase(1,:) = wPhaseMeasured(1,:);
+wUl(1,:) = wUlMeasured(1,:);
+ePeak = sqrt(2.0)*(plant.Vll_rms_V/sqrt(3.0));
+phaseShift = [0.0,-2.0*pi/3.0,2.0*pi/3.0];
+offsetHold = zeros(1,3);
+updateSamples = max(round(1.0e-3/Ts),1);
+horizon = 2.0e-3;
+armNominal = plant.Nmmc*0.5*plant.C0_F*plant.Vcap_nom_V^2;
+hardLow = 0.90^2*armNominal;
+hardHigh = 1.10^2*armNominal;
+for k = 1:n-1
+    amplitude2w = physical_2omega_amplitude(pGridCommand(k), ...
+        iZCommon(k),vdc(k),ePeak,160.0);
+    base2w = zeros(1,3);
+    for phase = 1:3
+        thetaPhase = 2.0*pi*50.0*t(k)+phaseShift(phase);
+        base2w(phase) = amplitude2w*cos(2.0*thetaPhase);
+    end
+    phaseExternal = zeros(1,3);
+    ulExternal = zeros(1,3);
+    phasePredictExternal = zeros(1,3);
+    ulPredictExternal = zeros(1,3);
+    for phase = 1:3
+        phaseExternal(phase) = dWPhaseMeasured(k,phase)- ...
+            phaseModel(phase,3)*vdc(k)*iCirc(k,phase);
+        ulExternal(phase) = dWUlMeasured(k,phase)- ...
+            ulModel(phase,2)*(-2.0*vPhase(k,phase)*iCirc(k,phase));
+        if usePhysicalPredictor
+            phasePredictExternal(phase) = ...
+                vPhase(k,phase)*iLine(k,phase);
+            ulPredictExternal(phase) = -0.5*vdc(k)*iLine(k,phase);
+        else
+            phasePredictExternal(phase) = phaseExternal(phase);
+            ulPredictExternal(phase) = ulExternal(phase);
+        end
+    end
+    if mod(k-1,updateSamples) == 0
+        bestHard = inf;
+        bestSpread = inf;
+        bestMove = inf;
+        bestOffset = offsetHold;
+        for qa = -8:8
+            for qb = -8:8
+                offset = 20.0*[qa,qb,-qa-qb];
+                proposedAdd = base2w+offset;
+                if max(abs(proposedAdd)) <= 160.0
+                    wPhasePred = zeros(1,3);
+                    wUlPred = zeros(1,3);
+                    for phase = 1:3
+                        iCandidate = iCirc(k,phase)+proposedAdd(phase);
+                        wPhasePred(phase) = wPhase(k,phase)+horizon*( ...
+                            phasePredictExternal(phase)+ ...
+                            phaseModel(phase,3)* ...
+                            vdc(k)*iCandidate);
+                        wUlPred(phase) = wUl(k,phase)+horizon*( ...
+                            ulPredictExternal(phase)+ulModel(phase,2)* ...
+                            (-2.0*vPhase(k,phase)*iCandidate));
+                    end
+                    wArmPred = [0.5*(wPhasePred+wUlPred), ...
+                        0.5*(wPhasePred-wUlPred)];
+                    hardViolation = max([max(hardLow-wArmPred), ...
+                        max(wArmPred-hardHigh),0.0]);
+                    spread = max(wArmPred)-min(wArmPred);
+                    movement = sum((offset-offsetHold).^2);
+                    if hardViolation < bestHard-1.0e-9 || ...
+                            (abs(hardViolation-bestHard) <= 1.0e-9 && ...
+                            (spread < bestSpread-1.0e-9 || ...
+                            (abs(spread-bestSpread) <= 1.0e-9 && ...
+                            movement < bestMove)))
+                        bestHard = hardViolation;
+                        bestSpread = spread;
+                        bestMove = movement;
+                        bestOffset = offset;
+                    end
+                end
+            end
+        end
+        offsetHold = bestOffset;
+    end
+    iAdd(k,:) = project_zero_sum_box3(base2w+offsetHold,160.0);
+    for phase = 1:3
+        iCandidate = iCirc(k,phase)+iAdd(k,phase);
+        dPhaseNew = phaseExternal(phase)+phaseModel(phase,3)* ...
+            vdc(k)*iCandidate;
+        dUlNew = ulExternal(phase)+ulModel(phase,2)* ...
+            (-2.0*vPhase(k,phase)*iCandidate);
+        wPhase(k+1,phase) = max(wPhase(k,phase)+Ts*dPhaseNew,100.0);
+        wUl(k+1,phase) = wUl(k,phase)+Ts*dUlNew;
+    end
+end
+iAdd(end,:) = iAdd(end-1,:);
+wUpper = 0.5*(wPhase+wUl);
+wLower = 0.5*(wPhase-wUl);
+wArm = [wUpper(:,1),wLower(:,1),wUpper(:,2),wLower(:,2), ...
+    wUpper(:,3),wLower(:,3)];
+vArmEq = sqrt(max(2.0*wArm/(plant.Nmmc*plant.C0_F),0.0));
+out = struct();
+out.vArmEqMin_V = min(vArmEq,[],'all');
+out.vArmEqMax_V = max(vArmEq,[],'all');
+out.iAddAbsMax_A = max(abs(iAdd),[],'all');
+out.phaseSpreadMax_J = max(max(wPhase,[],2)-min(wPhase,[],2));
+out.ulAbsMax_J = max(abs(wUl),[],'all');
+end
+
+function amplitude = physical_2omega_amplitude( ...
+    pGridCommand,iZCommon,vdc,ePeak,limitValue)
+iPeak = max(pGridCommand,0.0)/max(1.5*ePeak,1.0);
+denominator = 0.5*vdc*vdc+(20.0/9.0)*ePeak*ePeak;
+amplitude = (1.25*vdc*ePeak*iPeak+ ...
+    4.0*ePeak*ePeak*iZCommon)/max(denominator,1.0);
+amplitude = limit_local(amplitude,0.0,limitValue);
+end
+
+function value = limit_local(value,lower,upper)
+value = min(max(value,lower),upper);
+end
+
+function row = energy_screen_row(method,vMin,vMax,iMax,phaseSpread,ulMax)
+row = table(string(method),vMin,vMax,iMax,phaseSpread,ulMax, ...
+    'VariableNames',{'method','Varm_eq_min_V','Varm_eq_max_V', ...
+    'iAdd_abs_max_A','phase_spread_max_J','upper_lower_abs_max_J'});
 end
 
 function x = project_zero_sum_box3(x,limitValue)

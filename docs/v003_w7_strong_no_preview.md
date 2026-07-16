@@ -200,6 +200,22 @@ constraint; the best bounded result predicts `983.36..1146.44 V` with a
 `160 A` zero-sum added-current limit. It is recorded as a rejected diagnostic,
 not copied into the production controller. This excludes a blind high-gain
 circulating-current patch and motivates a constrained arm-energy allocator.
+The resulting allocator uses the analytical RMS-optimal 100 Hz component and
+a zero-sum finite candidate. Candidates are ranked lexicographically by
+absolute `0.9..1.1 pu` energy violation, arm-energy spread, and movement, so
+there is no MPC weight sweep. Full-trace offline replay with the physical
+predictor gives `1004.2..1158.8 V`, versus `932.99..1202.9 V` measured, with
+a `125.32 A` maximum added zero-sum current. A synthetic unit audit gives a
+rated analytical 100 Hz amplitude of `84.255 A`; at the recorded failure
+state the selected action reduces two-step predicted hard violation from
+`2079.3 J` to `821.0 J` and raises predicted CL energy from `17.221 kJ` to
+`18.479 kJ`. These are screening and unit results; only the next continuous
+full-switching run can accept the production repair.
+The repaired source has been hash-synchronized into the production model,
+the model compiles successfully, and the W0/W2--W7 contract suite passes
+`34/34`. The production implementation retains the existing common-energy
+MPC and adds the arm-energy allocator identically for preview disabled and
+enabled cases.
 Compact evidence is retained in:
 
 - `results/repaired_v003/R0_repaired_no_preview_dq_slew_r2/R0_repaired_no_preview_dq_slew_r2_manifest.json`
@@ -211,3 +227,5 @@ Compact evidence is retained in:
 - `results/repaired_v003/W7_fbsm_repair/W7_fbsm_arm_power_sign_fit.csv`
 - `results/repaired_v003/W7_fbsm_repair/W7_fbsm_energy_equation_fit.csv`
 - `results/repaired_v003/W7_fbsm_repair/W7_fbsm_damping_selection.csv`
+- `results/repaired_v003/W7_fbsm_repair/W7_fbsm_damping_ablation.csv`
+- `results/repaired_v003/W7_fbsm_repair/W7_arm_energy_allocator_contract.csv`
