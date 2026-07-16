@@ -112,3 +112,42 @@ Additional repair-loop artifacts:
 - `results/repaired_v003/R0_repaired_no_preview/R0_mmc_failure_zoom.png`
 - `results/repaired_v003/R0_repaired_no_preview/R0_reference_slew_contract.csv`
 - `results/repaired_v003/R0_repaired_no_preview/R0_reference_slew_contract.png`
+
+## Continuous Repair Check Through 0.40 s
+
+`R0_dq_slew_repair_0p40` reruns the same no-preview plant, load profile,
+controller, `1 us` TBE discretization, and continuous startup from `t=0`.
+Only the verified abc-to-dq reference-slew repair differs from the frozen
+failed run. The run completed in `19340.779 s`.
+
+| Quantity | Frozen failed R0 | Dq-slew repair |
+| --- | ---: | ---: |
+| full-window raw six-arm peak | `4430.439 A` | `388.458 A` |
+| raw-peak time | `0.539428 s` | `0.354916 s` |
+| 1.2 MW-window grid true power | `0.329946 MW` | `1.504643 MW` |
+| 1.2 MW-window current tracking RMS | `1.969 A` | `2.602 A` |
+| 1.2 MW-window FBSM range | `865.11..1106.00 V` | `1037.40..1112.56 V` |
+| 0.38--0.40 s LVdc range | `799.16..800.98 V` | `799.13..801.42 V` |
+| 0.38--0.40 s FBSM energy slope | `-1.0175 MW` | `-0.05044 MW` |
+
+The runner's final `0.38--0.40 s` current-balance gate reports `3.302%`
+phase-RMS mismatch. This short window begins the `1.2 -> 2.4 MW` ramp. The
+reference itself has `3.219%` mismatch because its amplitude changes over the
+single analyzed line cycle; plant-minus-reference mismatch is only `0.083`
+percentage point and current tracking RMS is `0.511 A`. Likewise, over the
+`0.34--0.38 s` energy-recovery interval, plant and reference mismatch are
+`3.143%` and `3.182%`, respectively. Therefore this diagnostic run proves the
+structural execution repair but does not replace the full-run steady-window
+current-balance gate.
+
+All DAB physical gates pass through `0.40 s`: `Vpri=806.62..848.24 V`, raw
+primary/secondary peaks `215.52/209.47 A`, `phi_max=0.251327 rad`, and zero
+phi or power-command saturation. The full `0--0.90 s` continuous R0 rerun is
+still required before W7 is complete.
+
+Repair-check artifacts:
+
+- `results/repaired_v003/R0_dq_slew_repair_0p40/R0_dq_slew_repair_0p40_manifest.json`
+- `results/repaired_v003/R0_dq_slew_repair_0p40/R0_dq_slew_repair_0p40_metrics.csv`
+- `results/repaired_v003/R0_dq_slew_repair_0p40/R0_dq_slew_repair_platform_metrics.csv`
+- `results/repaired_v003/R0_dq_slew_repair_0p40/R0_dq_slew_repair_comparison.png`
