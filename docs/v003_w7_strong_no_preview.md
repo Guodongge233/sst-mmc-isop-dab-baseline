@@ -142,8 +142,7 @@ current-balance gate.
 
 All DAB physical gates pass through `0.40 s`: `Vpri=806.62..848.24 V`, raw
 primary/secondary peaks `215.52/209.47 A`, `phi_max=0.251327 rad`, and zero
-phi or power-command saturation. The full `0--0.90 s` continuous R0 rerun is
-still required before W7 is complete.
+phi or power-command saturation.
 
 Repair-check artifacts:
 
@@ -151,3 +150,64 @@ Repair-check artifacts:
 - `results/repaired_v003/R0_dq_slew_repair_0p40/R0_dq_slew_repair_0p40_metrics.csv`
 - `results/repaired_v003/R0_dq_slew_repair_0p40/R0_dq_slew_repair_platform_metrics.csv`
 - `results/repaired_v003/R0_dq_slew_repair_0p40/R0_dq_slew_repair_comparison.png`
+
+## Full Continuous Dq-Slew Rerun
+
+`R0_repaired_no_preview_dq_slew_r2` completed the full `0--0.90 s`
+continuous full-switching trajectory in `47255.004 s`. It uses the same
+no-preview controller and plant as the short repair check. The original
+command-execution collapse is gone:
+
+| Quantity | Full repaired no-preview result |
+| --- | ---: |
+| raw six-arm peak, including startup | `576.707 A @ 0.657614 s` |
+| phase current RMS A/B/C | `99.770 / 99.776 / 99.854 A` |
+| phase RMS mismatch | `0.08381%` |
+| negative-sequence ratio | `0.05372%` |
+| true grid P / Q / PF | `1.72823 MW / -14.459 kvar / 0.999794` |
+| LVdc task-window range | `798.323..802.157 V` |
+| LVdc task-window Vpp | `3.834 V` |
+| MVDC task-window range | `19960.4..20113.1 V` |
+| Vpri task-window range | `785.541..880.607 V` |
+| DAB raw primary / secondary peak | `277.032 / 276.837 A` |
+| phi maximum / saturation | `0.251327 rad / 0%` |
+| final aggregate energy slope | `-15.359 kW` |
+
+The sole primary hard-constraint failure is FBSM capacitor undervoltage.
+The first downsampled violation is at `0.4675 s`; the global sampled minimum
+is `931.55 V @ 0.473523 s`. There is no upper violation: the maximum is
+`1205.17 V`, below the `1206.7 V` limit. At the minimum, the six arm-equivalent
+voltages are `1091.90, 1066.72, 1109.28, 1099.68, 1136.15, 931.61 V` for
+AP/AL/BP/BL/CP/CL. The module minimum equals the CL arm-equivalent voltage,
+so intra-arm sorting is working; the fault is an arm-energy distribution
+transient, not an individual-module sorting failure.
+
+At `0.473523 s`, total FBSM energy is `137.188 kJ` versus a `142.965 kJ`
+reference, phase spread is `5.565 kJ`, and maximum upper/lower difference is
+`8.374 kJ`. The final capacitor range recovers to approximately
+`1037.5..1110.7 V`, confirming that this is a load-ramp distribution defect
+rather than continued common-energy collapse. Six-arm power identification
+also establishes a positive `v_inserted*i_arm -> dW_arm/dt` gain of
+`0.755..0.775`; the existing arm-energy prediction sign is physically
+correct. The production repair must therefore add explicit coordinated
+phase and upper/lower energy control without changing MPC weights or plant
+capacitance.
+
+W7 remains in the repair loop until that physical FBSM transient passes.
+An offline replay of the identified phase and upper/lower equations screened
+30 bounded damping candidates. None met the `0.9..1.1 pu` arm-voltage
+constraint; the best bounded result predicts `983.36..1146.44 V` with a
+`160 A` zero-sum added-current limit. It is recorded as a rejected diagnostic,
+not copied into the production controller. This excludes a blind high-gain
+circulating-current patch and motivates a constrained arm-energy allocator.
+Compact evidence is retained in:
+
+- `results/repaired_v003/R0_repaired_no_preview_dq_slew_r2/R0_repaired_no_preview_dq_slew_r2_manifest.json`
+- `results/repaired_v003/R0_repaired_no_preview_dq_slew_r2/R0_repaired_no_preview_dq_slew_r2_metrics.csv`
+- `results/repaired_v003/R0_repaired_no_preview_dq_slew_r2/R0_repaired_no_preview_dq_slew_r2_failure.json`
+- `results/repaired_v003/R0_repaired_no_preview_dq_slew_r2/R0_repaired_no_preview_dq_slew_r2_fbsm_failure_report.csv`
+- `results/repaired_v003/R0_repaired_no_preview_dq_slew_r2/R0_repaired_no_preview_dq_slew_r2_fbsm_failure_timeline.csv`
+- `results/repaired_v003/R0_repaired_no_preview_dq_slew_r2/R0_repaired_no_preview_dq_slew_r2_fbsm_failure.png`
+- `results/repaired_v003/W7_fbsm_repair/W7_fbsm_arm_power_sign_fit.csv`
+- `results/repaired_v003/W7_fbsm_repair/W7_fbsm_energy_equation_fit.csv`
+- `results/repaired_v003/W7_fbsm_repair/W7_fbsm_damping_selection.csv`

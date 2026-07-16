@@ -1,0 +1,2 @@
+case_id,selected_ul_tau_s,selected_phase_tau_s,selected_kUl_A_per_J,selected_kPhase_A_per_J,predicted_iAdd_abs_max_A,predicted_arm_min_V,predicted_arm_max_V,status
+R0_repaired_no_preview_dq_slew_r2,0.0015,0.003,0.0816496580927726,0.0166666666666667,160,983.361868548569,1146.4382279259,no_offline_candidate_meets_constraints

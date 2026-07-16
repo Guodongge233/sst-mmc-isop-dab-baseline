@@ -1,0 +1,5 @@
+{
+  "case_id": "R0_repaired_no_preview_dq_slew_r2",
+  "failure_class": "FBSM capacitor constraint",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/R0_repaired_no_preview_dq_slew_r2/R0_repaired_no_preview_dq_slew_r2_metrics.csv"
+}
