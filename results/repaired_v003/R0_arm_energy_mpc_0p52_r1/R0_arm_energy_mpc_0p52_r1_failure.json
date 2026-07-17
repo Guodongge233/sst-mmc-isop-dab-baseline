@@ -1,0 +1,5 @@
+{
+  "case_id": "R0_arm_energy_mpc_0p52_r1",
+  "failure_class": "final 100 ms energy drift",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/R0_arm_energy_mpc_0p52_r1/R0_arm_energy_mpc_0p52_r1_metrics.csv"
+}

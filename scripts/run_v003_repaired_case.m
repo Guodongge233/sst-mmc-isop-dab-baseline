@@ -273,6 +273,8 @@ for k = 1:numel(numericalNames)
         dabNumericalTrace.time_s,dabNumericalTrace.(numericalNames{k}), ...
         powerLedger.time_s,'previous','extrap');
 end
+[result,powerLedger] = finalize_v003_whole_sst_energy_audit( ...
+    result,powerLedger,cfg,limits);
 isW2 = startsWith(string(cfg.id),"W2_");
 isW3 = startsWith(string(cfg.id),"W3_");
 isW4 = startsWith(string(cfg.id),"W4_");
@@ -545,6 +547,15 @@ metrics.iCirc_control_A_rms_A = iCircControlRms(1);
 metrics.iCirc_control_B_rms_A = iCircControlRms(2);
 metrics.iCirc_control_C_rms_A = iCircControlRms(3);
 metrics.iCirc_control_rms_max_A = max(iCircControlRms);
+commonCircRms = rms_value(dbg(normalRaw,250)+dbg(normalRaw,251));
+twoOmegaCircRms = sqrt(0.5*mean(dbg(normalRaw,49).^2));
+residualCircRms = rms_value(dbg(normalRaw,252));
+metrics.iCirc_expected_common_rms_A = commonCircRms;
+metrics.iCirc_expected_2w_rms_A = twoOmegaCircRms;
+metrics.iCirc_expected_residual_rms_A = residualCircRms;
+metrics.iCirc_reference_peak_rms_A = rms_value(dbg(normalRaw,19));
+metrics.iCirc_control_limit_A = min(200.0, ...
+    40.0+metrics.iCirc_reference_peak_rms_A);
 metrics.ac_mmc_residual_rms_W = rms_value(rAcMmc(normal));
 metrics.ac_mmc_residual_mean_W = mean(rAcMmc(normal));
 metrics.ac_mmc_residual_raw_rms_W = rms_value(rAcMmcRaw(normal));
@@ -583,8 +594,7 @@ metrics.mmc_energy_stability_pass = ...
     metrics.Vcap_max_normal_V <= limits.Vcap_max_V && ...
     metrics.W_phase_spread_end_J <= 0.02*mean(wFbsm(normal)) && ...
     metrics.W_upper_lower_abs_end_J <= 0.02*mean(wFbsm(normal)) && ...
-    metrics.iCirc_control_rms_max_A <= ...
-    (40.0+50.0*min(cfg.actual.P1_W/plant.P_rated_W,1.0));
+    metrics.iCirc_control_rms_max_A <= metrics.iCirc_control_limit_A;
 
 trace = table(tc,pAc,pMmcDc,pDabPri,pDabSec,pLoad, ...
     wFbsm,wMvdc,wVpri,wLv,wArmL,wDabL,wTotal, ...

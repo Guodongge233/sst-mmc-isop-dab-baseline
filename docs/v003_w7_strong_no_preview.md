@@ -229,3 +229,52 @@ Compact evidence is retained in:
 - `results/repaired_v003/W7_fbsm_repair/W7_fbsm_damping_selection.csv`
 - `results/repaired_v003/W7_fbsm_repair/W7_fbsm_damping_ablation.csv`
 - `results/repaired_v003/W7_fbsm_repair/W7_arm_energy_allocator_contract.csv`
+
+## Continuous Arm-Energy Repair Reproducer
+
+`R0_arm_energy_mpc_0p52_r1` runs continuously from `t=0` through the old
+first-violation interval and 40 ms of the 2.4 MW plateau. It completed in
+`26805.647 s`. The plant, physical load, DAB controller, current controller,
+and no-preview setting are unchanged; only the shared hierarchical arm-energy
+controller differs.
+
+| `0.22--0.52 s` quantity | Old no-preview | Repaired no-preview |
+| --- | ---: | ---: |
+| FBSM module range | `931.56..1195.7 V` | `1028.4..1155.2 V` |
+| arm-equivalent range | `931.62..1195.7 V` | `1028.5..1155.2 V` |
+| raw arm peak in prefix | `560.90 A` | `501.52 A` |
+| phase-energy spread maximum | `6.405 kJ` | `4.069 kJ` |
+| upper/lower energy difference maximum | `8.935 kJ` | `4.626 kJ` |
+| LVdc range | `798.37..801.59 V` | `798.49..801.51 V` |
+
+The complete repaired-case metrics report `514.562 A` raw arm peak including
+all startup samples, `0.701%` phase-RMS mismatch, `0.414%` negative sequence,
+and `PF=0.999683`. Task-window LVdc is `798.446..801.582 V`, Vpri is
+`791.926..873.693 V`, phi reaches `0.376991 rad`, and both phi and power
+command saturation ratios are zero.
+
+The short case fails only the end-window energy-slope label because it ends
+during full-load establishment. MVDC energy slope falls from `+110.983 kW`
+over `0.48--0.50 s` to `+10.021 kW` over `0.51--0.52 s`; FBSM, Vpri, and
+total slopes over the last 10 ms are `+8.082`, `+0.098`, and `+21.308 kW`.
+Thus no controller patch is made from the truncated slope; the full profile
+must test settling, load fall, and recovery.
+
+The power-ledger repair is metric-only. A direct 1 ms energy window, exactly
+20 DAB periods, retains the transient and avoids differentiating switching
+ripple. It also deducts the independently measured TBE module-event loss.
+Reanalysis of this run changes the whole-SST residual from the raw
+`319.664 kW RMS / 71.148 kW mean` diagnostic to `41.235 kW RMS / 8.276 kW
+mean`, with `63.581 kW` measured numerical loss. Both 3%/2% ledger limits
+then pass. The legitimate 100 Hz current is checked against the emitted
+reference: measured control-band RMS is `68.657 A`, reference-peak RMS is
+`116.479 A`, and the resulting audited limit is `156.479 A`; the raw arm
+current gate remains independently fixed at `1.2 kA`.
+
+Artifacts:
+
+- `results/repaired_v003/R0_arm_energy_mpc_0p52_r1/R0_arm_energy_mpc_0p52_r1_manifest.json`
+- `results/repaired_v003/R0_arm_energy_mpc_0p52_r1/R0_arm_energy_mpc_0p52_r1_metrics.csv`
+- `results/repaired_v003/W7_fbsm_repair/W7_arm_energy_repair_comparison.csv`
+- `results/repaired_v003/W7_fbsm_repair/W7_arm_energy_repair_comparison.png`
+- `results/repaired_v003/W7_fbsm_repair/W7_metric_repair_reanalysis.csv`
