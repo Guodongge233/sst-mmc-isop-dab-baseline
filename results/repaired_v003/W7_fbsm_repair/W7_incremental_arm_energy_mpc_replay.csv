@@ -1,0 +1,4 @@
+method,Varm_eq_min_V,Varm_eq_max_V,phase_spread_max_J,upper_lower_abs_max_J,zero_reference_abs_max_A,zero_reference_step_abs_max_A
+measured production,959.203812793188,1214.20945605291,12617.4421772534,5904.03185255553,0,0
+incremental executable MPC replay,61.6932937415753,1623.50935362431,49881.7084609022,43270.7529804418,160,3.76240501203506
+direct absolute arm-energy FCS replay,1006.85053332086,1153.69712350756,4552.01409201861,5651.90220353876,120,100

@@ -268,42 +268,24 @@ iCircA = 0.5*(real(iAP) + real(iAL));
 iCircB = 0.5*(real(iBP) + real(iBL));
 iCircC = 0.5*(real(iCP) + real(iCL));
 
-vAPavg = mean_abs(vaP,VcapNom); vALavg = mean_abs(vaL,VcapNom);
-vBPavg = mean_abs(vbP,VcapNom); vBLavg = mean_abs(vbL,VcapNom);
-vCPavg = mean_abs(vcP,VcapNom); vCLavg = mean_abs(vcL,VcapNom);
-vPhA = 0.5*(vAPavg + vALavg);
-vPhB = 0.5*(vBPavg + vBLavg);
-vPhC = 0.5*(vCPavg + vCLavg);
-ePhA = VcapNom - vPhA;
-ePhB = VcapNom - vPhB;
-ePhC = VcapNom - vPhC;
-ePh0 = (ePhA + ePhB + ePhC)/3.0;
-
-wPhaseAvg = (wPhaseA+wPhaseB+wPhaseC)/3.0;
-kPhaseEnergyAperJ = 1.0e-3*KphaseEnergy;
-iZPhaseA = kPhaseEnergyAperJ*(wPhaseAvg-wPhaseA);
-iZPhaseB = kPhaseEnergyAperJ*(wPhaseAvg-wPhaseB);
-iZPhaseC = kPhaseEnergyAperJ*(wPhaseAvg-wPhaseC);
-iZPhaseZero = (iZPhaseA+iZPhaseB+iZPhaseC)/3.0;
-iZPhaseA = iZPhaseA-iZPhaseZero;
-iZPhaseB = iZPhaseB-iZPhaseZero;
-iZPhaseC = iZPhaseC-iZPhaseZero;
 iZCommonFF = -pDabPrimaryFilt/max(3.0*vdcEst,1.0);
 [iZTotalEnergy,pMmcLossEstimate,iZEnergyCost] = ...
     common_energy_current_mpc(tAbs,wFbsm+wArmL,wFbsmRef, ...
     pGridMeasuredRaw,pMmcDcPhysical,pTotalLossEstimate,vdcEst,iZCommonFF, ...
     TsCtrl,ICircRefMax);
-[iZ2Amplitude,iZArmOffsetA,iZArmOffsetB,iZArmOffsetC, ...
-    armEnergyHardViolation,armEnergyControlTime] = ...
-    joint_arm_energy_distribution_mpc(tAbs,theta,wPhaseA,wPhaseB,wPhaseC, ...
-    wUlA,wUlB,wUlC,ea,eb,ec,iA,iB,iC,iCircA,iCircB,iCircC, ...
-    vdcEst,pGridToMmc,iZCommonFF,VacPk,VcapNom,Csm,Nmmc,ICircRefMax, ...
-    Circ100HzOptimizationEnable);
 commonCircTarget = iZCommonFF+iZTotalEnergy;
+[iZDistributionA,iZDistributionB,iZDistributionC, ...
+    armEnergyHardViolation,armEnergyControlTime] = ...
+    joint_absolute_arm_energy_mpc(tAbs,wPhaseA,wPhaseB,wPhaseC, ...
+    wUlA,wUlB,wUlC,ea,eb,ec,iA,iB,iC,iCircA,iCircB,iCircC, ...
+    vdcEst,VcapNom,Csm,Nmmc,ICircRefMax, ...
+    Circ100HzOptimizationEnable);
 [iCircRefA,iCircRefB,iCircRefC,circRefLimited] = ...
-    slew_circulating_energy_reference(tAbs,theta,commonCircTarget, ...
-    iZ2Amplitude,iZPhaseA+iZArmOffsetA,iZPhaseB+iZArmOffsetB, ...
-    iZPhaseC+iZArmOffsetC,startupCircSlew,ICircRefMax);
+    startup_slew_absolute_circulating_reference(tAbs,commonCircTarget, ...
+    iZDistributionA,iZDistributionB,iZDistributionC,startupCircSlew, ...
+    V003_StartupCloseEarliest_s+V003_StartupCurrentRamp_s,ICircRefMax);
+iZDistributionAmplitude = sqrt((2.0/3.0)*(iZDistributionA^2+ ...
+    iZDistributionB^2+iZDistributionC^2));
 [vCircA,vCircB,vCircC,circFilterTime,circFilterState, ...
     circMpcCost,circVoltageMargin] = ...
     joint_predictive_circulating_voltage(tAbs,iCircA,iCircB,iCircC, ...
@@ -453,7 +435,7 @@ DBG(45) = pDabMeasuredFilt;
 DBG(46) = pDabModelError;
 DBG(47) = phiLatchFraction;
 DBG(48) = pDabSecondaryMeasuredFilt;
-DBG(49) = iZ2Amplitude;
+DBG(49) = iZDistributionAmplitude;
 DBG(50) = armEnergyHardViolation;
 DBG(51) = V003_TaskPreviewEnable;
 DBG(52) = 0.0; % task prediction is applied only to the MMC
@@ -631,12 +613,12 @@ DBG(248) = wMmcTarget;
 DBG(249) = pTotalLossEstimate;
 DBG(250) = iZCommonFF;
 DBG(251) = iZTotalEnergy;
-DBG(252) = max([abs(iZPhaseA+iZArmOffsetA), ...
-    abs(iZPhaseB+iZArmOffsetB),abs(iZPhaseC+iZArmOffsetC)]);
+DBG(252) = max([abs(iZDistributionA),abs(iZDistributionB), ...
+    abs(iZDistributionC)]);
 DBG(253) = circMpcCost;
 DBG(254) = circVoltageMargin;
 DBG(255) = pMmcLossEstimate;
-DBG(256) = 6.0; % hierarchical arm-energy MPC marker
+DBG(256) = 7.0; % direct absolute six-arm energy FCS marker
 end
 
 function y = dot_vec(a,b,n)
@@ -1763,48 +1745,38 @@ beta = -dHold*cTheta+qHold*s;
 [a,b,c] = alpha_beta_to_abc(alpha,beta);
 end
 
-function [amplitude2w,offsetA,offsetB,offsetC,hardViolation,tState] = ...
-    joint_arm_energy_distribution_mpc( ...
-    t,theta,wPhaseA,wPhaseB,wPhaseC,wUlA,wUlB,wUlC, ...
-    eA,eB,eC,iA,iB,iC,iCircA,iCircB,iCircC,Vdc,pGridCommand, ...
-    iZCommon,ePeak,VcapNom,Csm,N,iLimit,enable)
-% A physical 2w component reduces inherent upper/lower energy ripple. A
-% zero-sum finite candidate then minimizes absolute arm-energy constraint
-% violation lexicographically before arm spread and command movement.
-persistent offsetHold hardHold tLast initialized
+function [distributionA,distributionB,distributionC, ...
+    hardViolation,tState] = joint_absolute_arm_energy_mpc( ...
+    t,wPhaseA,wPhaseB,wPhaseC,wUlA,wUlB,wUlC, ...
+    eA,eB,eC,iA,iB,iC,iCircA,iCircB,iCircC,Vdc, ...
+    VcapNom,Csm,N,iLimit,enable)
+% Select the executable absolute zero-sum circulating current. Each
+% candidate predicts all six arm energies from the physical MMC equations.
+% Hard arm-energy violation is minimized before spread and movement.
+persistent distributionHold hardHold tLast initialized
 if isempty(initialized)
-    offsetHold = zeros(1,3);
+    distributionHold = zeros(1,3);
     hardHold = 0.0;
     tLast = t-1.0e-3;
     initialized = 1.0;
 elseif t <= 1.0e-12 || t < tLast
-    offsetHold = zeros(1,3);
+    distributionHold = zeros(1,3);
     hardHold = 0.0;
     tLast = t-1.0e-3;
 end
 
-addLimit = max(0.5*iLimit,1.0);
-iPeak = max(pGridCommand,0.0)/max(1.5*ePeak,1.0);
-amplitudeDenominator = 0.5*Vdc*Vdc+(20.0/9.0)*ePeak*ePeak;
-amplitude2w = (1.25*Vdc*ePeak*iPeak+ ...
-    4.0*ePeak*ePeak*iZCommon)/max(amplitudeDenominator,1.0);
-amplitude2w = limit_scalar(amplitude2w,0.0,addLimit);
+distributionLimit = max(0.5*iLimit,1.0);
 if enable < 0.5
-    amplitude2w = 0.0;
-    offsetHold = zeros(1,3);
+    distributionHold = zeros(1,3);
     hardHold = 0.0;
 end
 
-phaseShift = [0.0,-2.0*pi/3.0,2.0*pi/3.0];
-base2w = zeros(1,3);
-for phase = 1:3
-    base2w(phase) = amplitude2w*cos(2.0*(theta+phaseShift(phase)));
-end
 wPhase = [wPhaseA,wPhaseB,wPhaseC];
 wUl = [wUlA,wUlB,wUlC];
 ePhase = [eA,eB,eC];
 iLine = [iA,iB,iC];
 iCirc = [iCircA,iCircB,iCircC];
+commonCurrent = (iCircA+iCircB+iCircC)/3.0;
 armNominal = double(N)*0.5*Csm*VcapNom*VcapNom;
 hardLow = 0.90*0.90*armNominal;
 hardHigh = 1.10*1.10*armNominal;
@@ -1814,18 +1786,17 @@ if enable >= 0.5 && t+1.0e-12 >= tLast+0.99e-3
     bestHard = 1.0e30;
     bestSpread = 1.0e30;
     bestMove = 1.0e30;
-    bestOffset = offsetHold;
-    candidateStep = addLimit/8.0;
+    bestDistribution = distributionHold;
+    candidateStep = distributionLimit/8.0;
     for qa = -8:8
         for qb = -8:8
-            offset = candidateStep*[double(qa),double(qb), ...
+            distribution = candidateStep*[double(qa),double(qb), ...
                 -double(qa)-double(qb)];
-            proposedAdd = base2w+offset;
-            if max(abs(proposedAdd)) <= addLimit+1.0e-9
+            if max(abs(distribution)) <= distributionLimit+1.0e-9
                 wPhasePred = zeros(1,3);
                 wUlPred = zeros(1,3);
                 for phase = 1:3
-                    iCandidate = iCirc(phase)+proposedAdd(phase);
+                    iCandidate = commonCurrent+distribution(phase);
                     wPhasePred(phase) = wPhase(phase)+horizon*( ...
                         ePhase(phase)*iLine(phase)+Vdc*iCandidate);
                     wUlPred(phase) = wUl(phase)+horizon*( ...
@@ -1837,7 +1808,7 @@ if enable >= 0.5 && t+1.0e-12 >= tLast+0.99e-3
                 candidateHard = max([max(hardLow-wArmPred), ...
                     max(wArmPred-hardHigh),0.0]);
                 candidateSpread = max(wArmPred)-min(wArmPred);
-                candidateMove = sum((offset-offsetHold).^2);
+                candidateMove = sum((distribution-distributionHold).^2);
                 if candidateHard < bestHard-1.0e-9 || ...
                         (abs(candidateHard-bestHard) <= 1.0e-9 && ...
                         (candidateSpread < bestSpread-1.0e-9 || ...
@@ -1846,78 +1817,55 @@ if enable >= 0.5 && t+1.0e-12 >= tLast+0.99e-3
                     bestHard = candidateHard;
                     bestSpread = candidateSpread;
                     bestMove = candidateMove;
-                    bestOffset = offset;
+                    bestDistribution = distribution;
                 end
             end
         end
     end
-    offsetHold = bestOffset;
+    distributionHold = bestDistribution;
     hardHold = bestHard;
     tLast = t;
 end
-offsetA = offsetHold(1);
-offsetB = offsetHold(2);
-offsetC = offsetHold(3);
+distributionA = distributionHold(1);
+distributionB = distributionHold(2);
+distributionC = distributionHold(3);
 hardViolation = hardHold;
 tState = tLast;
 end
 
-function [a,b,c,limited] = slew_circulating_energy_reference( ...
-    t,theta,commonTarget,amplitudeTarget,residualA,residualB,residualC, ...
-    rate,iLimit)
-% Slew only the common, 2w-envelope, and residual states. Slewing the
-% rotating abc samples directly would suppress a valid 100 Hz reference.
-persistent commonHold amplitudeHold residualHold tLast initialized
+function [a,b,c,limited] = startup_slew_absolute_circulating_reference( ...
+    t,commonTarget,distributionA,distributionB,distributionC, ...
+    startupRate,startupRelease,iLimit)
+% Apply the startup slew only while the AC current ramp is active. The
+% predictive current loop executes the finite arm-energy candidates after
+% startup without converting them into a different trajectory.
+persistent referenceHold tLast initialized
 if isempty(initialized)
-    commonHold = 0.0;
-    amplitudeHold = 0.0;
-    residualHold = zeros(1,3);
+    referenceHold = zeros(1,3);
     tLast = t;
     initialized = 1.0;
 elseif t <= 1.0e-12 || t < tLast
-    commonHold = 0.0;
-    amplitudeHold = 0.0;
-    residualHold = zeros(1,3);
+    referenceHold = zeros(1,3);
     tLast = t;
 end
-dt = limit_scalar(t-tLast,0.0,1.0e-3);
-maxStep = max(rate,0.0)*dt;
-commonTarget = limit_scalar(commonTarget,-0.5*iLimit,0.5*iLimit);
-amplitudeTarget = limit_scalar(amplitudeTarget,0.0,0.5*iLimit);
-commonStep = limit_scalar(commonTarget-commonHold,-maxStep,maxStep);
-amplitudeStep = limit_scalar( ...
-    amplitudeTarget-amplitudeHold,-maxStep,maxStep);
-limited = double(abs(commonTarget-commonHold-commonStep) > 1.0e-9 || ...
-    abs(amplitudeTarget-amplitudeHold-amplitudeStep) > 1.0e-9);
-commonHold = commonHold+commonStep;
-amplitudeHold = amplitudeHold+amplitudeStep;
-residualTarget = [residualA,residualB,residualC];
-residualTarget = residualTarget-mean(residualTarget);
-for phase = 1:3
-    delta = residualTarget(phase)-residualHold(phase);
-    step = limit_scalar(delta,-maxStep,maxStep);
-    if abs(delta-step) > 1.0e-9
-        limited = 1.0;
+target = commonTarget+[distributionA,distributionB,distributionC];
+limited = 0.0;
+if t < startupRelease
+    dt = limit_scalar(t-tLast,0.0,1.0e-3);
+    maxStep = max(startupRate,0.0)*dt;
+    for phase = 1:3
+        delta = target(phase)-referenceHold(phase);
+        step = limit_scalar(delta,-maxStep,maxStep);
+        if abs(delta-step) > 1.0e-9
+            limited = 1.0;
+        end
+        referenceHold(phase) = referenceHold(phase)+step;
     end
-    residualHold(phase) = residualHold(phase)+step;
+else
+    referenceHold = target;
 end
-residualHold = residualHold-mean(residualHold);
 tLast = t;
-
-phaseShift = [0.0,-2.0*pi/3.0,2.0*pi/3.0];
-zeroComponent = zeros(1,3);
-for phase = 1:3
-    zeroComponent(phase) = amplitudeHold*cos( ...
-        2.0*(theta+phaseShift(phase)))+residualHold(phase);
-end
-zeroComponent = zeroComponent-mean(zeroComponent);
-zeroPeak = max(abs(zeroComponent));
-zeroLimit = 0.5*iLimit;
-if zeroPeak > zeroLimit
-    zeroComponent = zeroComponent*(zeroLimit/zeroPeak);
-    limited = 1.0;
-end
-reference = commonHold+zeroComponent;
+reference = referenceHold;
 referencePeak = max(abs(reference));
 if referencePeak > iLimit
     reference = reference*(iLimit/referencePeak);

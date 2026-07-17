@@ -1,0 +1,5 @@
+{
+  "case_id": "R0_arm_energy_mpc_no_preview_full_r2",
+  "failure_class": "FBSM capacitor constraint",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/R0_arm_energy_mpc_no_preview_full_r2/R0_arm_energy_mpc_no_preview_full_r2_metrics.csv"
+}

@@ -278,3 +278,37 @@ Artifacts:
 - `results/repaired_v003/W7_fbsm_repair/W7_arm_energy_repair_comparison.csv`
 - `results/repaired_v003/W7_fbsm_repair/W7_arm_energy_repair_comparison.png`
 - `results/repaired_v003/W7_fbsm_repair/W7_metric_repair_reanalysis.csv`
+
+## Full-Profile Failure And Causal Repair
+
+The first full `0--0.9 s` run with the hierarchical arm-energy controller is
+`R0_arm_energy_mpc_no_preview_full_r2`. The run completed in `47655 s` and
+passed LVdc, startup current, AC truth, DAB control, saturation, and the
+whole-SST power ledger. Its task-window LVdc range was
+`797.82--801.84 V` (`4.025 Vpp`) and its all-sample raw arm-current peak was
+`916.39 A`. It nevertheless failed W7 because FBSM voltage reached
+`1214.97 V` at `0.67767 s` and `958.60 V` at `0.79842 s`. The corresponding
+maximum phase-energy spread was `10.973 kJ`, so this is a phase-distribution
+failure rather than total stored-energy drift.
+
+The failure exposed a controller/model mismatch. The old finite-candidate
+predictor evaluated `measured current + absolute candidate`, while the
+current loop executed the same candidate as part of an absolute reference.
+It also omitted the separately added phase-energy term. The old offline
+screen repeated that noncausal additive-current assumption, so its apparent
+constraint pass cannot validate production control.
+
+`replay_v003_incremental_arm_energy_mpc` now performs a causal replay using
+the recorded non-circulating arm-power disturbance. The executable
+incremental interpretation fails (`61.7--1623.5 V`), whereas a direct
+absolute zero-sum six-arm FCS predicts `1006.9--1153.7 V`, reduces maximum
+phase-energy spread from `12.617 kJ` to `4.552 kJ`, and uses at most `120 A`
+with a largest 1 ms candidate transition of `100 A`. Production marker `7`
+implements that direct absolute candidate: hard six-arm energy violation is
+lexicographically first, followed by arm spread and command movement. No
+MPC cost weight, plant parameter, capacitance, or no-preview load trace is
+changed.
+
+This is an offline repair gate, not a W7 pass claim. The synchronized model
+compiled and all 35 W0/W2--W7 unit and recorded-contract tests passed; a new
+continuous full-switching `0--0.9 s` run is still required.

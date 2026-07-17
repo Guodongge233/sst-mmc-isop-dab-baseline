@@ -25,8 +25,8 @@ change the controller interface.
 | 46 | `PdabPrimaryModelError` | W, filtered measured primary power minus active SPS model power |
 | 47 | `PhiLatchFraction` | fraction of modules that latched `phiNext` at the current solver sample |
 | 48 | `PdabSecondaryMeasuredFilt` | W, one-switching-period filtered secondary bridge power used by DAB MPC |
-| 49 | `iZ2Amplitude` | A, analytical 100 Hz circulating-current envelope for upper/lower arm energy |
-| 50 | `armEnergyHardViolation` | J, best two-step predicted absolute arm-energy constraint violation |
+| 49 | `iZDistributionAmplitude` | A, equivalent amplitude of the selected absolute zero-sum circulating-current distribution |
+| 50 | `armEnergyHardViolation` | J, best 2 ms predicted absolute six-arm energy constraint violation |
 | 51 | `V003_TaskPreviewEnable` | boolean numeric |
 | 53:76 | task/MMC supervisory diagnostics | W, J, V or status |
 | 73:75 | measured circulating currents | A |
@@ -63,10 +63,10 @@ change the controller interface.
 | 244:245 | phase-energy spread / maximum absolute upper-lower energy | J |
 | 246:248 | `W_FBSM_ref/W_MMC_buffer/W_MMC_target` | J |
 | 249 | `P_loss_total_est` | W, 1 ms physical energy-balance observer |
-| 250:252 | common DC feedforward / total-energy / maximum zero-sum residual arm-energy `iZ` term | A |
+| 250:252 | common DC feedforward / total-energy / maximum absolute arm-energy distribution current | A |
 | 253:254 | circulating MPC cost / voltage margin | cost/pu |
 | 255 | MMC loss value used by common-energy MPC | W |
-| 256 | hierarchical arm-energy MPC marker | fixed `6` |
+| 256 | direct absolute six-arm energy FCS marker | fixed `7` |
 
 The DAB physical measurements outside `DBG` are fixed-width root logs:
 
