@@ -112,7 +112,11 @@ else
         forecastEndLocal = pLoadMeasured;
         eUp = 0.0;
         eDown = 0.0;
-        pSourcePred = min(max(pGridMeasured,0.0),pDabLimit);
+        pSourceMeasured = pGridMeasured;
+        if ~isfinite(pSourceMeasured)
+            pSourceMeasured = pDabMeasured;
+        end
+        pSourcePred = min(max(pSourceMeasured,0.0),pDabLimit);
         wMvdcMeasured = 0.5*Cmvdc*vdc*vdc;
         wFbsmMeasured = 0.5*Csm*sum_square_fixed(vcapAll,132);
         wVpriMeasured = 0.5*Cpri*sum_square_fixed(vpri,24);
