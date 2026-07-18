@@ -312,3 +312,36 @@ changed.
 This is an offline repair gate, not a W7 pass claim. The synchronized model
 compiled and all 35 W0/W2--W7 unit and recorded-contract tests passed; a new
 continuous full-switching `0--0.9 s` run is still required.
+
+## Accepted Continuous Strong Baseline
+
+`R0_absolute_arm_energy_fcs_no_preview_full_r3` is the required continuous
+`t=0..0.9 s` acceptance run of the direct absolute six-arm FCS. It completed
+in `47085 s` with `V003_TaskPreviewEnable=0` and no operating point. The
+startup, physical load, current controller, DAB voltage MPC, capacitances,
+and all hard limits are unchanged.
+
+| Metric | Accepted value |
+| --- | ---: |
+| LVdc task mean / min / max | `799.960 / 798.398 / 801.701 V` |
+| LVdc task Vpp / RMS error | `3.3036 / 0.4764 V` |
+| MVDC task min / max / Vpp | `19949 / 20115 / 165.72 V` |
+| FBSM task min / max | `1017.057 / 1133.094 V` |
+| Vpri task min / max | `778.26 / 882.06 V` |
+| raw six-arm peak, all samples | `524.891 A @ 0.601980 s` |
+| phase RMS A / B / C | `99.341 / 99.313 / 99.621 A` |
+| phase RMS mismatch / negative sequence | `0.3105% / 0.1996%` |
+| grid P / Q / PF | `1.722 MW / 2.654 kVAr / 0.99995` |
+| final FBSM / total energy slope | `-9.137 / -24.398 kW` |
+| whole-SST residual RMS / mean | `26.330 / -14.933 kW` |
+
+The complete hard gate passes. In particular, no startup interval is omitted
+from the raw-current metric, FBSM remains inside `0.9..1.1 pu`, LVdc remains
+inside `792..808 V`, and the final energy slopes pass. W7 is therefore
+accepted on physical full-switching evidence; the older failed cases remain
+for root-cause traceability and are not baselines for W10.
+
+Compact acceptance evidence:
+
+- `results/repaired_v003/R0_absolute_arm_energy_fcs_no_preview_full_r3/R0_absolute_arm_energy_fcs_no_preview_full_r3_manifest.json`
+- `results/repaired_v003/R0_absolute_arm_energy_fcs_no_preview_full_r3/R0_absolute_arm_energy_fcs_no_preview_full_r3_metrics.csv`
