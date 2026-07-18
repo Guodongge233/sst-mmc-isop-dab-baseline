@@ -162,6 +162,18 @@ switch caseId
         cfg.forecast.sigmaFraction = 0.05;
         cfg.forecast.predValid = 1.0;
         cfg.forecast.predTimestamp_s = 0.0;
+    case 'R0_same_controller_no_preview_full'
+        cfg.label = 'W11 no-preview, same production controller and plant';
+        cfg.stopTime_s = 0.900;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = true;
+        cfg.taskEvaluationStart_s = 0.220;
+        cfg.finalEnergyWindow_s = 0.100;
+        cfg.actual = full_task_trace();
+        cfg.forecast = cfg.actual;
+        cfg.forecast.sigmaFraction = 0.05;
+        cfg.forecast.predValid = 1.0;
+        cfg.forecast.predTimestamp_s = 0.0;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;
