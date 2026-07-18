@@ -20,7 +20,7 @@ pathTau = 5.252e-3;
 pathGain = 0.999241090919755;
 rhoReserve = 0.70;
 kSigma = 1.645;
-pRateStep = 50.0e3;
+pRateStep = 75.0e3;
 pRateLimit = 1.20e6;
 pDabLimit = 2.80e6;
 vdcMin = 19.0e3;
@@ -112,8 +112,7 @@ else
         forecastEndLocal = pLoadMeasured;
         eUp = 0.0;
         eDown = 0.0;
-        pSourcePred = 0.5*(max(pLoadMeasured,0.0)+ ...
-            max(pDabMeasured,0.0));
+        pSourcePred = min(max(pGridMeasured,0.0),pDabLimit);
         wMvdcMeasured = 0.5*Cmvdc*vdc*vdc;
         wFbsmMeasured = 0.5*Csm*sum_square_fixed(vcapAll,132);
         wVpriMeasured = 0.5*Cpri*sum_square_fixed(vpri,24);
@@ -145,9 +144,12 @@ else
             end
             pUpper = min(max(pMean+kSigma*sigma,0.0),pDabLimit);
             pLower = min(max(pMean-kSigma*sigma,0.0),pDabLimit);
-            pSourcePred = pSourcePred+alphaBlock*(pMean-pSourcePred);
-            eUp = eUp+blockTime*max(pUpper-pSourcePred,0.0);
-            eDown = eDown+blockTime*max(pSourcePred-pLower,0.0);
+            pSourceStart = pSourcePred;
+            pSourceEnd = pSourceStart+alphaBlock*(pMean-pSourceStart);
+            pSourceAverage = 0.5*(pSourceStart+pSourceEnd);
+            eUp = eUp+blockTime*max(pUpper-pSourceAverage,0.0);
+            eDown = eDown+blockTime*max(pSourceAverage-pLower,0.0);
+            pSourcePred = pSourceEnd;
         end
         forecastNowHold = forecastNowLocal;
         forecastEndHold = forecastEndLocal;
@@ -155,10 +157,14 @@ else
         eReqDownHold = eDown;
 
         forecastDelta = forecastEndLocal-forecastNowLocal;
-        if cancelActive || forecastDelta < -1.0e3
+        sourceBias = 0.5*(forecastNowLocal+forecastEndLocal)- ...
+            pGridMeasured;
+        directionPower = sourceBias+0.25*forecastDelta;
+        directionDeadband = 1.0e3;
+        if cancelActive || directionPower < -directionDeadband
             rawTarget = -eDown;
             target = max(rawTarget,-usableDown);
-        elseif forecastDelta > 1.0e3
+        elseif directionPower > directionDeadband
             rawTarget = eUp;
             target = min(rawTarget,usableUp);
         else

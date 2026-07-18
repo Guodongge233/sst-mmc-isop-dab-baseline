@@ -43,7 +43,7 @@ headroom from the measured 20 kV MVDC voltage, all 132 FBSM capacitor
 voltages, and all 24 Vpri voltages. Only 70% of physical headroom is usable.
 
 The manager enumerates 81 four-block sequences with increments
-`{-50,0,+50} kW`. It predicts grid power, reserve delivery, buffer limits, an
+`{-75,0,+75} kW`. It predicts grid power, reserve delivery, buffer limits, an
 arm-current proxy, movement, and loss. It returns safe saturation, slack,
 infeasible status, and a scheduler curtailment request when the robust target
 cannot be executed. The selected reserve-rate trajectory is passed to the MMC
@@ -54,26 +54,32 @@ The robust reserve reference and its predicted delivery state are deliberately
 separate. `EreserveTask` is the command; full-switching measured MVDC/FBSM/Vpri
 energy determines whether the plant actually establishes it on time.
 
+Each 6 ms source-power block is integrated with its start/end average. This
+avoids the former block-end rectangle assumption, which understated a 1.2 MW
+step deficit by almost a factor of two. The resulting 5 ms perfect-preview
+requirement (`6.355 kJ`) agrees with the W8 first-order estimate
+`1.2 MW * 5.252 ms = 6.302 kJ`.
+
 ## Offline Audit
 
 | Scenario | Ramp | Pre-event reserve | Peak reserve | Peak robust up-energy | Infeasible ratio |
 |---|---:|---:|---:|---:|---:|
 | no preview | 5 ms | 0 J | 0 J | 0 J | 0% |
-| perfect preview | 5 ms | 3.290 kJ | 3.311 kJ | 3.311 kJ | 0% |
-| preview, 10% sigma | 5 ms | 12.004 kJ | 12.344 kJ | 12.344 kJ | 4.564% |
-| task cancellation | 5 ms | 2.181 kJ | 2.181 kJ | 2.181 kJ | 0% |
-| forecast dropout | 5 ms | 2.181 kJ | 2.181 kJ | 2.181 kJ | 0% |
-| perfect preview | 100 ms | 0.283 kJ | 0.910 kJ | 0.910 kJ | 0% |
+| perfect preview | 5 ms | 6.355 kJ | 6.355 kJ | 6.355 kJ | 0% |
+| preview, 10% sigma | 5 ms | 13.361 kJ | 14.071 kJ | 14.071 kJ | 4.564% |
+| task cancellation | 5 ms | 4.494 kJ | 4.494 kJ | 4.494 kJ | 0.415% |
+| forecast dropout | 5 ms | 4.494 kJ | 4.785 kJ | 4.785 kJ | 0.415% |
+| perfect preview | 100 ms | 0.584 kJ | 2.415 kJ | 2.415 kJ | 0% |
 
 All scenarios have allocation closure error `0 J`. Cancellation and dropout
 return the reserve command to `0 J`; cancellation falls back to measured base
 load instead of incorrectly assuming total load is zero. The 10% uncertainty
-case correctly exposes an `8.589 kJ` maximum execution slack and curtailment
+case correctly exposes a `4.838 kJ` maximum execution slack and curtailment
 request rather than silently claiming feasibility.
 
 The standard 100 ms ramp is not an energy-saving case. Its load energy is
 identical with and without preview, and its robust dynamic reserve is only
-0.910 kJ because the repaired MMC is much faster than the ramp. It remains a
+2.415 kJ because the repaired MMC is much faster than the ramp. It remains a
 non-degradation test. Any claimed advantage must come from a justified fast
 task edge, an upstream slew constraint, reduced required storage, or increased
 admissible task ramp, never from weakening no-preview.
