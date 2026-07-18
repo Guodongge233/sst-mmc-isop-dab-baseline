@@ -32,7 +32,9 @@ cfg.V003_StartupMatchThreshold_V = 1.20e3;
 cfg.V003_PowerStep_s = 1.0e-6;
 
 cfg.V003_TaskPreviewEnable = 0.0;
-cfg.FF_LongPreviewHorizon = 0.12;
+% W8 full-switching identification: 12.093 ms energy lead and 20.546 ms
+% settling. The planner may use 13-30 ms preview; 30 ms is the default.
+cfg.FF_LongPreviewHorizon = 0.030;
 cfg.FF_TaskP0 = 0.0;
 cfg.FF_TaskP1 = 1.60e6;
 cfg.FF_TaskStart = 0.25;
@@ -46,8 +48,8 @@ cfg.FF_VoltageMpcWeightPhi = 0.002;
 cfg.FF_VoltageMpcStep = 0.00100;
 cfg.FF_LvCapEstimate = 720e-6*24;
 cfg.FF_MvdcBufferCap = 4.0e-3;
-cfg.FF_MmcPowerPathGain = 0.72;
-cfg.FF_MmcExecutionHorizon = 0.04;
+cfg.FF_MmcPowerPathGain = 0.999241090919755;
+cfg.FF_MmcExecutionHorizon = 0.024;
 
 % The physical load is independent of the forecast supplied to the MMC.
 cfg.V003_ActualP0 = 0.0;

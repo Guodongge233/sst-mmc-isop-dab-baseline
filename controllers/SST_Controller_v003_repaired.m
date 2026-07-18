@@ -21,6 +21,8 @@ Csm = 1.8e-3;
 Cmvdc = 4.0e-3;
 Cpri = 720e-6;
 ClvEq = double(Ndab)*720e-6;
+MmcIdentifiedTau = 5.252e-3;
+MmcIdentifiedReserveAuditLimit = 1.25*2.40e6*MmcIdentifiedTau;
 LarmPhysical = 5.0e-3;
 LdabExternal = 2.5e-6;
 LdabPrimaryLeakage = 5.3e-6;
@@ -216,7 +218,8 @@ pTaskDeltaMmc = max(pTaskDeltaLong,0.0);
 previewGate = V003_TaskPreviewEnable*smooth01( ...
     (tAbs - (FF_TaskStart - FF_LongPreviewHorizon))/5.0e-3);
 eMmcPreviewTarget = V003_TaskPreviewEnable*previewGate* ...
-    limit_scalar(max(pTaskEnergyMmc,0.0),0.0,60.0e3);
+    limit_scalar(max(pTaskEnergyMmc,0.0),0.0, ...
+    MmcIdentifiedReserveAuditLimit);
 cMvdc = max(abs(FF_MvdcBufferCap),1.0e-6);
 vdcRefTaskShift = sqrt(max(VdcRefBase*VdcRefBase + ...
     2.0*eMmcPreviewTarget/cMvdc,0.0)) - VdcRefBase;

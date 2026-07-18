@@ -1,0 +1,43 @@
+{
+  "schema": "v003_w8_composite_average_identification_v1",
+  "status": "identified_not_controller_tuning",
+  "fullswitch_source_case": "R0_absolute_arm_energy_fcs_no_preview_full_r3",
+  "fullswitch_source_model_sha256": "36f15e96b15a1a33b05191140a5526eeeeab1f755bcfbe851ef8311a3f24f882",
+  "fullswitch_source_controller_sha256": "11bab2b5b1a1ccc7a53c81cf22638ace98f26f09e1bac22dd5e2af08587df67d",
+  "average_model_is_incremental_and_pi_free": true,
+  "single_composite_execution": true,
+  "operating_points_W": [
+    300000,
+    1.2E+6,
+    2.4E+6
+  ],
+  "excitation": "one record: +/-2%, +/-5%, then 2/5/8% deterministic PRBS",
+  "path_count": 18,
+  "decisions": {
+    "supervisory_sample_s": 0.001,
+    "candidate_block_s": 0.006,
+    "candidate_block_count": 4,
+    "execution_horizon_s": 0.024,
+    "preview_horizon_min_s": 0.013000000000000001,
+    "preview_horizon_max_s": 0.03,
+    "mmc_energy_equivalent_lead_s": 0.012093056983489755,
+    "mmc_settling_2pct_s": 0.020545741075675306,
+    "dab_energy_equivalent_lead_s": 0.0007906729661577653,
+    "standard_ramp_s": 0.1,
+    "standard_ramp_to_mmc_settling_ratio": 4.8671887585691849,
+    "nominal_mmc_dynamic_deficit_J": 12604.675001450389,
+    "old_tau_37ms_supported": false,
+    "old_gain_0p72_supported": false,
+    "old_execution_40ms_supported": false,
+    "old_preview_120ms_supported": false,
+    "long_forecast_direct_injection_allowed": false,
+    "standard_100ms_ramp_is_advantage_case": false,
+    "fullswitch_calibration_lead_s": 0.012093056983489321
+  },
+  "interpretation": "Prediction does not save load energy. It can only schedule the identified MMC dynamic deficit into upstream buffers. The 100 ms nominal ramp is a non-degradation case because it is slower than the repaired MMC settling time.",
+  "natural_path_table": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W8_identification/W8_natural_path_identification.csv",
+  "natural_operating_point_table": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W8_identification/W8_natural_operating_points.csv",
+  "composite_path_table": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W8_identification/W8_composite_average_paths.csv",
+  "timing_decision_table": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W8_identification/W8_identified_timing_decisions.csv",
+  "figure": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W8_identification/W8_composite_average_identification.png"
+}

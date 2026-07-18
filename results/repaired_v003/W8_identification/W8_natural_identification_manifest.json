@@ -1,0 +1,35 @@
+{
+  "schema": "v003_w8_fullswitch_calibration_v2",
+  "source_case": "R0_absolute_arm_energy_fcs_no_preview_full_r3",
+  "source_model_sha256": "36f15e96b15a1a33b05191140a5526eeeeab1f755bcfbe851ef8311a3f24f882",
+  "source_controller_sha256": "11bab2b5b1a1ccc7a53c81cf22638ace98f26f09e1bac22dd5e2af08587df67d",
+  "continuous_from_zero": true,
+  "excitation": "continuous natural multi-level full-switching task trajectory",
+  "status": "fullswitch_calibration_for_composite_average_identification",
+  "sample_time_s": 9.9999999999988987E-5,
+  "identified_energy_equivalent_lead_s": 0.012093056983489321,
+  "energy_rate_window_s": 0.005,
+  "lv_capacitance_F": 0.01728,
+  "lv_energy_window_s": 0.001,
+  "lv_energy_source_sample_time_max_s": 7.0000000000000617E-6,
+  "lv_energy_source_cases": [
+    "W6_M1_multimeter_semantics_82ms_r14",
+    "W6_M3_0p3MW_1us_120ms_r5"
+  ],
+  "lv_energy_gain": 0.97347544650966134,
+  "lv_energy_gain_ci95": [
+    0.96870455450331039,
+    0.97824633851601228
+  ],
+  "lv_energy_nrmse": 0.81291730530420825,
+  "lv_downsample_alias_guard": "Long-run 46 us Iclv trace is excluded; switching period is 50 us.",
+  "iZ_observed_multivariable_gain_W_per_A": 5302.8964393456336,
+  "iZ_observed_multivariable_gain_ci95": [
+    4858.315152140488,
+    5747.4777265507792
+  ],
+  "iZ_physical_gain_W_per_A": 60123.182214448105,
+  "path_table": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W8_identification/W8_natural_path_identification.csv",
+  "operating_point_table": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W8_identification/W8_natural_operating_points.csv",
+  "lv_energy_validation_table": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/W8_identification/W8_lv_cap_energy_validation.csv"
+}
