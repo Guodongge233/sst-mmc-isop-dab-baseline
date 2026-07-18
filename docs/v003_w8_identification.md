@@ -60,10 +60,10 @@ production assumptions:
 | nominal MMC dynamic deficit | `12.605 kJ` |
 
 The default repaired initializer now uses `30 ms`, `24 ms`, and `0.999241`.
-The old fixed `60 kJ` cap is removed; the interim W8 audit guard is
-`1.25*2.4 MW*5.252 ms = 15.756 kJ`. W9 must replace this scalar guard with
-headroom-aware robust allocation, so this is identification provenance, not
-the proposed strategy.
+The old fixed `60 kJ` cap is removed. The interim W8 scalar audit guard
+`1.25*2.4 MW*5.252 ms = 15.756 kJ` has now been replaced in W9 by measured
+headroom-aware robust allocation; the scalar remains identification
+provenance only and is not part of the production strategy.
 
 ## Interpretation Of The 100 ms Ramp
 

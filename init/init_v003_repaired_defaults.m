@@ -35,6 +35,14 @@ cfg.V003_TaskPreviewEnable = 0.0;
 % W8 full-switching identification: 12.093 ms energy lead and 20.546 ms
 % settling. The planner may use 13-30 ms preview; 30 ms is the default.
 cfg.FF_LongPreviewHorizon = 0.030;
+cfg.FF_PredTime = zeros(1,128);
+cfg.FF_PredPower = zeros(1,128);
+cfg.FF_PredSigma = zeros(1,128);
+cfg.FF_PredN = 0.0;
+cfg.FF_PredValid = 0.0;
+cfg.FF_PredTimestamp = 0.0;
+cfg.FF_TaskCancel = 0.0;
+cfg.FF_TaskCancelTime = 1.0e9;
 cfg.FF_TaskP0 = 0.0;
 cfg.FF_TaskP1 = 1.60e6;
 cfg.FF_TaskStart = 0.25;

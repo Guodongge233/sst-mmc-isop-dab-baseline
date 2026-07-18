@@ -92,7 +92,7 @@ classdef test_v003_repaired_w8 < matlab.unittest.TestCase
                 0.999241090919755,AbsTol=1e-15);
             testCase.verifyFalse(contains(controller,'60.0e3'));
             testCase.verifyTrue(contains(controller, ...
-                'MmcIdentifiedReserveAuditLimit'));
+                'v003_task_energy_manager_core'));
             testCase.verifyFalse(contains(averageSource,'720e-5'));
             testCase.verifyFalse(contains(averageSource,'KpVdc'));
             testCase.verifyFalse(contains(averageSource,'KiVdc'));

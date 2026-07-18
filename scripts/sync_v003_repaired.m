@@ -25,8 +25,10 @@ assert(numel(chart) == 1,'V003:ACSync:ControllerChart', ...
 
 controllerText = fileread(controllerFile);
 sourceTextHash = sha256_text(controllerText);
+sourceBodyHash = sha256_text(chart_body(controllerText));
 chartTextHashBefore = sha256_text(chart.Script);
-rewritten = ~strcmp(sourceTextHash,chartTextHashBefore);
+chartBodyHashBefore = sha256_text(chart_body(chart.Script));
+rewritten = ~strcmp(sourceBodyHash,chartBodyHashBefore);
 if rewritten
     chart.Script = controllerText;
 end
@@ -53,6 +55,17 @@ set_chart_data_type(chart,'DBG','double');
 
 ensure_chart_parameter(chart,'V003_TaskPreviewEnable','1');
 set_chart_data_type(chart,'V003_TaskPreviewEnable','double');
+forecastVectorParameters = {'FF_PredTime','FF_PredPower','FF_PredSigma'};
+for k = 1:numel(forecastVectorParameters)
+    ensure_chart_parameter(chart,forecastVectorParameters{k},'[1 128]');
+    set_chart_data_type(chart,forecastVectorParameters{k},'double');
+end
+forecastScalarParameters = {'FF_PredN','FF_PredValid','FF_PredTimestamp', ...
+    'FF_TaskCancel','FF_TaskCancelTime'};
+for k = 1:numel(forecastScalarParameters)
+    ensure_chart_parameter(chart,forecastScalarParameters{k},'1');
+    set_chart_data_type(chart,forecastScalarParameters{k},'double');
+end
 remove_chart_parameter(chart,'V003_AcVoltageMode');
 remove_chart_parameter(chart,'FF_EnableMmcLongPreview');
 startupParameters = { ...
@@ -68,8 +81,10 @@ for k = 1:numel(startupParameters)
 end
 
 chartTextHashAfter = sha256_text(chart.Script);
-assert(strcmp(sourceTextHash,chartTextHashAfter), ...
-    'V003:ACSync:HashMismatch','Controller chart hash differs after sync.');
+chartBodyHashAfter = sha256_text(chart_body(chart.Script));
+assert(strcmp(sourceBodyHash,chartBodyHashAfter), ...
+    'V003:ACSync:HashMismatch', ...
+    'Controller chart body differs after Stateflow signature normalization.');
 
 loadChart = find(rt,'-isa','Stateflow.EMChart', ...
     'Path',[modelName '/CPL_Load_Current_Ref']);
@@ -129,8 +144,11 @@ info.controller_variant = 'repaired-production';
 info.controller_file = controllerFile;
 info.controller_file_sha256 = v003_sha256_file(controllerFile);
 info.source_text_sha256 = sourceTextHash;
+info.source_body_sha256 = sourceBodyHash;
 info.chart_text_sha256_before = chartTextHashBefore;
+info.chart_body_sha256_before = chartBodyHashBefore;
 info.chart_text_sha256_after = chartTextHashAfter;
+info.chart_body_sha256_after = chartBodyHashAfter;
 info.chart_rewritten = rewritten;
 info.load_file = loadFile;
 info.load_source_text_sha256 = loadSourceHash;
@@ -220,7 +238,12 @@ function body = chart_body(value)
 value = strrep(value,sprintf('\r\n'),sprintf('\n'));
 value = strrep(value,sprintf('\r'),sprintf('\n'));
 marker = strfind(value,'%#codegen');
-assert(~isempty(marker),'V003:ACSync:CodegenMarker', ...
-    'MATLAB Function source must contain %%#codegen.');
-body = value(marker(1):end);
+if isempty(marker)
+    firstNewline = find(value == sprintf('\n'),1,'first');
+    assert(~isempty(firstNewline),'V003:ACSync:FunctionBody', ...
+        'MATLAB Function source must contain a function body.');
+    body = value(firstNewline+1:end);
+else
+    body = value(marker(1):end);
+end
 end

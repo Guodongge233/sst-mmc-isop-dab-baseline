@@ -22,7 +22,8 @@ values = init_v003_repaired_defaults();
 values.V003_PowerStep_s = plant.powergui_Ts_s;
 values.V003_TaskPreviewEnable = double(caseConfig.previewEnable >= 0.5);
 values.V001_TimeOffset = 0.0;
-values = apply_trace(values,caseConfig.actual,caseConfig.forecast);
+values = apply_trace(values,caseConfig.actual,caseConfig.forecast, ...
+    caseConfig.stopTime_s);
 values = apply_overrides(values,caseConfig.parameterOverrides);
 
 in = Simulink.SimulationInput(plant.modelName);
@@ -59,6 +60,8 @@ powerLedgerFile = fullfile(outDir,[caseConfig.id '_power_ledger.csv']);
 dabTraceFile = fullfile(outDir,[caseConfig.id '_dab_trace.csv']);
 dabNumericalTraceFile = fullfile(outDir, ...
     [caseConfig.id '_dab_numerical_trace.csv']);
+taskEnergyTraceFile = fullfile(outDir, ...
+    [caseConfig.id '_task_energy_trace.csv']);
 
 manifest = struct();
 manifest.schema = 'v003_repaired_continuous_case_v1';
@@ -83,6 +86,7 @@ manifest.power_ledger_csv = strrep(powerLedgerFile,'\','/');
 manifest.dab_trace_csv = strrep(dabTraceFile,'\','/');
 manifest.dab_numerical_trace_csv = ...
     strrep(dabNumericalTraceFile,'\','/');
+manifest.task_energy_trace_csv = strrep(taskEnergyTraceFile,'\','/');
 
 save(matFile,'result','data','manifest','-v7.3');
 writetable(struct2table(result,'AsArray',true),metricsFile);
@@ -90,6 +94,7 @@ write_startup_trace(startupTraceFile,data);
 writetable(data.powerLedger,powerLedgerFile);
 writetable(data.dabTrace,dabTraceFile);
 writetable(data.dabNumericalTrace,dabNumericalTraceFile);
+writetable(data.taskEnergyTrace,taskEnergyTraceFile);
 write_json(manifestFile,manifest);
 if result.pass
     if exist(failureFile,'file') == 2
@@ -104,7 +109,7 @@ end
 disp(struct2table(result,'AsArray',true));
 end
 
-function values = apply_trace(values,actual,forecast)
+function values = apply_trace(values,actual,forecast,stopTime)
 values.V003_ActualP0 = actual.P0_W;
 values.V003_ActualP1 = actual.P1_W;
 values.V003_ActualStart = actual.start_s;
@@ -125,6 +130,122 @@ values.FF_TaskRamp = forecast.ramp_s;
 values.FF_TaskStepTime = forecast.stepTime_s;
 values.FF_TaskStepWidth = forecast.stepWidth_s;
 values.FF_TaskStepPower = forecast.stepPower_W;
+[predTime,predPower,predSigma,predN] = build_forecast_interface( ...
+    forecast,stopTime);
+values.FF_PredTime = predTime;
+values.FF_PredPower = predPower;
+values.FF_PredSigma = predSigma;
+values.FF_PredN = predN;
+values.FF_PredValid = optional_scalar(forecast,'predValid',1.0);
+values.FF_PredTimestamp = optional_scalar(forecast,'predTimestamp_s',0.0);
+values.FF_TaskCancel = optional_scalar(forecast,'taskCancel',0.0);
+values.FF_TaskCancelTime = optional_scalar( ...
+    forecast,'taskCancelTime_s',1.0e9);
+end
+
+function [time,power,sigma,n] = build_forecast_interface(trace,stopTime)
+capacity = 128;
+time = zeros(1,capacity);
+power = zeros(1,capacity);
+sigma = zeros(1,capacity);
+if isfield(trace,'predTime_s') && isfield(trace,'predPower_W')
+    n = min([numel(trace.predTime_s),numel(trace.predPower_W),capacity]);
+    assert(n >= 2,'V003:Forecast:TooShort', ...
+        'Explicit forecast must contain at least two samples.');
+    time(1:n) = reshape(trace.predTime_s(1:n),1,n);
+    power(1:n) = reshape(trace.predPower_W(1:n),1,n);
+    assert(all(diff(time(1:n)) > 0),'V003:Forecast:TimeOrder', ...
+        'PredTime must be strictly increasing.');
+    if isfield(trace,'predSigma_W')
+        assert(numel(trace.predSigma_W) >= n,'V003:Forecast:SigmaSize', ...
+            'PredSigma must cover every explicit forecast sample.');
+        sigma(1:n) = reshape(trace.predSigma_W(1:n),1,n);
+    end
+    n = double(n);
+    return;
+end
+
+baseTime = linspace(0.0,max(stopTime,1.0e-3),72);
+featureTime = forecast_feature_times(trace,stopTime);
+sampleTime = unique(sort([baseTime featureTime]));
+assert(numel(sampleTime) <= capacity,'V003:Forecast:Capacity', ...
+    'Automatic forecast knot count exceeds the fixed interface capacity.');
+n = numel(sampleTime);
+time(1:n) = sampleTime;
+sigmaFraction = max(optional_scalar(trace,'sigmaFraction',0.0),0.0);
+sigmaFloor = max(optional_scalar(trace,'sigmaFloor_W',0.0),0.0);
+for k = 1:n
+    power(k) = forecast_trace_power(sampleTime(k),trace);
+    sigma(k) = max(sigmaFraction*power(k),sigmaFloor);
+end
+n = double(n);
+end
+
+function featureTime = forecast_feature_times(trace,stopTime)
+featureTime = zeros(1,0);
+if trace.profileEnable
+    count = min(max(round(trace.breakCount),0),4);
+    for k = 1:count
+        featureTime = [featureTime event_knots( ... %#ok<AGROW>
+            trace.breakTime_s(k),trace.breakRamp_s(k))];
+    end
+else
+    featureTime = [event_knots(trace.start_s,trace.ramp_s), ...
+        event_knots(trace.stepTime_s,2.0e-3), ...
+        event_knots(trace.stepTime_s+max(trace.stepWidth_s,0.0),2.0e-3)];
+end
+featureTime = min(max(featureTime,0.0),stopTime);
+end
+
+function knots = event_knots(t0,rampTime)
+r = max(rampTime,1.0e-6);
+knots = [t0-0.030,t0-0.015,t0-0.006,t0-0.002,t0, ...
+    t0+0.25*r,t0+0.50*r,t0+0.75*r,t0+r,t0+r+0.002];
+end
+
+function power = forecast_trace_power(t,trace)
+if trace.profileEnable
+    power = trace.P0_W;
+    previous = trace.P0_W;
+    count = min(max(round(trace.breakCount),0),4);
+    for k = 1:count
+        target = trace.breakPower_W(k);
+        power = power+(target-previous)*smooth01_local( ...
+            (t-trace.breakTime_s(k))/max(trace.breakRamp_s(k),1.0e-6));
+        previous = target;
+    end
+else
+    power = trace.P0_W+(trace.P1_W-trace.P0_W)*smooth01_local( ...
+        (t-trace.start_s)/max(trace.ramp_s,1.0e-6));
+    stepEdge = 2.0e-3;
+    stepEnd = trace.stepTime_s+max(trace.stepWidth_s,0.0);
+    if t >= trace.stepTime_s && t <= stepEnd
+        power = power+trace.stepPower_W*smooth01_local( ...
+            (t-trace.stepTime_s)/stepEdge);
+    elseif t > stepEnd && t < stepEnd+stepEdge
+        power = power+trace.stepPower_W*(1.0-smooth01_local( ...
+            (t-stepEnd)/stepEdge));
+    end
+end
+power = min(max(power,0.0),trace.Pmax_W);
+end
+
+function value = optional_scalar(s,name,fallback)
+if isfield(s,name)
+    value = double(s.(name));
+else
+    value = fallback;
+end
+end
+
+function y = smooth01_local(x)
+if x <= 0.0
+    y = 0.0;
+elseif x >= 1.0
+    y = 1.0;
+else
+    y = x*x*(3.0-2.0*x);
+end
 end
 
 function values = apply_overrides(values,overrides)
@@ -266,6 +387,11 @@ taskNames = fieldnames(taskMetrics);
 for k = 1:numel(taskNames)
     result.(taskNames{k}) = taskMetrics.(taskNames{k});
 end
+[managerMetrics,taskEnergyTrace] = task_energy_manager_metrics(tDbg,dbg,cfg);
+managerNames = fieldnames(managerMetrics);
+for k = 1:numel(managerNames)
+    result.(managerNames{k}) = managerMetrics.(managerNames{k});
+end
 numericalNames = setdiff(dabNumericalTrace.Properties.VariableNames, ...
     {'time_s'},'stable');
 for k = 1:numel(numericalNames)
@@ -334,6 +460,64 @@ data.Vll_nominal_V = plant.Vll_rms_V;
 data.powerLedger = powerLedger;
 data.dabTrace = dabTrace;
 data.dabNumericalTrace = dabNumericalTrace;
+data.taskEnergyTrace = taskEnergyTrace;
+
+function [metrics,trace] = task_energy_manager_metrics(t,dbg,cfg)
+enable = dbg(:,51);
+marker = dbg(:,52);
+forecastNow = dbg(:,53);
+forecastEnd = dbg(:,54);
+requiredUp = dbg(:,55);
+requiredDown = dbg(:,56);
+reserve = dbg(:,57);
+dabPreview = dbg(:,58);
+deltaMvdc = dbg(:,64);
+deltaFbsm = dbg(:,65);
+headroomUp = dbg(:,66);
+headroomDown = dbg(:,67);
+slack = dbg(:,68);
+packedStatus = dbg(:,71);
+integerStatus = floor(packedStatus+1.0e-9);
+infeasible = mod(integerStatus,2);
+curtail = floor(integerStatus/2);
+sequence = round(1000.0*(packedStatus-integerStatus));
+deltaVpri = reserve-deltaMvdc-deltaFbsm;
+allocationError = reserve-deltaMvdc-deltaFbsm-deltaVpri;
+actionMagnitude = max(abs([reserve;deltaMvdc;deltaFbsm;deltaVpri]));
+noPreviewZero = cfg.previewEnable >= 0.5 || actionMagnitude == 0.0;
+dabIsolated = max(abs(dabPreview)) <= 1.0e-12;
+allocationClosed = max(abs(allocationError)) <= 1.0e-9;
+
+metrics = struct();
+metrics.task_manager_marker = median(marker);
+metrics.task_manager_enabled_fraction = mean(enable >= 0.5);
+metrics.task_manager_reserve_max_J = max(reserve);
+metrics.task_manager_reserve_min_J = min(reserve);
+metrics.task_manager_required_up_max_J = max(requiredUp);
+metrics.task_manager_required_down_max_J = max(requiredDown);
+metrics.task_manager_headroom_up_min_J = min(headroomUp);
+metrics.task_manager_headroom_down_min_J = min(headroomDown);
+metrics.task_manager_slack_max_J = max(slack);
+metrics.task_manager_infeasible_ratio = mean(infeasible >= 0.5);
+metrics.task_manager_curtail_ratio = mean(curtail >= 0.5);
+metrics.task_manager_dab_preview_abs_max_W = max(abs(dabPreview));
+metrics.task_manager_allocation_error_max_J = max(abs(allocationError));
+metrics.task_manager_no_preview_zero_pass = noPreviewZero;
+metrics.task_manager_dab_isolation_pass = dabIsolated;
+metrics.task_manager_allocation_pass = allocationClosed;
+metrics.task_manager_pass = noPreviewZero && dabIsolated && allocationClosed;
+
+keep = downsample_indices(numel(t),20000);
+trace = table(t(keep),enable(keep),forecastNow(keep),forecastEnd(keep), ...
+    requiredUp(keep),requiredDown(keep),reserve(keep),deltaMvdc(keep), ...
+    deltaFbsm(keep),deltaVpri(keep),headroomUp(keep),headroomDown(keep), ...
+    slack(keep),infeasible(keep),curtail(keep),sequence(keep), ...
+    dabPreview(keep),'VariableNames',{'time_s','preview_enable', ...
+    'forecast_now_W','forecast_end_W','required_up_J','required_down_J', ...
+    'reserve_J','delta_mvdc_J','delta_fbsm_J','delta_vpri_J', ...
+    'headroom_up_J','headroom_down_J','slack_J','infeasible', ...
+    'curtail_request','sequence_index','dab_preview_W'});
+end
 
 function [metrics,pass] = task_scenario_metrics( ...
     tDbg,dbg,tVlv,vlv,tVpri,vpri,cfg,limits)
