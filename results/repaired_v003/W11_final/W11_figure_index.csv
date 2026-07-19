@@ -1,0 +1,14 @@
+number,title,file,level,limitation
+1,topology and hierarchy,W11_topology_control_hierarchy.png,diagram,
+2,startup waveform,W11_physical_startup_ac.png,full switching,
+3,AC P/Q/PF and current symmetry,W11_physical_startup_ac.png,full switching,
+4,whole-SST energy closure,W11_physical_energy.png,full switching,
+5,strong R0 baseline,W11_physical_voltage_power.png,full switching,
+6,R0-R6 LVdc comparison,../W10_average_screening/W10_R0_R6_ablation.png,average model,
+7,MVDC/FBSM/Vpri energy trajectories,W11_physical_energy.png,full switching,
+8,task cancellation,../W10_average_screening/W10_forecast_robustness.png,average model,Cancellation is average-model evidence.
+9,forecast error robustness,../W10_average_screening/W10_forecast_robustness.png,average model,Unexpected insertion fails and is shown.
+10,minimum capacitance pass map,../W10_average_screening/W10_storage_boundary.png,average model,Reduced-C full-switching validation is not claimed.
+11,tested ramp pass map,W11_tested_ramp_pass_map.png,average model,Only 5 ms and 100 ms endpoints; Path C is not claimed.
+12,LV error-arm current-loss Pareto,W11_LV_arm_loss_pareto.png,average model,
+13,runtime evidence,W11_runtime.png,mixed,Host manager benchmark is not embedded controller WCET.

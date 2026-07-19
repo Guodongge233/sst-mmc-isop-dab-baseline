@@ -1,0 +1,3 @@
+elapsed_h_or_nan,execution_us_or_nan,definition
+12.5254641444444,NaN,full switching simulation
+12.6620029796111,51.83755,host MATLAB manager call
