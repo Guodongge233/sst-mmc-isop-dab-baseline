@@ -13,6 +13,12 @@ else
     caseConfig = v003_repaired_cases(caseInput);
 end
 plant = v003_repaired_plant();
+if isfield(caseConfig,'modelName') && ...
+        strlength(string(caseConfig.modelName)) > 0
+    plant.modelName = char(string(caseConfig.modelName));
+    plant.modelFile = fullfile(plant.repoRoot,'models', ...
+        [plant.modelName '.slx']);
+end
 if isfield(caseConfig,'powerguiSampleTime_s')
     plant.powergui_Ts_s = caseConfig.powerguiSampleTime_s;
 end
@@ -264,6 +270,9 @@ end
 
 function [result,data] = compute_metrics(out,cfg,plant,elapsed)
 limits = v003_repaired_constraints();
+if isfield(cfg,'constraintOverrides')
+    limits = apply_overrides(limits,cfg.constraintOverrides);
+end
 [tDbg,dbg] = v003_logged_signal(out,'log_DBG');
 [tPblock,pBlock] = v003_logged_signal(out,'log_Pgrid_block');
 [tQblock,qBlock] = v003_logged_signal(out,'log_Qgrid_block');
@@ -406,7 +415,7 @@ isW3 = startsWith(string(cfg.id),"W3_");
 isW4 = startsWith(string(cfg.id),"W4_");
 isW5 = startsWith(string(cfg.id),"W5_");
 isW6 = startsWith(string(cfg.id),"W6_");
-isW7 = startsWith(string(cfg.id),"R0_");
+isFullTask = logical(cfg.taskMetricsEnable);
 result.pass = result.ac_truth_pass && ...
     (~isW2 || result.startup_current_pass) && ...
     (~isW3 || (result.startup_current_pass && currentPass)) && ...
@@ -417,7 +426,7 @@ result.pass = result.ac_truth_pass && ...
     (~isW6 || (result.startup_current_pass && currentPass && ...
     result.power_ledger_pass && result.mmc_energy_stability_pass && ...
     result.dab_control_pass)) && ...
-    (~isW7 || (result.startup_current_pass && currentPass && ...
+    (~isFullTask || (result.startup_current_pass && currentPass && ...
     result.power_ledger_pass && result.mmc_energy_stability_pass && ...
     result.dab_control_pass && taskPass));
 if result.pass
@@ -432,17 +441,17 @@ elseif isW5 && ~result.mmc_energy_stability_pass
     result.failure_class = "MMC hierarchical energy assertion";
 elseif isW6 && ~result.dab_control_pass
     result.failure_class = string(result.dab_failure_class);
-elseif isW7 && ~result.startup_current_pass
-    result.failure_class = "startup raw arm current above 1.2 kA";
-elseif isW7 && ~currentPass
+elseif isFullTask && ~result.startup_current_pass
+    result.failure_class = "raw arm current above 1.2 kA";
+elseif isFullTask && ~currentPass
     result.failure_class = "three-phase current balance assertion";
-elseif isW7 && ~result.task_hard_constraints_pass
+elseif isFullTask && ~result.task_hard_constraints_pass
     result.failure_class = string(result.task_failure_class);
-elseif isW7 && ~result.power_ledger_pass
+elseif isFullTask && ~result.power_ledger_pass
     result.failure_class = "physical power ledger assertion";
-elseif isW7 && ~result.mmc_energy_stability_pass
+elseif isFullTask && ~result.mmc_energy_stability_pass
     result.failure_class = "MMC hierarchical energy assertion";
-elseif isW7 && ~result.dab_control_pass
+elseif isFullTask && ~result.dab_control_pass
     result.failure_class = string(result.dab_failure_class);
 else
     result.failure_class = "startup raw arm current above 1.2 kA";
@@ -600,6 +609,13 @@ metrics.task_saturation_pass = ...
     limits.phi_saturation_ratio_max && ...
     metrics.task_power_command_saturation_mean <= ...
     limits.power_command_saturation_ratio_max;
+strictLimits = v003_repaired_constraints();
+metrics.task_strict_vlv_constraint_pass = ...
+    metrics.task_vlv_min_V >= strictLimits.Vlv_min_V && ...
+    metrics.task_vlv_max_V <= strictLimits.Vlv_max_V;
+metrics.task_strict_mvdc_constraint_pass = ...
+    metrics.task_mvdc_min_V >= strictLimits.Vdc_bus_min_V && ...
+    metrics.task_mvdc_max_V <= strictLimits.Vdc_bus_max_V;
 metrics.task_hard_constraints_pass = ...
     metrics.task_vlv_constraint_pass && ...
     metrics.task_mvdc_constraint_pass && ...

@@ -1,0 +1,9 @@
+gate,pass
+startup raw arm current,0
+three-phase current balance,1
+physical power ledger,1
+MMC energy stability,1
+DAB control,1
+task voltage/capacitor constraints,1
+task energy manager,1
+corrected full-task aggregate,0

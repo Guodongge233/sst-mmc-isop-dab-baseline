@@ -15,6 +15,8 @@ cfg.forceRun = true;
 cfg.powerguiSolver = 'Tustin/Backward Euler (TBE)';
 cfg.powerguiSampleTime_s = 1.0e-6;
 cfg.parameterOverrides = struct();
+cfg.constraintOverrides = struct();
+cfg.modelName = '';
 cfg.taskMetricsEnable = false;
 cfg.taskEvaluationStart_s = 0.0;
 cfg.finalEnergyWindow_s = 0.10;
@@ -174,6 +176,25 @@ switch caseId
         cfg.forecast.sigmaFraction = 0.05;
         cfg.forecast.predValid = 1.0;
         cfg.forecast.predTimestamp_s = 0.0;
+    case 'E1_no_mvdc_cap_preview_full'
+        cfg.label = 'Exploratory preview case without dedicated MVDC capacitor';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.900;
+        cfg.previewEnable = 1.0;
+        cfg.taskMetricsEnable = true;
+        cfg.taskEvaluationStart_s = 0.220;
+        cfg.finalEnergyWindow_s = 0.100;
+        cfg.actual = full_task_trace();
+        cfg.forecast = cfg.actual;
+        cfg.forecast.sigmaFraction = 0.05;
+        cfg.forecast.predValid = 1.0;
+        cfg.forecast.predTimestamp_s = 0.0;
+        cfg.parameterOverrides.FF_MvdcBufferCap = 0.0;
+        cfg.constraintOverrides.Vlv_min_V = 760.0;
+        cfg.constraintOverrides.Vlv_max_V = 840.0;
+        cfg.constraintOverrides.Vdc_bus_min_V = 16.0e3;
+        cfg.constraintOverrides.Vdc_bus_max_V = 24.0e3;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;
