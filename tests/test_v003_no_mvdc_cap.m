@@ -12,23 +12,42 @@ function testExperimentConfiguration(testCase)
 cfg = v003_repaired_cases('E1_no_mvdc_cap_preview_full');
 testCase.verifyEqual(cfg.modelName, ...
     'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap');
-testCase.verifyEqual(cfg.parameterOverrides.FF_MvdcBufferCap,0.0, ...
-    'AbsTol',eps);
 testCase.verifyEqual(cfg.previewEnable,1.0,'AbsTol',eps);
-testCase.verifyEqual(cfg.constraintOverrides.Vlv_min_V,760.0, ...
-    'AbsTol',eps);
-testCase.verifyEqual(cfg.constraintOverrides.Vlv_max_V,840.0, ...
-    'AbsTol',eps);
+testCase.verifyFalse(isfield(cfg.constraintOverrides,'Vlv_min_V'));
+testCase.verifyFalse(isfield(cfg.constraintOverrides,'Vlv_max_V'));
 end
 
-function testControllerUsesConfiguredMvdcCapacitance(testCase)
+function testProductionInterfaceHasNoMvdcCapacitance(testCase)
 controllerFile = fullfile(testCase.TestData.repoRoot,'controllers', ...
     'SST_Controller_v003_repaired.m');
 controllerText = fileread(controllerFile);
-testCase.verifyNotEmpty(regexp(controllerText, ...
-    'Cmvdc\s*=\s*max\(real\(FF_MvdcBufferCap\),0\.0\);','once'));
-testCase.verifyEmpty(regexp(controllerText, ...
-    'Cmvdc\s*=\s*4\.0e-3;','once'));
+testCase.verifyFalse(contains(controllerText,'FF_MvdcBufferCap'));
+testCase.verifyFalse(contains(controllerText,'Cmvdc'));
+testCase.verifyFalse(contains(controllerText,'wMvdc'));
+testCase.verifyFalse(contains(controllerText,'dEMvdc'));
+testCase.verifyTrue(contains(controllerText, ...
+    'DBG(225) = 0.0; % no dedicated MVDC capacitor'));
+
+defaults = init_v003_repaired_defaults();
+testCase.verifyFalse(isfield(defaults,'FF_MvdcBufferCap'));
+plant = v003_repaired_plant();
+testCase.verifyFalse(isfield(plant,'Cmvdc_F'));
+testCase.verifyEqual(plant.modelName, ...
+    'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap');
+end
+
+function testRetiredNoOpParametersAreAbsent(testCase)
+controllerText = fileread(fullfile(testCase.TestData.repoRoot, ...
+    'controllers','SST_Controller_v003_repaired.m'));
+defaults = init_v003_repaired_defaults();
+retired = {'V001_KphaseEnergy','V001_KulEnergy2w','V001_KulDc', ...
+    'FF_TaskP0','FF_TaskP1','FF_TaskStart','FF_TaskRamp', ...
+    'FF_TaskStepTime','FF_TaskStepWidth','FF_TaskStepPower', ...
+    'FF_VoltageMpcStep','V003_StartupInsertionStep'};
+for k = 1:numel(retired)
+    testCase.verifyFalse(contains(controllerText,retired{k}));
+    testCase.verifyFalse(isfield(defaults,retired{k}));
+end
 end
 
 function testExperimentalModelRemovesOnlyDedicatedBuffer(testCase)
@@ -51,6 +70,18 @@ experimentBuffer = find_system([experimentName '/Solid-state Transformer'], ...
     'Name','MVDC_Buffer_Capacitor');
 testCase.verifyNumElements(productionBuffer,1);
 testCase.verifyEmpty(experimentBuffer);
+
+mask = Simulink.Mask.get([experimentName '/Solid-state Transformer']);
+testCase.verifyEqual(mask.getParameter('C1').Prompt, ...
+    'DAB primary capacitor C1 per module');
+testCase.verifyEqual(mask.getParameter('C2').Prompt, ...
+    'Parallel LVdc capacitor C2 per module');
+testCase.verifyEqual(get_param([experimentName ...
+    '/Solid-state Transformer/DAB1/DAB1/Series RLC Branch2'], ...
+    'Capacitance'),'C1');
+testCase.verifyEqual(get_param([experimentName ...
+    '/Solid-state Transformer/DAB1/DAB1/Series RLC Branch1'], ...
+    'Capacitance'),'C2');
 clear cleanup
 end
 
@@ -65,7 +96,7 @@ testCase.verifyEmpty(regexp(runnerText, ...
 end
 
 function testZeroCapacitanceGetsZeroMvdcAllocation(testCase)
-clear v003_task_energy_manager_core
+clear v003_no_mvdc_task_energy_manager_core
 predTime = zeros(1,128);
 predPower = zeros(1,128);
 predSigma = zeros(1,128);
@@ -78,13 +109,101 @@ Cpri = 720e-6;
 wFbsm = 0.5*Csm*sum(vcap.^2);
 wVpri = 0.5*Cpri*sum(vpri.^2);
 
-[reserve,~,~,dEMvdc] = v003_task_energy_manager_core( ...
+[reserve,~,~,dEFbsm,dEVpri] = v003_no_mvdc_task_energy_manager_core( ...
     0.0,1.0,predTime,predPower,predSigma,2.0,1.0,0.0,0.0,1.0e9, ...
-    0.0,0.0,0.0,0.0,wFbsm,wVpri,20.0e3,vcap,vpri,0.0,Csm,Cpri, ...
-    1097.0,20.0e3/24.0,8.0e6);
+    0.0,0.0,0.0,wFbsm,wVpri,vcap,vpri,Csm,Cpri, ...
+    1097.0,20.0e3/24.0,0.024,0.024,0.99677,8.0e6);
 
 testCase.verifyGreaterThan(reserve,0.0);
-testCase.verifyEqual(dEMvdc,0.0,'AbsTol',1.0e-9);
+testCase.verifyEqual(dEFbsm+dEVpri,reserve,'AbsTol',1.0e-9);
+end
+
+function testTwoBufferAllocationHonorsIndividualHeadroom(testCase)
+managerFile = fullfile(testCase.TestData.repoRoot,'controllers', ...
+    'v003_no_mvdc_task_energy_manager_core.m');
+managerText = fileread(managerFile);
+testCase.verifyTrue(contains(managerText, ...
+    'dEFbsmPreferred = reserve*capacities(1)/total;'));
+testCase.verifyTrue(contains(managerText,'reserve-vpriLimit'));
+testCase.verifyTrue(contains(managerText,'reserve+vpriLimit'));
+end
+
+function testLvCapacitanceHasOneRuntimeSource(testCase)
+controllerFile = fullfile(testCase.TestData.repoRoot,'controllers', ...
+    'SST_Controller_v003_repaired.m');
+controllerText = fileread(controllerFile);
+testCase.verifyTrue(contains(controllerText, ...
+    'ClvEq = max(abs(real(FF_LvCapEstimate)),1.0e-6);'));
+testCase.verifyFalse(contains(controllerText, ...
+    'ClvEq = double(Ndab)*720e-6;'));
+
+runnerText = fileread(fullfile(testCase.TestData.repoRoot,'scripts', ...
+    'run_v003_repaired_case.m'));
+testCase.verifyTrue(contains(runnerText, ...
+    'values.FF_LvCapEstimate = plant.Clv_eq_F;'));
+testCase.verifyTrue(contains(runnerText, ...
+    "[plant.modelName '/Solid-state Transformer'],'C2'"));
+end
+
+function testPhysicalDcTerminalCentersArmReferences(testCase)
+controllerText = fileread(fullfile(testCase.TestData.repoRoot, ...
+    'controllers','SST_Controller_v003_repaired.m'));
+testCase.verifyTrue(contains(controllerText,'VhalfPhysical = 0.5*vdcEst;'));
+testCase.verifyTrue(contains(controllerText, ...
+    'vArmRefAP = VhalfPhysical - vAcmd'));
+testCase.verifyFalse(contains(controllerText, ...
+    'vArmRefAP = VhalfRef - vAcmd'));
+testCase.verifyTrue(contains(controllerText, ...
+    'iCircRefA,iCircRefB,iCircRefC,LcircVoltage'));
+end
+
+function testAcPredictionUsesPhysicalDifferentialParameters(testCase)
+controllerText = fileread(fullfile(testCase.TestData.repoRoot, ...
+    'controllers','SST_Controller_v003_repaired.m'));
+testCase.verifyTrue(contains(controllerText, ...
+    'LacDifferential = 0.5*(LarmSelf+LarmMutual);'));
+testCase.verifyTrue(contains(controllerText, ...
+    'LacEst = LacSeries+LacDifferential;'));
+testCase.verifyTrue(contains(controllerText,'RacSeries = 1.0;'));
+testCase.verifyFalse(contains(controllerText, ...
+    'iModRefA,iCircRefA,13.0e-3'));
+
+plant = v003_repaired_plant();
+testCase.verifyEqual(plant.Lac_equivalent_H,8.299e-3, ...
+    'AbsTol',1.0e-12);
+testCase.verifyEqual(plant.Rac_series_Ohm,1.0,'AbsTol',eps);
+end
+
+function testPrimaryAndLvCapacitanceAreUnambiguous(testCase)
+controllerText = fileread(fullfile(testCase.TestData.repoRoot, ...
+    'controllers','SST_Controller_v003_repaired.m'));
+testCase.verifyTrue(contains(controllerText, ...
+    'Cpri,FF_LvCapEstimate,TsCtrl,powerStep'));
+testCase.verifyFalse(contains(controllerText,'0.5*720e-6*vp(j)*vp(j)'));
+end
+
+function testRemovedCapacitorCannotAffectPerformanceGate(testCase)
+runnerText = fileread(fullfile(testCase.TestData.repoRoot,'scripts', ...
+    'run_v003_repaired_case.m'));
+testCase.verifyFalse(contains(runnerText,'wRemovedMvdcSlope'));
+testCase.verifyFalse(contains(runnerText,'Cmvdc_dedicated_F'));
+testCase.verifyTrue(contains(runnerText, ...
+    "'dedicated_mvdc_capacitor_present',false"));
+end
+
+function testArmMagneticEnergyIsNotAReserveError(testCase)
+controllerText = fileread(fullfile(testCase.TestData.repoRoot, ...
+    'controllers','SST_Controller_v003_repaired.m'));
+testCase.verifyTrue(contains(controllerText, ...
+    'wMmcBuffer = wFbsm+wVpri+wArmL;'));
+testCase.verifyTrue(contains(controllerText, ...
+    'wMmcTarget = wFbsmTarget+wVpriTarget+wArmL;'));
+testCase.verifyTrue(contains(controllerText, ...
+    'common_energy_current_mpc(tAbs,wFbsm+wArmL,wFbsmTarget+wArmL'));
+testCase.verifyTrue(contains(controllerText, ...
+    'LcircVoltage = LarmSelf-LarmMutual;'));
+testCase.verifyTrue(contains(controllerText, ...
+    'coupled_arm_energy(real(iAP),real(iAL),LarmSelf,LarmMutual)'));
 end
 
 function close_models(productionName,experimentName)

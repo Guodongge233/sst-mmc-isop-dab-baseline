@@ -1,0 +1,39 @@
+{
+  "schema": "v003_no_mvdc_lv_cap_screening_v1",
+  "generated_utc": "2026-08-12T21:12:59.414Z",
+  "method": "Production DAB voltage-oriented FCS-MPC at 50 us; identified SPS-to-primary FOPDT; identified primary-to-LV energy gain",
+  "dedicated_mvdc_capacitor_present": false,
+  "C1_primary_per_module_F": 0.00072,
+  "C2_values_per_module_uF": [
+    720,
+    620,
+    520,
+    420,
+    320,
+    220,
+    120,
+    20
+  ],
+  "C2_parallel_module_count": 24,
+  "lvdc_band_V": [
+    792,
+    808
+  ],
+  "dab_path_gain": 0.992657847245543,
+  "dab_path_tau_s": 0.00033456798095283944,
+  "dab_path_delay_s": 3.5250254995789E-5,
+  "lv_energy_gain": 0.973475446509661,
+  "identification_file": "results/repaired_v003/no_mvdc_identification/E1_no_mvdc_path_identification.csv",
+  "calibration_source": "E1_no_mvdc_cap_preview_full",
+  "calibration_is_historical_evidence": true,
+  "current_controller_switching_validated": false,
+  "calibration_voltage_rmse_V": 0.93636728452450335,
+  "calibration_residual_min_V": -2.99630824967403,
+  "calibration_residual_max_V": 3.6414359863414347,
+  "smallest_residual_bounded_pass_C2_uF": 420,
+  "adjacent_lower_C2_uF": 320,
+  "full_switching_validation_required": true,
+  "metrics_csv": "results/repaired_v003/no_mvdc_lv_cap_screening/no_mvdc_lv_cap_screening_metrics.csv",
+  "calibration_metrics_csv": "results/repaired_v003/no_mvdc_lv_cap_screening/no_mvdc_lv_cap_calibration_metrics.csv",
+  "figure_png": "results/repaired_v003/no_mvdc_lv_cap_screening/no_mvdc_lv_cap_screening.png"
+}

@@ -1,5 +1,11 @@
 # v003 Experiment: Remove the Dedicated 4 mF MVDC Capacitor
 
+> Status note (2026-08-13): this file records the first E1 experiment and is
+> retained as historical evidence. Its statements that the production model
+> was unchanged and that `FF_MvdcBufferCap=0` selected an experimental path
+> are superseded by `docs/v003_no_mvdc_controller_audit.md`. The production
+> no-MVDC path now has no such parameter or energy state at all.
+
 ## Scope
 
 This experiment removes only the dedicated capacitor block

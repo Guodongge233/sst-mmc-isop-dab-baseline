@@ -57,7 +57,9 @@ classdef test_v003_repaired_w0 < matlab.unittest.TestCase
             testCase.verifyEqual(cfg.C1_F,720e-6,AbsTol=1e-15);
             testCase.verifyEqual(cfg.C2_F,720e-6,AbsTol=1e-15);
             testCase.verifyEqual(cfg.Clv_eq_F,720e-6*24,AbsTol=1e-15);
-            testCase.verifyEqual(cfg.Cmvdc_F,4e-3,AbsTol=1e-15);
+            testCase.verifyFalse(isfield(cfg,'Cmvdc_F'));
+            testCase.verifyEqual(cfg.Lac_equivalent_H,8.299e-3,AbsTol=1e-15);
+            testCase.verifyEqual(cfg.Rac_series_Ohm,1.0,AbsTol=1e-15);
         end
 
         function testRecordedSmokeCasePassesAcTruth(testCase)

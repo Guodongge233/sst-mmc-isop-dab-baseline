@@ -1,0 +1,18 @@
+{
+  "schema": "v003_no_mvdc_controller_audit_v1",
+  "generated_utc": "2026-08-12T21:14:07.628Z",
+  "model": "TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap",
+  "model_file": "C:\\Users\\Curx\\Documents\\DataCenter SST\\sst-v003\\models\\TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap.slx",
+  "controller_file": "C:\\Users\\Curx\\Documents\\DataCenter SST\\sst-v003\\controllers\\SST_Controller_v003_repaired.m",
+  "controller_body_sha256": "ae64357bf975bda2638268e932409fa73a76fdd6bc1c33629b4fdbcca0a0c22d",
+  "chart_body_sha256": "ae64357bf975bda2638268e932409fa73a76fdd6bc1c33629b4fdbcca0a0c22d",
+  "historical_source_case": "E4_current_guard_original_energy_bw_0p52s",
+  "historical_source_model_sha256": "07a5f8d0b0878b8cebfca1c016fc66a15dc30ea3b047ef8b69365ce939e8940a",
+  "historical_source_controller_sha256": "7e58fcbdd8bde630e804894bab706431e2a7bcfc2498eef3404d1b25848aec07",
+  "historical_source_pass": false,
+  "historical_mat_result_arm_peak_A": 886.225030989031,
+  "historical_formal_metrics_arm_peak_A": 886.225030989031,
+  "historical_mat_metrics_peak_discrepancy_A": 0,
+  "historical_evidence_only": true,
+  "dynamic_validation_of_current_controller": false
+}

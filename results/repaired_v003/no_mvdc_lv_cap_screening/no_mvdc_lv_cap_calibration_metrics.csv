@@ -1,0 +1,2 @@
+source_case,sample_count,voltage_rmse_V,voltage_residual_min_V,voltage_residual_max_V,historical_min_V,historical_max_V,historical_pp_V,average_min_V,average_max_V,average_pp_V,nominal_calibration_gate
+E1_no_mvdc_cap_preview_full,6801,0.936367284524503,-2.99630824967403,3.64143598634143,798.080173160676,802.073780205381,3.99360704470439,797.814493114234,802.178988503553,4.36449538931959,1

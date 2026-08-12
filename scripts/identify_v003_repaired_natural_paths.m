@@ -1,11 +1,12 @@
 function result = identify_v003_repaired_natural_paths(caseId)
-% Full-switching W8 calibration from one repaired continuous task trace.
+% Full-switching path calibration from one repaired continuous task trace.
 % Dynamic power paths use ARX/FOPDT fits. Energy paths use finite-window
 % conservation so switching ripple is not differentiated sample by sample.
 if nargin < 1 || strlength(string(caseId)) == 0
     caseId = 'R0_absolute_arm_energy_fcs_no_preview_full_r3';
 end
 caseId = char(string(caseId));
+noMvdcPlant = contains(string(caseId),"no_mvdc",'IgnoreCase',true);
 repoRoot = fileparts(fileparts(mfilename('fullpath')));
 caseDir = fullfile(repoRoot,'results','repaired_v003',caseId);
 sourceFile = fullfile(caseDir,[caseId '.mat']);
@@ -29,7 +30,17 @@ pDabPrimary = f(x(:,233));
 pLoad = f(x(:,236));
 pLoss = f(x(:,249));
 wFbsm = f(x(:,221));
-wMvdc = f(x(:,225));
+if noMvdcPlant
+    wAuxiliary = f(x(:,226));
+    auxiliaryPath = 'uMMC_to_W_Vpri';
+    auxiliaryMethod = ...
+        'FOPDT source followed by physical C1/Vpri energy allocation';
+else
+    wAuxiliary = f(x(:,225));
+    auxiliaryPath = 'uMMC_to_W_MVDC';
+    auxiliaryMethod = ...
+        'FOPDT source followed by identified energy allocation';
+end
 iZCommon = f(mean(x(:,73:75),2));
 vdc = f(x(:,243));
 
@@ -39,9 +50,10 @@ dabFit = fit_fopdt(t,pDabModel,pDabPrimary,5e-3);
 netMmc = pGrid-pDabPrimary-pLoss;
 [dWFbsm,netMmcWindow,tEnergy] = windowed_energy_rate( ...
     t,wFbsm,netMmc,5.0e-3);
-[dWMvdc,~,~] = windowed_energy_rate(t,wMvdc,netMmc,5.0e-3);
+[dWAuxiliary,~,~] = windowed_energy_rate( ...
+    t,wAuxiliary,netMmc,5.0e-3);
 fbsmRate = fit_static_gain(netMmcWindow,dWFbsm);
-mvdcRate = fit_static_gain(netMmcWindow,dWMvdc);
+auxiliaryRate = fit_static_gain(netMmcWindow,dWAuxiliary);
 lvValidation = identify_lv_cap_energy(repoRoot);
 lvRate = lvValidation.fit;
 
@@ -64,8 +76,8 @@ rows = [fopdt_row('uMMC_to_PgridTrue',mmcFit,'W','W', ...
         'natural-task ARX/FOPDT'); ...
     integrator_row('uMMC_to_W_FBSM',mmcFit,fbsmRate,'W','J', ...
         'FOPDT source followed by identified energy allocation'); ...
-    integrator_row('uMMC_to_W_MVDC',mmcFit,mvdcRate,'W','J', ...
-        'FOPDT source followed by identified energy allocation'); ...
+    integrator_row(auxiliaryPath,mmcFit,auxiliaryRate,'W','J', ...
+        auxiliaryMethod); ...
     static_row('iZ_common_to_W_FBSM',iZRate,'A','J/s', ...
         'physical phase-energy equation with measured Vdc bounds'); ...
     fopdt_row('phi_to_P_dab_primary',dabFit,'Pmodel(phi,V)','W', ...
@@ -74,15 +86,22 @@ rows = [fopdt_row('uMMC_to_PgridTrue',mmcFit,'W','W', ...
         '1 ms integrated 24-capacitor KCL from 5-7 us logs')];
 
 operating = operating_point_table(t,x,pGrid,pDabPrimary,pLoad);
-outDir = fullfile(repoRoot,'results','repaired_v003','W8_identification');
+if noMvdcPlant
+    outDir = fullfile(repoRoot,'results','repaired_v003', ...
+        'no_mvdc_identification');
+    filePrefix = 'E1_no_mvdc';
+else
+    outDir = fullfile(repoRoot,'results','repaired_v003','W8_identification');
+    filePrefix = 'W8_natural';
+end
 if ~exist(outDir,'dir')
     mkdir(outDir);
 end
-pathFile = fullfile(outDir,'W8_natural_path_identification.csv');
-opFile = fullfile(outDir,'W8_natural_operating_points.csv');
-figureFile = fullfile(outDir,'W8_natural_path_identification.png');
-manifestFile = fullfile(outDir,'W8_natural_identification_manifest.json');
-lvValidationFile = fullfile(outDir,'W8_lv_cap_energy_validation.csv');
+pathFile = fullfile(outDir,[filePrefix '_path_identification.csv']);
+opFile = fullfile(outDir,[filePrefix '_operating_points.csv']);
+figureFile = fullfile(outDir,[filePrefix '_path_identification.png']);
+manifestFile = fullfile(outDir,[filePrefix '_identification_manifest.json']);
+lvValidationFile = fullfile(outDir,[filePrefix '_lv_cap_energy_validation.csv']);
 writetable(rows,pathFile);
 writetable(operating,opFile);
 writetable(lvValidation.summary,lvValidationFile);
@@ -92,13 +111,19 @@ write_identification_figure(t,uMmc,pGrid,pDabModel,pDabPrimary, ...
 eLead = max([mmcFit.delay10_s+mmcFit.rise10_90_s, ...
     dabFit.delay10_s+dabFit.rise10_90_s]);
 manifest = struct();
-manifest.schema = 'v003_w8_fullswitch_calibration_v2';
+if noMvdcPlant
+    manifest.schema = 'v003_no_mvdc_fullswitch_calibration_v1';
+else
+    manifest.schema = 'v003_w8_fullswitch_calibration_v2';
+end
 manifest.source_case = caseId;
 manifest.source_model_sha256 = saved.manifest.model_sha256;
 manifest.source_controller_sha256 = saved.manifest.controller_sha256;
 manifest.continuous_from_zero = true;
 manifest.excitation = 'continuous natural multi-level full-switching task trajectory';
-manifest.status = 'fullswitch_calibration_for_composite_average_identification';
+manifest.status = 'historical_fullswitch_calibration_for_average_screening';
+manifest.dedicated_mvdc_capacitor_present = ~noMvdcPlant;
+manifest.auxiliary_energy_path = auxiliaryPath;
 manifest.sample_time_s = Ts;
 manifest.identified_energy_equivalent_lead_s = eLead;
 manifest.energy_rate_window_s = 5.0e-3;

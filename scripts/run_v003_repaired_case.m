@@ -32,8 +32,25 @@ values = apply_trace(values,caseConfig.actual,caseConfig.forecast, ...
     caseConfig.stopTime_s);
 values = apply_overrides(values,caseConfig.parameterOverrides);
 
+if isfield(caseConfig,'C2_F')
+    c2 = double(caseConfig.C2_F);
+    assert(isscalar(c2) && isfinite(c2) && c2 > 0.0, ...
+        'V003:Repaired:InvalidC2','C2_F must be a positive finite scalar.');
+    plant.C2_F = c2;
+    plant.Clv_eq_F = plant.Ndab*c2;
+    values.FF_LvCapEstimate = plant.Clv_eq_F;
+end
+% Keep the controller's LV energy model synchronized with the physical mask
+% even for the nominal case, not only for capacitance-sweep overrides.
+values.FF_LvCapEstimate = plant.Clv_eq_F;
+
 in = Simulink.SimulationInput(plant.modelName);
 in = set_struct_variables(in,values);
+if isfield(caseConfig,'C2_F')
+    in = in.setBlockParameter( ...
+        [plant.modelName '/Solid-state Transformer'],'C2', ...
+        num2str(plant.C2_F,'%.16g'));
+end
 if isfield(caseConfig,'powerguiSolver') && ...
         strlength(string(caseConfig.powerguiSolver)) > 0
     in = in.setBlockParameter([plant.modelName '/powergui'], ...
@@ -74,6 +91,11 @@ manifest.schema = 'v003_repaired_continuous_case_v1';
 manifest.generated_utc = char(datetime('now','TimeZone','UTC', ...
     'Format','yyyy-MM-dd''T''HH:mm:ss.SSSXXX'));
 manifest.case_config = caseConfig;
+manifest.plant_capacitance = struct('C0_F',plant.C0_F, ...
+    'C1_per_module_F',plant.C1_F,'C2_per_module_F',plant.C2_F, ...
+    'Clv_equivalent_F',plant.Clv_eq_F, ...
+    'dedicated_mvdc_capacitor_present',false);
+manifest.controller_lv_cap_estimate_F = values.FF_LvCapEstimate;
 manifest.start_time_s = 0.0;
 manifest.stop_time_s = caseConfig.stopTime_s;
 manifest.load_initial_state = false;
@@ -129,13 +151,6 @@ values.V003_ActualBreakCount = actual.breakCount;
 values.V003_ActualBreakTime = reshape(actual.breakTime_s,1,4);
 values.V003_ActualBreakRamp = reshape(actual.breakRamp_s,1,4);
 values.V003_ActualBreakPower = reshape(actual.breakPower_W,1,4);
-values.FF_TaskP0 = forecast.P0_W;
-values.FF_TaskP1 = forecast.P1_W;
-values.FF_TaskStart = forecast.start_s;
-values.FF_TaskRamp = forecast.ramp_s;
-values.FF_TaskStepTime = forecast.stepTime_s;
-values.FF_TaskStepWidth = forecast.stepWidth_s;
-values.FF_TaskStepPower = forecast.stepPower_W;
 [predTime,predPower,predSigma,predN] = build_forecast_interface( ...
     forecast,stopTime);
 values.FF_PredTime = predTime;
@@ -480,7 +495,6 @@ requiredUp = dbg(:,55);
 requiredDown = dbg(:,56);
 reserve = dbg(:,57);
 dabPreview = dbg(:,58);
-deltaMvdc = dbg(:,64);
 deltaFbsm = dbg(:,65);
 headroomUp = dbg(:,66);
 headroomDown = dbg(:,67);
@@ -490,9 +504,9 @@ integerStatus = floor(packedStatus+1.0e-9);
 infeasible = mod(integerStatus,2);
 curtail = floor(integerStatus/2);
 sequence = round(1000.0*(packedStatus-integerStatus));
-deltaVpri = reserve-deltaMvdc-deltaFbsm;
-allocationError = reserve-deltaMvdc-deltaFbsm-deltaVpri;
-actionMagnitude = max(abs([reserve;deltaMvdc;deltaFbsm;deltaVpri]));
+deltaVpri = reserve-deltaFbsm;
+allocationError = reserve-deltaFbsm-deltaVpri;
+actionMagnitude = max(abs([reserve;deltaFbsm;deltaVpri]));
 noPreviewZero = cfg.previewEnable >= 0.5 || actionMagnitude == 0.0;
 dabIsolated = max(abs(dabPreview)) <= 1.0e-12;
 allocationClosed = max(abs(allocationError)) <= 1.0e-9;
@@ -518,12 +532,12 @@ metrics.task_manager_pass = noPreviewZero && dabIsolated && allocationClosed;
 
 keep = downsample_indices(numel(t),20000);
 trace = table(t(keep),enable(keep),forecastNow(keep),forecastEnd(keep), ...
-    requiredUp(keep),requiredDown(keep),reserve(keep),deltaMvdc(keep), ...
-    deltaFbsm(keep),deltaVpri(keep),headroomUp(keep),headroomDown(keep), ...
+    requiredUp(keep),requiredDown(keep),reserve(keep),deltaFbsm(keep), ...
+    deltaVpri(keep),headroomUp(keep),headroomDown(keep), ...
     slack(keep),infeasible(keep),curtail(keep),sequence(keep), ...
     dabPreview(keep),'VariableNames',{'time_s','preview_enable', ...
     'forecast_now_W','forecast_end_W','required_up_J','required_down_J', ...
-    'reserve_J','delta_mvdc_J','delta_fbsm_J','delta_vpri_J', ...
+    'reserve_J','delta_fbsm_J','delta_vpri_J', ...
     'headroom_up_J','headroom_down_J','slack_J','infeasible', ...
     'curtail_request','sequence_index','dab_preview_W'});
 end
@@ -552,7 +566,6 @@ vPriWindow = vpri(useVpri,:);
 finalStart = max(windowStart,cfg.stopTime_s-cfg.finalEnergyWindow_s);
 useFinal = tDbg >= finalStart;
 wFbsmSlope = linear_slope(tDbg(useFinal),dbg(useFinal,221));
-wMvdcSlope = linear_slope(tDbg(useFinal),dbg(useFinal,225));
 wVpriSlope = linear_slope(tDbg(useFinal),dbg(useFinal,226));
 wTotalSlope = linear_slope(tDbg(useFinal),dbg(useFinal,230));
 
@@ -583,7 +596,6 @@ metrics.task_phi_saturation_mean = mean(dbg(useDbg,36));
 metrics.task_power_command_saturation_mean = mean(dbg(useDbg,37));
 metrics.task_final_window_start_s = finalStart;
 metrics.task_final_fbsm_energy_slope_W = wFbsmSlope;
-metrics.task_final_mvdc_energy_slope_W = wMvdcSlope;
 metrics.task_final_vpri_energy_slope_W = wVpriSlope;
 metrics.task_final_total_energy_slope_W = wTotalSlope;
 
@@ -601,7 +613,6 @@ metrics.task_vpri_constraint_pass = ...
     metrics.task_vpri_max_V <= limits.Vpri_max_V;
 metrics.task_energy_drift_pass = ...
     abs(wFbsmSlope) <= limits.final_buffer_energy_slope_max_W && ...
-    abs(wMvdcSlope) <= limits.final_buffer_energy_slope_max_W && ...
     abs(wVpriSlope) <= limits.final_buffer_energy_slope_max_W && ...
     abs(wTotalSlope) <= limits.final_total_energy_slope_max_W;
 metrics.task_saturation_pass = ...
@@ -676,7 +687,7 @@ pDabPri = cycleData(:,4);
 pDabSec = cycleData(:,5);
 pLoad = cycleData(:,6);
 wFbsm = cycleData(:,7);
-wMvdc = cycleData(:,8);
+wNoDedicatedMvdcCap = cycleData(:,8);
 wVpri = cycleData(:,9);
 wLv = cycleData(:,10);
 wArmL = cycleData(:,11);
@@ -695,13 +706,13 @@ pDabPriFilt = cycleData(:,23);
 pDabSecFilt = cycleData(:,24);
 
 dWMmc = gradient(wFbsm+wArmL,tc);
-dWMvdc = gradient(wMvdc+wVpri,tc);
+dWVpri = gradient(wVpri,tc);
 dWDab = gradient(wDabL,tc);
 dWLv = gradient(wLv,tc);
 dWTotal = gradient(wTotal,tc);
 rAcMmcRaw = pAc-pMmcDc-dWMmc;
 rAcMmc = rAcMmcRaw-pMmcLoss;
-rMvdcDab = pMmcDc-pDabPri-dWMvdc;
+rMvdcDab = pMmcDc-pDabPri-dWVpri;
 rDab = pDabPri-pDabSec-dWDab-pDabCopper;
 rLv = pDabSec-pLoad-dWLv;
 rWholeRaw = pAc-pLoad-dWTotal;
@@ -797,16 +808,16 @@ metrics.mmc_energy_stability_pass = ...
     metrics.iCirc_control_rms_max_A <= metrics.iCirc_control_limit_A;
 
 trace = table(tc,pAc,pMmcDc,pDabPri,pDabSec,pLoad, ...
-    wFbsm,wMvdc,wVpri,wLv,wArmL,wDabL,wTotal, ...
-    dWMmc,dWMvdc,dWDab,dWLv,dWTotal, ...
+    wFbsm,wNoDedicatedMvdcCap,wVpri,wLv,wArmL,wDabL,wTotal, ...
+    dWMmc,dWVpri,dWDab,dWLv,dWTotal, ...
     rAcMmcRaw,rAcMmc,rMvdcDab,rDab,rLv,rWholeRaw,rWhole, ...
     pDabInductorPort,pDabInductorStored,pDabCopper,pDabBridgeResidual, ...
     pTotalLoss,pMmcLoss,pDabModel,pDabBridgePri,pDabBridgeSec, ...
     pDabPriFilt,pDabSecFilt, ...
     'VariableNames',{'time_s','P_ac_true_W','P_mmc_dc_W', ...
     'P_dab_primary_W','P_dab_secondary_W','P_load_W', ...
-    'W_FBSM_J','W_MVDC_J','W_Vpri_J','W_LV_J','W_armL_J','W_dabL_J', ...
-    'W_total_J','dW_MMC_W','dW_MVDC_Vpri_W','dW_DAB_L_W','dW_LV_W', ...
+    'W_FBSM_J','W_no_dedicated_MVDC_cap_J','W_Vpri_J','W_LV_J','W_armL_J','W_dabL_J', ...
+    'W_total_J','dW_MMC_W','dW_Vpri_W','dW_DAB_L_W','dW_LV_W', ...
     'dW_total_W','r_AC_MMC_raw_W','r_AC_MMC_W','r_MVDC_DAB_W', ...
     'r_DAB_pri_sec_W','r_LV_load_W','r_whole_SST_raw_W','r_whole_SST_W', ...
     'P_DAB_inductor_port_W', ...

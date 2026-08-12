@@ -39,10 +39,13 @@ classdef test_v003_repaired_w4 < matlab.unittest.TestCase
 
             required = {'wAP','wAL','wBP','wBL','wCP','wCL', ...
                 'wPhaseA','wPhaseB','wPhaseC','wFbsm','wUlA','wUlB', ...
-                'wUlC','wMvdc','wVpri','wLv','wArmL','wDabL'};
+                'wUlC','wVpri','wLv','wArmL','wDabL'};
             for k = 1:numel(required)
                 testCase.verifyTrue(contains(text,required{k}));
             end
+            testCase.verifyFalse(contains(text,'wMvdc'));
+            testCase.verifyTrue(contains(text, ...
+                'DBG(225) = 0.0; % no dedicated MVDC capacitor'));
         end
 
         function testPlantCapacitanceAndInductanceTruth(testCase)
@@ -50,7 +53,7 @@ classdef test_v003_repaired_w4 < matlab.unittest.TestCase
             testCase.verifyEqual(plant.C0_F,1.8e-3,AbsTol=1e-15);
             testCase.verifyEqual(plant.C1_F,720e-6,AbsTol=1e-15);
             testCase.verifyEqual(plant.Clv_eq_F,24*720e-6,AbsTol=1e-15);
-            testCase.verifyEqual(plant.Cmvdc_F,4e-3,AbsTol=1e-15);
+            testCase.verifyFalse(isfield(plant,'Cmvdc_F'));
         end
 
         function testRecordedPhysicalLedgerPasses(testCase)

@@ -4,9 +4,6 @@ function cfg = init_v003_repaired_defaults()
 cfg = struct();
 cfg.V001_DabRampTime = 0.005;
 cfg.V001_MmcPmax = 8.0e6;
-cfg.V001_KphaseEnergy = 2.0;
-cfg.V001_KulEnergy2w = -0.22;
-cfg.V001_KulDc = 15.0;
 cfg.V001_ICircRefMax = 320.0;
 cfg.V001_KarmBal = 0.0;
 cfg.V001_fsDab = 20.0e3;
@@ -27,14 +24,13 @@ cfg.V003_StartupCurrentRamp_s = 20e-3;
 cfg.V003_StartupArmSlew_Vps = 8.0e6;
 cfg.V003_StartupIrefSlew_Aps = 20.0e3;
 cfg.V003_StartupCircSlew_Aps = 12.0e3;
-cfg.V003_StartupInsertionStep = 1.0;
 cfg.V003_StartupMatchThreshold_V = 1.20e3;
 cfg.V003_PowerStep_s = 1.0e-6;
 
 cfg.V003_TaskPreviewEnable = 0.0;
-% W8 full-switching identification: 12.093 ms energy lead and 20.546 ms
-% settling. The planner may use 13-30 ms preview; 30 ms is the default.
-cfg.FF_LongPreviewHorizon = 0.030;
+% E1 no-MVDC full-switching identification: 10.03 ms energy lead and
+% 17.05 ms settling. The planner has a fixed 24 ms internal horizon.
+cfg.FF_LongPreviewHorizon = 0.024;
 cfg.FF_PredTime = zeros(1,128);
 cfg.FF_PredPower = zeros(1,128);
 cfg.FF_PredSigma = zeros(1,128);
@@ -43,20 +39,11 @@ cfg.FF_PredValid = 0.0;
 cfg.FF_PredTimestamp = 0.0;
 cfg.FF_TaskCancel = 0.0;
 cfg.FF_TaskCancelTime = 1.0e9;
-cfg.FF_TaskP0 = 0.0;
-cfg.FF_TaskP1 = 1.60e6;
-cfg.FF_TaskStart = 0.25;
-cfg.FF_TaskRamp = 0.10;
-cfg.FF_TaskStepTime = 0.30;
-cfg.FF_TaskStepWidth = 0.20;
-cfg.FF_TaskStepPower = 0.80e6;
 cfg.FF_VoltageMpcWeightV = 1.0;
 cfg.FF_VoltageMpcWeightP = 2.0;
 cfg.FF_VoltageMpcWeightPhi = 0.002;
-cfg.FF_VoltageMpcStep = 0.00100;
 cfg.FF_LvCapEstimate = 720e-6*24;
-cfg.FF_MvdcBufferCap = 4.0e-3;
-cfg.FF_MmcPowerPathGain = 0.999241090919755;
+cfg.FF_MmcPowerPathGain = 0.99677;
 cfg.FF_MmcExecutionHorizon = 0.024;
 
 % The physical load is independent of the forecast supplied to the MMC.

@@ -42,15 +42,14 @@ s = struct('name',string(name),'enable',enable,'start_s',startTime, ...
 end
 
 function trace = simulate_scenario(s)
-clear v003_task_energy_manager_core
+    clear v003_no_mvdc_task_energy_manager_core
 Ts = 1.0e-3;
 t = (0:Ts:s.stop_s)';
 predTime = linspace(0.0,s.stop_s,128);
 predPower = task_power(predTime,s.P0_W,s.P1_W,s.start_s,s.ramp_s);
 predSigma = s.sigma_fraction*predPower;
 n = numel(t);
-x = zeros(n,18);
-dMvdcPrevious = 0.0;
+    x = zeros(n,17);
 dFbsmPrevious = 0.0;
 dVpriPrevious = 0.0;
 pGrid = s.P0_W;
@@ -62,27 +61,26 @@ for k = 1:n
     else
         pLoad = task_power(t(k),s.P0_W,s.P1_W,s.start_s,s.ramp_s);
     end
-    [vdc,vcap,vpri,wMvdc,wFbsm,wVpri] = buffer_state( ...
-        dMvdcPrevious,dFbsmPrevious,dVpriPrevious);
-    [reserve,eUp,eDown,dMvdc,dFbsm,dVpri,pRate,infeasible, ...
+    [vcap,vpri,wFbsm,wVpri] = buffer_state( ...
+        dFbsmPrevious,dVpriPrevious);
+    [reserve,eUp,eDown,dFbsm,dVpri,pRate,infeasible, ...
         slack,curtail,~,sequence,forecastNow,forecastEnd,headroomUp, ...
-        headroomDown] = v003_task_energy_manager_core( ...
+        headroomDown] = v003_no_mvdc_task_energy_manager_core( ...
         t(k),double(s.enable),predTime,predPower,predSigma,128.0, ...
-        valid,0.0,cancel,s.cancel_s,pLoad,pGrid,pLoad,wMvdc,wFbsm, ...
-        wVpri,vdc,vcap,vpri,4.0e-3,1.8e-3,720e-6,1097.0, ...
-        833.333333333333,8.0e6);
-    alphaGrid = 1.0-exp(-Ts/5.252e-3);
+        valid,0.0,cancel,s.cancel_s,pLoad,pGrid,pLoad,wFbsm,wVpri, ...
+        vcap,vpri,1.8e-3,720e-6,1097.0,833.333333333333, ...
+        0.024,0.024,0.99677,8.0e6);
+    alphaGrid = 1.0-exp(-Ts/4.3579e-3);
     pGrid = pGrid+alphaGrid*((pLoad+pRate)-pGrid);
     x(k,:) = [pLoad,forecastNow,forecastEnd,eUp,eDown,reserve, ...
-        dMvdc,dFbsm,dVpri,pRate,headroomUp,headroomDown,slack, ...
+        dFbsm,dVpri,pRate,headroomUp,headroomDown,slack, ...
         infeasible,curtail,sequence,valid,cancel];
-    dMvdcPrevious = dMvdc;
     dFbsmPrevious = dFbsm;
     dVpriPrevious = dVpri;
 end
 trace = array2table([t x],'VariableNames',{'time_s','actual_load_W', ...
     'forecast_now_W','forecast_end_W','required_up_J','required_down_J', ...
-    'reserve_J','delta_mvdc_J','delta_fbsm_J','delta_vpri_J', ...
+    'reserve_J','delta_fbsm_J','delta_vpri_J', ...
     'reserve_rate_W','headroom_up_J','headroom_down_J','slack_J', ...
     'infeasible','curtail_request_W','sequence_index','pred_valid', ...
     'task_cancel'});
@@ -108,21 +106,18 @@ row.headroom_down_min_J = min(trace.headroom_down_J);
 row.slack_max_J = max(trace.slack_J);
 row.infeasible_ratio = mean(trace.infeasible >= 0.5);
 row.allocation_error_max_J = max(abs(trace.reserve_J- ...
-    trace.delta_mvdc_J-trace.delta_fbsm_J-trace.delta_vpri_J));
+    trace.delta_fbsm_J-trace.delta_vpri_J));
 end
 
-function [vdc,vcap,vpri,wMvdc,wFbsm,wVpri] = buffer_state(dMvdc,dFbsm,dVpri)
-Cmvdc = 4.0e-3;
+function [vcap,vpri,wFbsm,wVpri] = buffer_state(dFbsm,dVpri)
 Csm = 1.8e-3;
 Cpri = 720e-6;
-vdc = sqrt(max(20.0e3^2+2.0*dMvdc/Cmvdc,19.0e3^2));
 vcapValue = sqrt(max(1097.0^2+2.0*dFbsm/(132.0*Csm), ...
     (0.90*1097.0)^2));
 vpriValue = sqrt(max(833.333333333333^2+2.0*dVpri/(24.0*Cpri), ...
     (0.70*833.333333333333)^2));
 vcap = vcapValue*ones(1,132);
 vpri = vpriValue*ones(1,24);
-wMvdc = 0.5*Cmvdc*vdc^2;
 wFbsm = 0.5*Csm*sum(vcap.^2);
 wVpri = 0.5*Cpri*sum(vpri.^2);
 end
@@ -157,12 +152,11 @@ legend(ax,cellstr(string({scenarios.name})),'Location','best', ...
     'Interpreter','none');
 
 ax = nexttile(layout,3); hold(ax,'on');
-plot(ax,traces{2}.time_s,traces{2}.delta_mvdc_J/1e3,'LineWidth',1.3);
 plot(ax,traces{2}.time_s,traces{2}.delta_fbsm_J/1e3,'LineWidth',1.3);
 plot(ax,traces{2}.time_s,traces{2}.delta_vpri_J/1e3,'LineWidth',1.3);
 ylabel(ax,'Allocated energy (kJ)'); xlabel(ax,'Time (s)');
 title(ax,'Fast-ramp multi-buffer allocation'); grid(ax,'on');
-legend(ax,{'MVDC','FBSM','Vpri'},'Location','best');
+legend(ax,{'FBSM','Vpri'},'Location','best');
 
 ax = nexttile(layout,4); hold(ax,'on');
 plot(ax,traces{2}.time_s,traces{2}.reserve_rate_W/1e3,'LineWidth',1.3);

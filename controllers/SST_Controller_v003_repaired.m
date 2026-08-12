@@ -1,28 +1,31 @@
-function [PWMAP1,PWMAP2,PWMAP3,PWMAP4,PWMAL1,PWMAL2,PWMAL3,PWMAL4,PWMBP1,PWMBP2,PWMBP3,PWMBP4,PWMBL1,PWMBL2,PWMBL3,PWMBL4,DABPWM1,DABPWM2,DABPWM3,DABPWM4,PWMCP1,PWMCP2,PWMCP3,PWMCP4,PWMCL1,PWMCL2,PWMCL3,PWMCL4,ACBreakerCmd,DBG] = f(t,iAP,iAL,iBP,iBL,iCP,iCL,VaP,VaL,VbP,VbL,VcP,VcL,Vpri,Vdc,ILoad,Vabc,Iabc,VdcL,IdcL,IdcSec,VbridgePri,VbridgeSec,ImagDab,IpriDcDab,IsecDcDab, V001_DabRampTime, V001_MmcPmax, V001_KphaseEnergy, V001_KulEnergy2w, V001_KulDc, V001_ICircRefMax, V001_KarmBal, V001_fsDab, V001_DAB_PHASE_SIGN, V001_DAB_SECONDARY_SHIFT, V001_DAB_PHI_BIAS, V001_MmcInnerMode, V001_MpcLeqScale, V001_MpcCandidateStepPu, V001_TimeOffset, V001_Circ100HzOptimizationEnable, V003_TaskPreviewEnable, FF_LongPreviewHorizon, FF_PredTime, FF_PredPower, FF_PredSigma, FF_PredN, FF_PredValid, FF_PredTimestamp, FF_TaskCancel, FF_TaskCancelTime, FF_TaskP0, FF_TaskP1, FF_TaskStart, FF_TaskRamp, FF_TaskStepTime, FF_TaskStepWidth, FF_TaskStepPower, FF_VoltageMpcWeightV, FF_VoltageMpcWeightP, FF_VoltageMpcWeightPhi, FF_VoltageMpcStep, FF_LvCapEstimate, FF_MvdcBufferCap, FF_MmcPowerPathGain, FF_MmcExecutionHorizon, V003_StartupParamCheck_s, V003_StartupPrime_s, V003_StartupArmMatch_s, V003_StartupCloseEarliest_s, V003_StartupCurrentRamp_s, V003_StartupArmSlew_Vps, V003_StartupIrefSlew_Aps, V003_StartupCircSlew_Aps, V003_StartupInsertionStep, V003_StartupMatchThreshold_V, V003_PowerStep_s)
+function [PWMAP1,PWMAP2,PWMAP3,PWMAP4,PWMAL1,PWMAL2,PWMAL3,PWMAL4,PWMBP1,PWMBP2,PWMBP3,PWMBP4,PWMBL1,PWMBL2,PWMBL3,PWMBL4,DABPWM1,DABPWM2,DABPWM3,DABPWM4,PWMCP1,PWMCP2,PWMCP3,PWMCP4,PWMCL1,PWMCL2,PWMCL3,PWMCL4,ACBreakerCmd,DBG] = f(t,iAP,iAL,iBP,iBL,iCP,iCL,VaP,VaL,VbP,VbL,VcP,VcL,Vpri,Vdc,ILoad,Vabc,Iabc,VdcL,IdcL,IdcSec,VbridgePri,VbridgeSec,ImagDab,IpriDcDab,IsecDcDab, V001_DabRampTime, V001_MmcPmax, V001_ICircRefMax, V001_KarmBal, V001_fsDab, V001_DAB_PHASE_SIGN, V001_DAB_SECONDARY_SHIFT, V001_DAB_PHI_BIAS, V001_MmcInnerMode, V001_MpcLeqScale, V001_MpcCandidateStepPu, V001_TimeOffset, V001_Circ100HzOptimizationEnable, V003_TaskPreviewEnable, FF_LongPreviewHorizon, FF_PredTime, FF_PredPower, FF_PredSigma, FF_PredN, FF_PredValid, FF_PredTimestamp, FF_TaskCancel, FF_TaskCancelTime, FF_VoltageMpcWeightV, FF_VoltageMpcWeightP, FF_VoltageMpcWeightPhi, FF_LvCapEstimate, FF_MmcPowerPathGain, FF_MmcExecutionHorizon, V003_StartupParamCheck_s, V003_StartupPrime_s, V003_StartupArmMatch_s, V003_StartupCloseEarliest_s, V003_StartupCurrentRamp_s, V003_StartupArmSlew_Vps, V003_StartupIrefSlew_Aps, V003_StartupCircSlew_Aps, V003_StartupMatchThreshold_V, V003_PowerStep_s)
 %#codegen
 % Production controller for the repaired full MMC-ISOP-DAB model.
 % Vabc is fixed to [Vab,Vbc,Vca] and is reconstructed to virtual phase
 % voltages before current-reference generation or AC power calculation.
 % Active-power regulation contains no PI path. The MMC uses a task-aware
 % finite-candidate energy MPC, while the DAB directly selects phase shift
-% from predicted LVdc energy. The 2*w circulating-current PR is retained.
-% Stage 1 intent:
-%   - Keep all 24 DAB modules gated off.
-%   - Use a conservative 50 Hz grid-following MMC NLM controller.
-%   - Make every controller port dimension explicit before higher-level control work.
+% from predicted LVdc energy. Circulating current is also regulated by a
+% finite-candidate predictive controller.
 
 Nmmc = 22;
 Ndab = 24;
 
 VdcRefBase = 20000.0;
-VdcRef = VdcRefBase;
-VhalfRef = 0.5*VdcRefBase;
+VhalfNominal = 0.5*VdcRefBase;
 VcapNom = 1097.0; % actual FBSM capacitor initial voltage V0 in this model
 Csm = 1.8e-3;
-Cmvdc = max(real(FF_MvdcBufferCap),0.0);
 Cpri = 720e-6;
-ClvEq = double(Ndab)*720e-6;
-LarmPhysical = 5.0e-3;
+ClvEq = max(abs(real(FF_LvCapEstimate)),1.0e-6);
+LarmSelf = 5.0e-3;
+LarmMutual = 4.998e-3;
+LcircVoltage = LarmSelf-LarmMutual;
+LcircCommonDrive = 2.0*LcircVoltage;
+LacSeries = 3.3e-3;
+RacSeries = 1.0;
+LacDifferential = 0.5*(LarmSelf+LarmMutual);
+LacEst = LacSeries+LacDifferential;
+RacEst = RacSeries;
 LdabExternal = 2.5e-6;
 LdabPrimaryLeakage = 5.3e-6;
 LdabSecondaryLeakage = 5.0e-6;
@@ -36,8 +39,6 @@ Fgrid = 50.0;
 Wgrid = 2.0*pi*Fgrid;
 
 TsCtrl = 50e-6;
-LacEst = 10.0e-3;
-RacEst = 0.25;
 MmcInnerMode = V001_MmcInnerMode; % 0: validated startup deadbeat, 1: stage3 robust predictive candidate
 MpcLeqScale = V001_MpcLeqScale;
 MpcCandidateStepPu = V001_MpcCandidateStepPu;
@@ -46,13 +47,9 @@ Imax = 420.0;
 Pmax = V001_MmcPmax;
 PgridCurrentMax = 1.5*VacPk*Imax;
 PgridLimit = min(Pmax,PgridCurrentMax);
-Kcirc = 1.2;
-KcircR2 = 120.0;
-KphaseEnergy = V001_KphaseEnergy;
 Circ100HzOptimizationEnable = V001_Circ100HzOptimizationEnable;
 ICircRefMax = V001_ICircRefMax;
 KarmBal = V001_KarmBal;
-KFbsmEnergyToVdc = 14.0;
 powerStep = limit_scalar(V003_PowerStep_s,0.25e-6,2.0e-6);
 startupParamCheck = max(V003_StartupParamCheck_s,powerStep);
 startupPrimeEnd = max(V003_StartupPrime_s,startupParamCheck + powerStep);
@@ -63,7 +60,6 @@ startupCurrentRamp = max(V003_StartupCurrentRamp_s,TsCtrl);
 startupArmSlew = max(V003_StartupArmSlew_Vps,1.0e5);
 startupIrefSlew = max(V003_StartupIrefSlew_Aps,100.0);
 startupCircSlew = max(V003_StartupCircSlew_Aps,100.0);
-startupInsertionStep = limit_scalar(round(V003_StartupInsertionStep),1.0,6.0);
 startupMatchThreshold = limit_scalar(V003_StartupMatchThreshold_V, ...
     0.25*VcapNom,2.0*VcapNom);
 
@@ -109,7 +105,6 @@ iDabSecondaryDc = vec_fixed(IsecDcDab,Ndab,0.0);
 
 vcapAll = [vaP vaL vbP vbL vcP vcL];
 vcapAvg = mean_abs(vcapAll,VcapNom);
-eFbsmDeviation = capacitor_energy_deviation(vcapAll,VcapNom,Csm);
 wAP = 0.5*Csm*sum_square_vec(vaP,Nmmc);
 wAL = 0.5*Csm*sum_square_vec(vaL,Nmmc);
 wBP = 0.5*Csm*sum_square_vec(vbP,Nmmc);
@@ -128,27 +123,28 @@ vdcCapB = 0.5*(sum_abs(vbP) + sum_abs(vbL));
 vdcCapC = 0.5*(sum_abs(vcP) + sum_abs(vcL));
 vdcCapEst = max((vdcCapA + vdcCapB + vdcCapC)/3.0, 1000.0);
 vdcEst = max(sum_abs(vpri), 1000.0);
-vdcCtrlMeas = max(vdcEst + KFbsmEnergyToVdc*(vcapAvg - VcapNom), 1000.0);
+VhalfPhysical = 0.5*vdcEst;
 iMmcDcUpper = -(real(iAP)+real(iBP)+real(iCP));
 iMmcDcLower = -(real(iAL)+real(iBL)+real(iCL));
 iMmcDcPhysical = 0.5*(iMmcDcUpper+iMmcDcLower);
 pMmcDcPhysical = vdcEst*iMmcDcPhysical;
-wMvdc = 0.5*Cmvdc*vdcEst*vdcEst;
 wVpri = 0.5*Cpri*sum_square_vec(vpri,Ndab);
 wLv = 0.5*ClvEq*mean_abs(vlv,800.0)^2;
-wArmL = 0.5*LarmPhysical*(real(iAP)^2+real(iAL)^2+ ...
-    real(iBP)^2+real(iBL)^2+real(iCP)^2+real(iCL)^2);
+% The upper/lower windings share a tightly coupled reactor and are connected
+% with opposite magnetic polarity. Its stored energy is therefore
+% 0.5*L*(iu^2+il^2)-M*iu*il, not six independent 5 mH energies.
+wArmL = coupled_arm_energy(real(iAP),real(iAL),LarmSelf,LarmMutual)+ ...
+    coupled_arm_energy(real(iBP),real(iBL),LarmSelf,LarmMutual)+ ...
+    coupled_arm_energy(real(iCP),real(iCL),LarmSelf,LarmMutual);
 wDabL = 0.5*(LdabExternal+LdabPrimaryLeakage)* ...
     sum_square_vec(iDabPrimary,Ndab)+ ...
     0.5*LdabSecondaryLeakage*sum_square_vec(iDabSecondary,Ndab)+ ...
     0.5*LdabMagnetizing*sum_square_vec(iDabMagnetizing,Ndab);
-wStoredTotal = wFbsm+wMvdc+wVpri+wLv+wArmL+wDabL;
+wStoredTotal = wFbsm+wVpri+wLv+wArmL+wDabL;
 
 theta = Wgrid*tAbs;
 vabcMeas = vec_fixed(Vabc,3,0.0);
 iabcMeas = vec_fixed(Iabc,3,0.0);
-vdcLMean = mean_abs(VdcL,0.0);
-idcLMean = mean_abs(IdcL,0.0);
 iDabMagnetizingRms = sqrt(sum_square_vec(iDabMagnetizing,Ndab)/ ...
     double(Ndab));
 
@@ -178,8 +174,6 @@ pGridTrue = ea*iA + eb*iB + ec*iC;
     ac_truth_filter(tAbs,ea,eb,ec,iA,iB,iC,pGridTrue,qGridTrue);
 
 pLoadMeasured = max(real(ILoad),0.0)*mean_abs(vlv,800.0);
-pLvFastDamp = 0.0;
-lvFastSat = 0.0;
 pDabVoltagePred = VlvRef;
 pDabCostMean = 0.0;
 pDabShortPreview = 0.0;
@@ -193,8 +187,8 @@ pDabBaseLoad = pLoadMeasured;
     DabCarrierStartTime,DabStartTime,DabRampTime, ...
     fsDab,LdabEq,nPriSec,VlvRef,PdabMaxTotal,KpriBal,PpriBalLimit,phiMax, ...
     DAB_PHASE_SIGN,DAB_SECONDARY_SHIFT,DAB_PHI_BIAS,FF_VoltageMpcWeightV, ...
-    FF_VoltageMpcWeightP,FF_VoltageMpcWeightPhi,FF_VoltageMpcStep, ...
-    FF_LvCapEstimate,TsCtrl,powerStep);
+    FF_VoltageMpcWeightP,FF_VoltageMpcWeightPhi, ...
+    Cpri,FF_LvCapEstimate,TsCtrl,powerStep);
 [pDabBridgePrimaryDiagnostic,pDabBridgeSecondaryDiagnostic, ...
     pDabInductorPortRaw, ...
     pDabCopperLossRaw] = ...
@@ -211,31 +205,33 @@ dabModeMarker = 5.0;
 % Only reconstructed phase voltages enter power feedback and current reference.
 pGridMeasuredRaw = pGridTrue;
 wFbsmRef = double(6*Nmmc)*0.5*Csm*VcapNom*VcapNom;
-wMvdcRef = 0.5*Cmvdc*VdcRefBase*VdcRefBase;
 wVpriRef = double(Ndab)*0.5*Cpri* ...
     (VdcRefBase/double(Ndab))^2;
-[eMmcPreviewTarget,eTaskReqUp,eTaskReqDown,dETaskMvdc,dETaskFbsm, ...
-    dETaskVpri,pMmcPreview,taskManagerInfeasible,taskManagerSlack, ...
+[eMmcPreviewTarget,eTaskReqUp,eTaskReqDown,dETaskFbsm,dETaskVpri, ...
+    pMmcPreview,taskManagerInfeasible,taskManagerSlack, ...
     taskCurtailPower,~,taskSequenceIndex,pTaskNow, ...
     pTaskLong,taskHeadroomUp,taskHeadroomDown] = ...
-    v003_task_energy_manager_core(tAbs,V003_TaskPreviewEnable, ...
+    v003_no_mvdc_task_energy_manager_core(tAbs,V003_TaskPreviewEnable, ...
     FF_PredTime,FF_PredPower,FF_PredSigma,FF_PredN,FF_PredValid, ...
     FF_PredTimestamp,FF_TaskCancel,FF_TaskCancelTime,pLoadMeasured, ...
-    pGridMeasuredRaw,pDabPrimaryRaw,wMvdc,wFbsm,wVpri,vdcEst, ...
-    vcapAll,vpri,Cmvdc,Csm,Cpri,VcapNom,VdcRefBase/double(Ndab), ...
-    PgridLimit);
+    pGridMeasuredRaw,pDabPrimaryRaw,wFbsm,wVpri,vcapAll,vpri, ...
+    Csm,Cpri,VcapNom,VdcRefBase/double(Ndab), ...
+    FF_LongPreviewHorizon,FF_MmcExecutionHorizon, ...
+    FF_MmcPowerPathGain,PgridLimit);
 wFbsmTarget = wFbsmRef+dETaskFbsm;
-wMvdcTarget = wMvdcRef+dETaskMvdc;
 wVpriTarget = wVpriRef+dETaskVpri;
-wMmcBuffer = wFbsm+wMvdc+wVpri+wArmL;
-wMmcTarget = wFbsmTarget+wMvdcTarget+wVpriTarget;
+wMmcBuffer = wFbsm+wVpri+wArmL;
+% The arm inductors are part of the measured balance, but their instantaneous
+% magnetic energy is not a capacitor reserve target. Carrying the measured
+% value on both sides prevents normal AC/circulating current from appearing
+% as a fictitious capacitor-energy error.
+wMmcTarget = wFbsmTarget+wVpriTarget+wArmL;
 [pGridToMmc,pGridPredicted,eMmcPredicted,pGridMpcCost, ...
     pHoldDbg,pGridFiltDbg,mmcControlTime,mmcFilterTime, ...
     pDabPrimaryFilt,pTotalLossEstimate] = ...
-    mmc_physical_energy_fcs_mpc(tAbs,vdcEst,min_abs(vcapAll), ...
-    max_abs(vcapAll),pGridMeasuredRaw,pDabPrimaryRaw,wMmcBuffer, ...
-    wMmcTarget,pMmcPreview,VcapNom,PgridLimit,TsCtrl);
-pGridVdcCtrl = pGridToMmc;
+    mmc_physical_energy_fcs_mpc(tAbs,pGridMeasuredRaw,pDabPrimaryRaw,wMmcBuffer, ...
+    wMmcTarget,pMmcPreview,PgridLimit,TsCtrl);
+pGridEnergyCtrl = pGridToMmc;
 modulationRamp = smooth01((tAbs-startupPrimeEnd)/startupArmMatch);
 currentRamp = smooth01((tAbs-startupCloseEarliest)/startupCurrentRamp);
 [iArefRaw,iBrefRaw,iCrefRaw] = current_ref_pq_abc( ...
@@ -248,7 +244,7 @@ currentRamp = smooth01((tAbs-startupCloseEarliest)/startupCurrentRamp);
     currentVoltageMargin,currentControlTime,currentCandidateIndex, ...
     currentNegD,currentNegQ] = ...
     joint_alpha_beta_current_mpc(tAbs,theta,ea,eb,ec,iA,iB,iC, ...
-    iAref,iBref,iCref,LacEst,RacEst,TsCtrl,VhalfRef, ...
+    iAref,iBref,iCref,LacEst,RacEst,TsCtrl,VhalfPhysical, ...
     MmcInnerMode,MpcLeqScale,MpcCandidateStepPu);
 vAcmd = modulationRamp*vAcmd;
 vBcmd = modulationRamp*vBcmd;
@@ -267,7 +263,7 @@ iCircC = 0.5*(real(iCP) + real(iCL));
 
 iZCommonFF = -pDabPrimaryFilt/max(3.0*vdcEst,1.0);
 [iZTotalEnergy,pMmcLossEstimate,iZEnergyCost] = ...
-    common_energy_current_mpc(tAbs,wFbsm+wArmL,wFbsmTarget, ...
+    common_energy_current_mpc(tAbs,wFbsm+wArmL,wFbsmTarget+wArmL, ...
     pGridMeasuredRaw,pMmcDcPhysical,pTotalLossEstimate,vdcEst,iZCommonFF, ...
     TsCtrl,ICircRefMax);
 commonCircTarget = iZCommonFF+iZTotalEnergy;
@@ -283,40 +279,46 @@ commonCircTarget = iZCommonFF+iZTotalEnergy;
     V003_StartupCloseEarliest_s+V003_StartupCurrentRamp_s,ICircRefMax);
 iZDistributionAmplitude = sqrt((2.0/3.0)*(iZDistributionA^2+ ...
     iZDistributionB^2+iZDistributionC^2));
+% With the dedicated MVDC capacitor removed, the series C1 stack is the
+% physical DC terminal. Center both arm references on its measured half
+% voltage so normal MVDC motion is not imposed across the reactor leakage.
 [vCircA,vCircB,vCircC,circFilterTime,circFilterState, ...
     circMpcCost,circVoltageMargin] = ...
     joint_predictive_circulating_voltage(tAbs,iCircA,iCircB,iCircC, ...
-    iCircRefA,iCircRefB,iCircRefC,15.0e-6,0.0,50.0e-6,VhalfRef);
+    iCircRefA,iCircRefB,iCircRefC,LcircVoltage,0.0,50.0e-6,VhalfPhysical);
 
 vUlA = 0.0;
 vUlB = 0.0;
 vUlC = 0.0;
 
-vBalAP = arm_mean_bias(vaP,iAP,VcapNom,KarmBal,VhalfRef);
-vBalAL = arm_mean_bias(vaL,iAL,VcapNom,KarmBal,VhalfRef);
-vBalBP = arm_mean_bias(vbP,iBP,VcapNom,KarmBal,VhalfRef);
-vBalBL = arm_mean_bias(vbL,iBL,VcapNom,KarmBal,VhalfRef);
-vBalCP = arm_mean_bias(vcP,iCP,VcapNom,KarmBal,VhalfRef);
-vBalCL = arm_mean_bias(vcL,iCL,VcapNom,KarmBal,VhalfRef);
+vBalAP = arm_mean_bias(vaP,iAP,VcapNom,KarmBal,VhalfPhysical);
+vBalAL = arm_mean_bias(vaL,iAL,VcapNom,KarmBal,VhalfPhysical);
+vBalBP = arm_mean_bias(vbP,iBP,VcapNom,KarmBal,VhalfPhysical);
+vBalBL = arm_mean_bias(vbL,iBL,VcapNom,KarmBal,VhalfPhysical);
+vBalCP = arm_mean_bias(vcP,iCP,VcapNom,KarmBal,VhalfPhysical);
+vBalCL = arm_mean_bias(vcL,iCL,VcapNom,KarmBal,VhalfPhysical);
 
-vArmRefAP = VhalfRef - vAcmd + vCircA + vUlA + vBalAP;
-vArmRefAL = VhalfRef + vAcmd + vCircA - vUlA + vBalAL;
-vArmRefBP = VhalfRef - vBcmd + vCircB + vUlB + vBalBP;
-vArmRefBL = VhalfRef + vBcmd + vCircB - vUlB + vBalBL;
-vArmRefCP = VhalfRef - vCcmd + vCircC + vUlC + vBalCP;
-vArmRefCL = VhalfRef + vCcmd + vCircC - vUlC + vBalCL;
+vArmRefAP = VhalfPhysical - vAcmd + vCircA + vUlA + vBalAP;
+vArmRefAL = VhalfPhysical + vAcmd + vCircA - vUlA + vBalAL;
+vArmRefBP = VhalfPhysical - vBcmd + vCircB + vUlB + vBalBP;
+vArmRefBL = VhalfPhysical + vBcmd + vCircB - vUlB + vBalBL;
+vArmRefCP = VhalfPhysical - vCcmd + vCircC + vUlC + vBalCP;
+vArmRefCL = VhalfPhysical + vCcmd + vCircC - vUlC + vBalCL;
 [vArmRefAP,vArmRefAL,vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL, ...
     armRefLimited] = arm_reference_slew6(tAbs,vArmRefAP,vArmRefAL, ...
-    vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL,startupArmSlew,VhalfRef);
+    vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL,startupArmSlew,VhalfPhysical);
 [sAP,nAP,sAL,nAL,nLimA] = phase_arm_pair_fcs( ...
     tAbs,1,vArmRefAP,vArmRefAL,vaP,vaL,iAP,iAL,Nmmc,VcapNom, ...
-    vdcEst,powerStep,ea,iA,iModRefA,iCircRefA,13.0e-3,RacEst);
+    vdcEst,powerStep,ea,iA,iModRefA,iCircRefA,LacEst,RacEst, ...
+    LcircCommonDrive);
 [sBP,nBP,sBL,nBL,nLimB] = phase_arm_pair_fcs( ...
     tAbs,2,vArmRefBP,vArmRefBL,vbP,vbL,iBP,iBL,Nmmc,VcapNom, ...
-    vdcEst,powerStep,eb,iB,iModRefB,iCircRefB,13.0e-3,RacEst);
+    vdcEst,powerStep,eb,iB,iModRefB,iCircRefB,LacEst,RacEst, ...
+    LcircCommonDrive);
 [sCP,nCP,sCL,nCL,nLimC] = phase_arm_pair_fcs( ...
     tAbs,3,vArmRefCP,vArmRefCL,vcP,vcL,iCP,iCL,Nmmc,VcapNom, ...
-    vdcEst,powerStep,ec,iC,iModRefC,iCircRefC,13.0e-3,RacEst);
+    vdcEst,powerStep,ec,iC,iModRefC,iCircRefC,LacEst,RacEst, ...
+    LcircCommonDrive);
 
 vInsertedAP = dot_vec(sAP,vaP,Nmmc);
 vInsertedAL = dot_vec(sAL,vaL,Nmmc);
@@ -396,11 +398,11 @@ DBG(9)  = iC;
 DBG(10) = max_abs(vcapAll);
 DBG(11) = min_abs(vcapAll);
 DBG(12) = std_fixed(vcapAll);
-DBG(13) = mean_abs(vpri,VhalfRef/double(Ndab));
+DBG(13) = mean_abs(vpri,VhalfNominal/double(Ndab));
 DBG(14) = mean_abs(vlv,800.0);
 DBG(15) = real(ILoad);
 DBG(16) = vdcCapEst;
-DBG(17) = vdcCtrlMeas;
+DBG(17) = vdcEst;
 DBG(18) = max([abs(iCircA),abs(iCircB),abs(iCircC)]);
 DBG(19) = max([abs(iCircRefA),abs(iCircRefB),abs(iCircRefC)]);
 DBG(20) = 2.0; % v002 all-MPC controller marker
@@ -447,12 +449,12 @@ DBG(60) = pDabCostMean;
 DBG(61) = pDabBaseLoad;
 DBG(62) = VlvRef - mean_abs(vlv,VlvRef);
 DBG(63) = dabModeMarker;
-DBG(64) = dETaskMvdc;
+DBG(64) = 0.0; % removed dedicated-MVDC-capacitor allocation channel
 DBG(65) = dETaskFbsm;
 DBG(66) = taskHeadroomUp;
 DBG(67) = taskHeadroomDown;
 DBG(68) = taskManagerSlack;
-DBG(69) = pGridVdcCtrl;
+DBG(69) = pGridEnergyCtrl;
 DBG(70) = pGridPredicted;
 DBG(71) = taskManagerInfeasible + ...
     2.0*double(taskCurtailPower > 1.0) + 0.001*taskSequenceIndex;
@@ -583,7 +585,7 @@ DBG(221) = wFbsm;
 DBG(222) = wUlA;
 DBG(223) = wUlB;
 DBG(224) = wUlC;
-DBG(225) = wMvdc;
+DBG(225) = 0.0; % no dedicated MVDC capacitor in the production plant
 DBG(226) = wVpri;
 DBG(227) = wLv;
 DBG(228) = wArmL;
@@ -634,6 +636,11 @@ y = 0.0;
 for k = 1:n
     y = y+xv(k)*xv(k);
 end
+end
+
+function energy = coupled_arm_energy(iUpper,iLower,Lself,Lmutual)
+energy = 0.5*Lself*(iUpper*iUpper+iLower*iLower)- ...
+    Lmutual*iUpper*iLower;
 end
 
 function [pPri,pSec,pInductorPort,pCopper] = ...
@@ -705,14 +712,15 @@ function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow, ...
     dab_lv_voltage_fcs_mpc(t,vpri,vlv,iL,iSec,iPriDc,iSecDc, ...
     ILoad,tCarrierStart,tPowerStart, ...
     tRamp,fs,Lsigma,nps,VlvRef,PmaxTotal,Kbal,pBalLim,phiLim, ...
-    phaseSign,secondaryShift,phiBias,wV,wP,wPhi,dphiBase, ...
-    lvCapEstimate,Ts,powerStep)
+    phaseSign,secondaryShift,phiBias,wV,wP,wPhi, ...
+    primaryCapEstimate,lvCapEstimate,Ts,powerStep)
 % Cycle-synchronous DAB FCS-MPC with measured bridge-power correction.
 persistent phiNext phiActive carrierCycleLast carrierGateEnabled ...
     pMeasuredPriFilt pMeasuredSecFilt pPriAccum pSecAccum ...
     pPriRawLast pSecRawLast tCycleStart powerCycleLast ...
     tControlLast tPowerLast initialized
 N = numel(vpri);
+cPri = max(abs(real(primaryCapEstimate)),1.0e-9);
 gateTimeStep = powerStep;
 samplesPerPeriod = max(round(1.0/(fs*gateTimeStep)),4.0);
 if isempty(initialized)
@@ -833,18 +841,18 @@ else
     if t+1.0e-12 >= tControlLast+0.99*Ts
         wPriAvg = 0.0;
         for j = 1:N
-            wPriAvg = wPriAvg+0.5*720e-6*vp(j)*vp(j);
+            wPriAvg = wPriAvg+0.5*cPri*vp(j)*vp(j);
         end
         wPriAvg = wPriAvg/double(N);
         pBal = zeros(1,24);
         for j = 1:N
-            wPri = 0.5*720e-6*vp(j)*vp(j);
+            wPri = 0.5*cPri*vp(j)*vp(j);
             pBal(j) = limit_scalar(Kbal*(wPri-wPriAvg), ...
                 -pBalLim,pBalLim);
         end
         pBal = pBal-mean(pBal);
 
-        levelStep = 1.0+0.0*dphiBase;
+        levelStep = 1.0;
         phiBest = phiNext;
         costBest = 1.0e30;
         for action = 0:(2*N)
@@ -890,7 +898,7 @@ else
                 iSeriesPred = pCand/vpriSum;
                 for j = 1:N
                     pInputModule(j) = vp(j)*iSeriesPred;
-                    wPriPred(j) = 0.5*720e-6*vp(j)*vp(j)+ ...
+                    wPriPred(j) = 0.5*cPri*vp(j)*vp(j)+ ...
                         Ts*(pInputModule(j)-pCandModule(j));
                 end
                 vpriCost = std_fixed(wPriPred)/ ...
@@ -1177,8 +1185,8 @@ end
 
 function [pBest,pGridPred,wPredBest,costBest,pHoldDbg,pGridFiltDbg, ...
     tControlLastDbg,tFilterLastDbg,pDabFiltDbg,pLossDbg] = ...
-    mmc_physical_energy_fcs_mpc(t,Vdc,VcapMin,VcapMax,pGridMeasured, ...
-    pDabMeasured,wNow,wTarget,pReserveRate,VcapNom,Pmax,Ts)
+    mmc_physical_energy_fcs_mpc(t,pGridMeasured, ...
+    pDabMeasured,wNow,wTarget,pReserveRate,Pmax,Ts)
 % Five-step finite-candidate supervisor using the measured energy balance.
 persistent pHold pGridFilt pDabFilt pLossFilt wLossPrevious ...
     tLossLast tControlLast tFilterLast initialized
@@ -1231,14 +1239,14 @@ end
 dP = max(0.003125*Pmax,25.0e3);
 pBest = pHold;
 [costBest,wPredBest] = physical_energy_candidate_cost( ...
-    pBest,pHold,pDabFilt,pLossFilt,pReserveRate,wNow,wTarget,Vdc, ...
-    VcapMin,VcapMax,VcapNom,Pmax,predictionHorizon,dP);
+    pBest,pHold,pDabFilt,pLossFilt,pReserveRate,wNow,wTarget, ...
+    Pmax,predictionHorizon,dP);
 if t+1.0e-12 >= tControlLast+0.99*supervisoryTs
     for q = -8:8
         pCand = limit_scalar(pHold+double(q)*dP,-0.10*Pmax,Pmax);
         [costCand,wPredCand] = physical_energy_candidate_cost( ...
             pCand,pHold,pDabFilt,pLossFilt,pReserveRate,wNow,wTarget, ...
-            Vdc,VcapMin,VcapMax,VcapNom,Pmax,predictionHorizon,dP);
+            Pmax,predictionHorizon,dP);
         if costCand < costBest
             costBest = costCand;
             pBest = pCand;
@@ -1261,19 +1269,13 @@ pLossDbg = pLossFilt;
 end
 
 function [cost,wPred] = physical_energy_candidate_cost( ...
-    pCand,pPrevious,pDab,pLoss,pReserveRate,wNow,wTarget,Vdc, ...
-    VcapMin,VcapMax,VcapNom,Pmax,H,dP)
+    pCand,pPrevious,pDab,pLoss,pReserveRate,wNow,wTarget,Pmax,H,dP)
 wPred = wNow+H*(pCand-pDab-pLoss);
 energyError = (wPred-wTarget)/25.0e3;
 powerBalance = (pCand-pDab-pLoss-pReserveRate)/max(Pmax,1.0);
 movement = (pCand-pPrevious)/max(8.0*dP,1.0);
-vdcOver = max((Vdc-21000.0)/1000.0,0.0);
-vdcUnder = max((19000.0-Vdc)/1000.0,0.0);
-vcapOver = max((VcapMax-1.10*VcapNom)/(0.10*VcapNom),0.0);
-vcapUnder = max((0.90*VcapNom-VcapMin)/(0.10*VcapNom),0.0);
 cost = energyError*energyError+0.10*powerBalance*powerBalance+ ...
-    0.05*movement*movement+25.0*(vdcOver*vdcOver+vdcUnder*vdcUnder+ ...
-    vcapOver*vcapOver+vcapUnder*vcapUnder);
+    0.05*movement*movement;
 end
 
 function [iEnergy,pLossDbg,costBest] = common_energy_current_mpc( ...
@@ -1808,9 +1810,8 @@ end
 function [a,b,c,limited] = startup_slew_absolute_circulating_reference( ...
     t,commonTarget,distributionA,distributionB,distributionC, ...
     startupRate,startupRelease,iLimit)
-% Apply the startup slew only while the AC current ramp is active. The
-% predictive current loop executes the finite arm-energy candidates after
-% startup without converting them into a different trajectory.
+% Limit the reference only while the AC current ramp is active. The arm
+% energy MPC must retain its full post-startup correction bandwidth.
 persistent referenceHold tLast initialized
 if isempty(initialized)
     referenceHold = zeros(1,3);
@@ -1880,7 +1881,8 @@ end
 
 function [sUpper,nUpper,sLower,nLower,limited] = phase_arm_pair_fcs( ...
     t,phaseIndex,vRefUpper,vRefLower,vcUpper,vcLower,iUpper,iLower, ...
-    N,Vfallback,Vdc,TsPlant,ePhase,iLine,iLineRef,iCircRef,Lline,Rline)
+    N,Vfallback,Vdc,TsPlant,ePhase,iLine,iLineRef,iCircRef,Lline,Rline, ...
+    LcircCommonDrive)
 persistent nUpperHold nLowerHold tLast lineSqFilt initialized
 if isempty(nUpperHold)
     nUpperHold = zeros(1,3,'int32');
@@ -1901,7 +1903,6 @@ wLowerNow = 0.5*1.8e-3*sum_square_vec(vLower,N);
 wUlScale = max(0.02*(wUpperNow+wLowerNow),200.0);
 mUpper = limit_scalar(vRefUpper/vUpperMean,0.0,double(N));
 mLower = limit_scalar(vRefLower/vLowerMean,0.0,double(N));
-mPair = limit_scalar(mUpper+mLower,0.0,double(2*N));
 limited = double(vRefUpper < 0.0 || vRefLower < 0.0 || ...
     vRefUpper > double(N)*vUpperMean || ...
     vRefLower > double(N)*vLowerMean);
@@ -1920,57 +1921,14 @@ if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
     lineSqMean = max(mean(lineSqFilt),1.0e-4);
     phasePriority = limit_scalar(1.0+8.0* ...
         (lineSqFilt(idx)-lineSqMean)/lineSqMean,0.50,2.0);
-    pairFloor = int32(floor(mPair));
-    pairCeil = int32(ceil(mPair));
-    upperCenter = int32(round(mUpper));
     iCirc = 0.5*(real(iUpper)+real(iLower));
     vDiffTarget = 0.5*(vRefLower-vRefUpper);
-    bestCost = 1.0e30;
-    nUpperBest = nUpperHold(idx);
-    nLowerBest = nLowerHold(idx);
-    for pairChoice = 0:1
-        if pairChoice == 0
-            nPair = pairFloor;
-        else
-            nPair = pairCeil;
-        end
-        for upperOffset = -2:2
-            nU = int32(limit_scalar(double(upperCenter)+double(upperOffset), ...
-                0.0,double(N)));
-            nL = nPair-nU;
-            insertionStepOkay = abs(double(nU-nUpperHold(idx))) <= 1.0 && ...
-                abs(double(nL-nLowerHold(idx))) <= 1.0;
-            if nL >= 0 && nL <= N && insertionStepOkay
-                vU = prefixUpper(double(nU)+1);
-                vL = prefixLower(double(nL)+1);
-                commonDrive = Vdc-vU-vL;
-                leakageInductance = 6.0e-6;
-                iCircPred = iCirc + TsPlant/leakageInductance*commonDrive;
-                vConverter = 0.5*(vL-vU);
-                iLinePred = real(iLine)+TsPlant/max(Lline,1.0e-6)* ...
-                    (ePhase-vConverter-Rline*real(iLine));
-                lineErrorScale = max(1.0,0.02*abs(real(iLineRef)))/ ...
-                    sqrt(phasePriority);
-                lineTrackingCost = ((iLinePred-real(iLineRef))/ ...
-                    lineErrorScale)^2;
-                diffError = (0.5*(vL-vU)-vDiffTarget)/max(Vfallback,50.0);
-                targetError = (double(nU)-mUpper)^2 + ...
-                    (double(nL)-mLower)^2;
-                energyHorizon = 50.0e-6;
-                wUpperPred = wUpperNow+energyHorizon*vU*real(iUpper);
-                wLowerPred = wLowerNow+energyHorizon*vL*real(iLower);
-                ulEnergyCost = ((wUpperPred-wLowerPred)/wUlScale)^2;
-                circTrackingCost = ((iCircPred-real(iCircRef))/40.0)^2;
-                cost = lineTrackingCost+circTrackingCost + ...
-                    0.30*ulEnergyCost+0.05*diffError^2+0.002*targetError;
-                if cost < bestCost
-                    bestCost = cost;
-                    nUpperBest = nU;
-                    nLowerBest = nL;
-                end
-            end
-        end
-    end
+    [nUpperBest,nLowerBest] = v003_phase_arm_pair_candidate_core( ...
+        nUpperHold(idx),nLowerHold(idx),mUpper,mLower, ...
+        prefixUpper,prefixLower,wUpperNow,wLowerNow,wUlScale, ...
+        iUpper,iLower,N,Vdc,TsPlant,ePhase,iLine,iLineRef,iCircRef, ...
+        Lline,Rline,Vfallback,phasePriority,vDiffTarget,iCirc, ...
+        LcircCommonDrive);
     nUpperHold(idx) = nUpperBest;
     nLowerHold(idx) = nLowerBest;
     tLast(idx) = t;

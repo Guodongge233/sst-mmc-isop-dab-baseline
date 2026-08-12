@@ -86,13 +86,13 @@ classdef test_v003_repaired_w8 < matlab.unittest.TestCase
             averageSource = fileread(fullfile(testCase.RepoRoot,'scripts', ...
                 'run_v003_w8_composite_average_identification.m'));
 
-            testCase.verifyEqual(cfg.FF_LongPreviewHorizon,30e-3,AbsTol=eps);
+            testCase.verifyEqual(cfg.FF_LongPreviewHorizon,24e-3,AbsTol=eps);
             testCase.verifyEqual(cfg.FF_MmcExecutionHorizon,24e-3,AbsTol=eps);
             testCase.verifyEqual(cfg.FF_MmcPowerPathGain, ...
-                0.999241090919755,AbsTol=1e-15);
+                0.99677,AbsTol=1e-15);
             testCase.verifyFalse(contains(controller,'60.0e3'));
             testCase.verifyTrue(contains(controller, ...
-                'v003_task_energy_manager_core'));
+                'v003_no_mvdc_task_energy_manager_core'));
             testCase.verifyFalse(contains(averageSource,'720e-5'));
             testCase.verifyFalse(contains(averageSource,'KpVdc'));
             testCase.verifyFalse(contains(averageSource,'KiVdc'));

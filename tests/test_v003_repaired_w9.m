@@ -19,7 +19,6 @@ classdef test_v003_repaired_w9 < matlab.unittest.TestCase
 
             testCase.verifyEqual(trace.reserve_J,zeros(height(trace),1));
             testCase.verifyEqual(trace.reserveRate_W,zeros(height(trace),1));
-            testCase.verifyEqual(trace.deltaMvdc_J,zeros(height(trace),1));
             testCase.verifyEqual(trace.deltaFbsm_J,zeros(height(trace),1));
             testCase.verifyEqual(trace.deltaVpri_J,zeros(height(trace),1));
             testCase.verifyEqual(trace.infeasible,zeros(height(trace),1));
@@ -35,8 +34,8 @@ classdef test_v003_repaired_w9 < matlab.unittest.TestCase
             testCase.verifyGreaterThan(max(trace.reserveRate_W(before)),0.0);
             testCase.verifyLessThan(abs(trace.reserve_J(end)),500.0);
             testCase.verifyEqual(max(trace.infeasible),0.0);
-            testCase.verifyEqual(trace.reserve_J,trace.deltaMvdc_J+ ...
-                trace.deltaFbsm_J+trace.deltaVpri_J,AbsTol=1e-9);
+            testCase.verifyEqual(trace.reserve_J,trace.deltaFbsm_J+ ...
+                trace.deltaVpri_J,AbsTol=1e-9);
         end
 
         function testCancellationAndDropoutRemoveOvercharge(testCase)
@@ -57,9 +56,9 @@ classdef test_v003_repaired_w9 < matlab.unittest.TestCase
         end
 
         function testHeadroomComesFromActualCapacitorVoltages(testCase)
-            nominal = manager_headroom(20.0e3,1097.0,833.333333333333);
-            high = manager_headroom(20.95e3,1.095*1097.0,1.295*833.333333333333);
-            low = manager_headroom(19.05e3,0.905*1097.0,0.705*833.333333333333);
+            nominal = manager_headroom(1097.0,833.333333333333);
+            high = manager_headroom(1.095*1097.0,1.295*833.333333333333);
+            low = manager_headroom(0.905*1097.0,0.705*833.333333333333);
 
             testCase.verifyGreaterThan(nominal(1),high(1));
             testCase.verifyGreaterThan(nominal(2),low(2));
@@ -71,17 +70,20 @@ classdef test_v003_repaired_w9 < matlab.unittest.TestCase
             controller = fileread(fullfile(testCase.RepoRoot,'controllers', ...
                 'SST_Controller_v003_repaired.m'));
             manager = fileread(fullfile(testCase.RepoRoot,'controllers', ...
-                'v003_task_energy_manager_core.m'));
+                'v003_no_mvdc_task_energy_manager_core.m'));
             dabStart = strfind(controller,'dab_lv_voltage_fcs_mpc(');
             dabEnd = strfind(controller,'dab_bridge_power_truth(');
             dabCall = controller(dabStart(1):dabEnd(1)-1);
 
             testCase.verifyTrue(contains(controller, ...
-                'wMmcTarget,pMmcPreview,VcapNom'));
+                'wMmcTarget,pMmcPreview,PgridLimit'));
             testCase.verifyFalse(contains(dabCall,'FF_Pred'));
             testCase.verifyTrue(contains(controller, ...
                 'DBG(58) = pDabShortPreview'));
             testCase.verifyTrue(contains(manager,'rhoReserve = 0.70'));
+            testCase.verifyTrue(contains(manager,'pathTau = 4.3579e-3'));
+            testCase.verifyTrue(contains(manager, ...
+                'pathGain = min(max(pathGainInput,0.80),1.20)'));
             testCase.verifyTrue(contains(manager,'for s1 = -1:1'));
             testCase.verifyTrue(contains(manager,'for s2 = -1:1'));
             testCase.verifyTrue(contains(manager,'for s3 = -1:1'));
@@ -105,54 +107,52 @@ classdef test_v003_repaired_w9 < matlab.unittest.TestCase
 end
 
 function trace = run_manager_trace(enable,eventTime,cancelTime,dropTime)
-clear v003_task_energy_manager_core
+clear v003_no_mvdc_task_energy_manager_core
 t = (0:1e-3:0.16)';
 predTime = linspace(0.0,0.20,128);
 xPred = min(max((predTime-eventTime)/5.0e-3,0.0),1.0);
 predPower = 1.2e6+1.2e6*(xPred.^2.*(3.0-2.0*xPred));
 predSigma = zeros(1,128);
-data = zeros(numel(t),9);
+data = zeros(numel(t),8);
 for k = 1:numel(t)
     xLoad = min(max((t(k)-eventTime)/5.0e-3,0.0),1.0);
     loadPower = 1.2e6+1.2e6*xLoad*xLoad*(3.0-2.0*xLoad);
     valid = double(t(k) < dropTime);
     cancel = double(t(k) >= cancelTime);
-    [e,~,~,dMvdc,dFbsm,dVpri,pRate,infeasible,slack] = ...
+    [e,~,~,dFbsm,dVpri,pRate,infeasible,slack] = ...
         manager_call(t(k),double(enable),predTime,predPower,predSigma, ...
-        valid,cancel,cancelTime,loadPower,20.0e3,1097.0, ...
+        valid,cancel,cancelTime,loadPower,1097.0, ...
         833.333333333333);
-    data(k,:) = [e,pRate,dMvdc,dFbsm,dVpri,infeasible,slack,valid,cancel];
+    data(k,:) = [e,pRate,dFbsm,dVpri,infeasible,slack,valid,cancel];
 end
 trace = array2table([t data],'VariableNames',{'time_s','reserve_J', ...
-    'reserveRate_W','deltaMvdc_J','deltaFbsm_J','deltaVpri_J', ...
+    'reserveRate_W','deltaFbsm_J','deltaVpri_J', ...
     'infeasible','slack_J','predValid','taskCancel'});
 end
 
-function headroom = manager_headroom(vdc,vcapValue,vpriValue)
-clear v003_task_energy_manager_core
+function headroom = manager_headroom(vcapValue,vpriValue)
+clear v003_no_mvdc_task_energy_manager_core
 predTime = linspace(0.0,0.20,128);
 predPower = 1.2e6*ones(1,128);
 predSigma = zeros(1,128);
-[~,~,~,~,~,~,~,~,~,~,~,~,~,~,up,down] = manager_call( ...
+[~,~,~,~,~,~,~,~,~,~,~,~,~,up,down] = manager_call( ...
     0.0,1.0,predTime,predPower,predSigma,1.0,0.0,inf,1.2e6, ...
-    vdc,vcapValue,vpriValue);
+    vcapValue,vpriValue);
 headroom = [up down];
 end
 
 function varargout = manager_call(t,enable,predTime,predPower,predSigma, ...
-    valid,cancel,cancelTime,pLoad,vdc,vcapValue,vpriValue)
-Cmvdc = 4.0e-3;
+    valid,cancel,cancelTime,pLoad,vcapValue,vpriValue)
 Csm = 1.8e-3;
 Cpri = 720e-6;
 VcapNom = 1097.0;
 VpriNom = 833.333333333333;
 vcap = vcapValue*ones(1,132);
 vpri = vpriValue*ones(1,24);
-wMvdc = 0.5*Cmvdc*vdc^2;
 wFbsm = 0.5*Csm*sum(vcap.^2);
 wVpri = 0.5*Cpri*sum(vpri.^2);
-[varargout{1:nargout}] = v003_task_energy_manager_core( ...
+[varargout{1:nargout}] = v003_no_mvdc_task_energy_manager_core( ...
     t,enable,predTime,predPower,predSigma,128.0,valid,0.0, ...
-    cancel,cancelTime,pLoad,pLoad,pLoad,wMvdc,wFbsm,wVpri, ...
-    vdc,vcap,vpri,Cmvdc,Csm,Cpri,VcapNom,VpriNom,8.0e6);
+    cancel,cancelTime,pLoad,pLoad,pLoad,wFbsm,wVpri, ...
+    vcap,vpri,Csm,Cpri,VcapNom,VpriNom,0.024,0.024,0.99677,8.0e6);
 end

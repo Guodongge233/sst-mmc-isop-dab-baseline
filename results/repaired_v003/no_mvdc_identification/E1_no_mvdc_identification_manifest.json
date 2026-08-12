@@ -1,0 +1,37 @@
+{
+  "schema": "v003_no_mvdc_fullswitch_calibration_v1",
+  "source_case": "E1_no_mvdc_cap_preview_full",
+  "source_model_sha256": "d9abcd6c3cdc48efaab9f08ce92176e40b387f36da4de79d4162721ad73a571b",
+  "source_controller_sha256": "665393565f85117aec1ce1342cb5b81dbc427f31f8229a6ddd6134262ef9198f",
+  "continuous_from_zero": true,
+  "excitation": "continuous natural multi-level full-switching task trajectory",
+  "status": "historical_fullswitch_calibration_for_average_screening",
+  "dedicated_mvdc_capacitor_present": false,
+  "auxiliary_energy_path": "uMMC_to_W_Vpri",
+  "sample_time_s": 9.9999999999988987E-5,
+  "identified_energy_equivalent_lead_s": 0.010033727675894914,
+  "energy_rate_window_s": 0.005,
+  "lv_capacitance_F": 0.01728,
+  "lv_energy_window_s": 0.001,
+  "lv_energy_source_sample_time_max_s": 7.0000000000000617E-6,
+  "lv_energy_source_cases": [
+    "W6_M1_multimeter_semantics_82ms_r14",
+    "W6_M3_0p3MW_1us_120ms_r5"
+  ],
+  "lv_energy_gain": 0.97347544650966134,
+  "lv_energy_gain_ci95": [
+    0.96870455450331039,
+    0.97824633851601228
+  ],
+  "lv_energy_nrmse": 0.81291730530420825,
+  "lv_downsample_alias_guard": "Long-run 46 us Iclv trace is excluded; switching period is 50 us.",
+  "iZ_observed_multivariable_gain_W_per_A": 6847.542707293981,
+  "iZ_observed_multivariable_gain_ci95": [
+    6519.6492165726268,
+    7175.4361980153353
+  ],
+  "iZ_physical_gain_W_per_A": 60039.276467850534,
+  "path_table": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/no_mvdc_identification/E1_no_mvdc_path_identification.csv",
+  "operating_point_table": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/no_mvdc_identification/E1_no_mvdc_operating_points.csv",
+  "lv_energy_validation_table": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/no_mvdc_identification/E1_no_mvdc_lv_cap_energy_validation.csv"
+}

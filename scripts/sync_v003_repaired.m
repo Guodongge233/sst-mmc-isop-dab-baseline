@@ -8,7 +8,7 @@ end
 scriptDir = fileparts(mfilename('fullpath'));
 repoRoot = fileparts(scriptDir);
 if nargin < 2 || strlength(string(modelName)) == 0
-    modelName = 'TFFMMC_fullMMC_ISOPDAB_v003_repaired';
+    modelName = 'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
 end
 modelName = char(string(modelName));
 modelFile = fullfile(repoRoot,'models',[modelName '.slx']);
@@ -17,6 +17,7 @@ loadFile = fullfile(repoRoot,'loads','Actual_Load_Trace_v003_phase01.m');
 dbgSize = '[256 1]';
 
 load_system(modelFile);
+normalize_sst_capacitor_prompts(modelName);
 rt = sfroot;
 chart = find(rt,'-isa','Stateflow.EMChart', ...
     'Path',[modelName '/MPC_PR_SPS_Controller']);
@@ -68,12 +69,20 @@ for k = 1:numel(forecastScalarParameters)
 end
 remove_chart_parameter(chart,'V003_AcVoltageMode');
 remove_chart_parameter(chart,'FF_EnableMmcLongPreview');
+remove_chart_parameter(chart,'FF_MvdcBufferCap');
+retiredControllerParameters = {'V001_KphaseEnergy','V001_KulEnergy2w', ...
+    'V001_KulDc','FF_TaskP0','FF_TaskP1','FF_TaskStart','FF_TaskRamp', ...
+    'FF_TaskStepTime','FF_TaskStepWidth','FF_TaskStepPower', ...
+    'FF_VoltageMpcStep','V003_StartupInsertionStep'};
+for k = 1:numel(retiredControllerParameters)
+    remove_chart_parameter(chart,retiredControllerParameters{k});
+end
 startupParameters = { ...
     'V003_StartupParamCheck_s','V003_StartupPrime_s', ...
     'V003_StartupArmMatch_s','V003_StartupCloseEarliest_s', ...
     'V003_StartupCurrentRamp_s','V003_StartupArmSlew_Vps', ...
     'V003_StartupIrefSlew_Aps','V003_StartupCircSlew_Aps', ...
-    'V003_StartupInsertionStep','V003_StartupMatchThreshold_V', ...
+    'V003_StartupMatchThreshold_V', ...
     'V003_PowerStep_s'};
 for k = 1:numel(startupParameters)
     ensure_chart_parameter(chart,startupParameters{k},'1');
@@ -140,7 +149,7 @@ end
 info = struct();
 info.model = modelName;
 info.model_file = modelFile;
-info.controller_variant = 'repaired-production';
+info.controller_variant = 'repaired-no-mvdc-production';
 info.controller_file = controllerFile;
 info.controller_file_sha256 = v003_sha256_file(controllerFile);
 info.source_text_sha256 = sourceTextHash;
@@ -162,6 +171,18 @@ info.secondary_measurement = secondaryMeasurementInfo;
 info.powergui_sample_time_s = str2double(get_param(powerguiBlock,'SampleTime'));
 info.powergui_solver = get_param(powerguiBlock,'SolverType');
 info.model_saved = logical(saveModel);
+end
+
+function normalize_sst_capacitor_prompts(modelName)
+mask = Simulink.Mask.get([modelName '/Solid-state Transformer']);
+assert(~isempty(mask),'V003:Sync:SstMask', ...
+    'Solid-state Transformer mask is missing.');
+c1 = mask.getParameter('C1');
+c2 = mask.getParameter('C2');
+assert(~isempty(c1) && ~isempty(c2),'V003:Sync:CapParameters', ...
+    'Expected C1 and C2 mask parameters.');
+c1.Prompt = 'DAB primary capacitor C1 per module';
+c2.Prompt = 'Parallel LVdc capacitor C2 per module';
 end
 
 function set_chart_data_size(chart,names,scope,sizeText)

@@ -177,7 +177,7 @@ switch caseId
         cfg.forecast.predValid = 1.0;
         cfg.forecast.predTimestamp_s = 0.0;
     case 'E1_no_mvdc_cap_preview_full'
-        cfg.label = 'Exploratory preview case without dedicated MVDC capacitor';
+        cfg.label = 'Production preview case without dedicated MVDC capacitor';
         cfg.modelName = ...
             'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
         cfg.stopTime_s = 0.900;
@@ -190,11 +190,11 @@ switch caseId
         cfg.forecast.sigmaFraction = 0.05;
         cfg.forecast.predValid = 1.0;
         cfg.forecast.predTimestamp_s = 0.0;
-        cfg.parameterOverrides.FF_MvdcBufferCap = 0.0;
-        cfg.constraintOverrides.Vlv_min_V = 760.0;
-        cfg.constraintOverrides.Vlv_max_V = 840.0;
-        cfg.constraintOverrides.Vdc_bus_min_V = 16.0e3;
-        cfg.constraintOverrides.Vdc_bus_max_V = 24.0e3;
+    case 'E5_no_mvdc_static_repair_compile_smoke_250us'
+        cfg.label = 'No-MVDC static-repair compile smoke only';
+        cfg.stopTime_s = 250e-6;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;
