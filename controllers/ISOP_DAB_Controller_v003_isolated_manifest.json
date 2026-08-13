@@ -1,0 +1,26 @@
+{
+  "schema": "v003_isop_dab_isolated_controller_v1",
+  "generated_utc": "2026-08-13T02:28:02.337Z",
+  "source_file": "controllers/SST_Controller_v003_repaired.m",
+  "output_file": "controllers/ISOP_DAB_Controller_v003_isolated.m",
+  "source_sha256": "24907edbd119c6f01f4e60621612600a83ec0614cdd4851e5820fe76809ded37",
+  "generated_sha256": "1cd36911910de9ce8a7417977ddc725ecd6955f0ae7c1be2f1800d9cfb8e7bf1",
+  "function_names": [
+    "dab_lv_voltage_fcs_mpc",
+    "dab_lv_energy_candidate_cost",
+    "lvdc_control_voltage",
+    "dab_sps_gates",
+    "dab_carrier_cycle_index",
+    "dab_balanced_bridge_state",
+    "dab_power_sps",
+    "dab_sps_current_peak",
+    "smooth01",
+    "vec_fixed",
+    "sum_abs",
+    "mean_abs",
+    "std_fixed",
+    "limit_scalar"
+  ],
+  "production_wiring_changed": false,
+  "note": "Generated audit mirror only; production Stateflow keeps the same embedded controller body."
+}
