@@ -17,6 +17,21 @@ testCase.verifyFalse(isfield(cfg.constraintOverrides,'Vlv_min_V'));
 testCase.verifyFalse(isfield(cfg.constraintOverrides,'Vlv_max_V'));
 end
 
+function testFormalBaselineCaseIsContinuousNoMvdc720uF(testCase)
+cfg = v003_repaired_cases('E7_no_mvdc_repaired_baseline_full_720uF');
+testCase.verifyEqual(cfg.modelName, ...
+    'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap');
+testCase.verifyEqual(cfg.stopTime_s,0.900,'AbsTol',1e-12);
+testCase.verifyEqual(cfg.C2_F,720.0e-6,'AbsTol',1e-15);
+testCase.verifyEqual(cfg.previewEnable,1.0,'AbsTol',eps);
+testCase.verifyTrue(cfg.taskMetricsEnable);
+testCase.verifyEqual(cfg.taskEvaluationStart_s,0.220,'AbsTol',1e-12);
+testCase.verifyEqual(cfg.actual.breakTime_s, ...
+    [0.210 0.300 0.380 0.680],'AbsTol',1e-12);
+testCase.verifyEqual(cfg.actual.breakPower_W, ...
+    [0.30e6 1.20e6 2.40e6 1.60e6],'AbsTol',1e-6);
+end
+
 function testProductionInterfaceHasNoMvdcCapacitance(testCase)
 controllerFile = fullfile(testCase.TestData.repoRoot,'controllers', ...
     'SST_Controller_v003_repaired.m');
