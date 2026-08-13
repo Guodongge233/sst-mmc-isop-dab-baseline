@@ -123,7 +123,12 @@ vdcCapB = 0.5*(sum_abs(vbP) + sum_abs(vbL));
 vdcCapC = 0.5*(sum_abs(vcP) + sum_abs(vcL));
 vdcCapEst = max((vdcCapA + vdcCapB + vdcCapC)/3.0, 1000.0);
 vdcEst = max(sum_abs(vpri), 1000.0);
-VhalfPhysical = 0.5*vdcEst;
+% C1 is the physical series DC terminal after the dedicated 4 mF branch is
+% removed. Its measured voltage remains in the plant equations, but the arm
+% common-mode command must retain the 20 kV terminal setpoint. Centering the
+% arm sum on the instantaneous C1 voltage makes Vdc-vU-vL approximately zero
+% and removes the restoring action that keeps the series stack near 20 kV.
+VhalfCommand = VhalfNominal;
 iMmcDcUpper = -(real(iAP)+real(iBP)+real(iCP));
 iMmcDcLower = -(real(iAL)+real(iBL)+real(iCL));
 iMmcDcPhysical = 0.5*(iMmcDcUpper+iMmcDcLower);
@@ -244,7 +249,7 @@ currentRamp = smooth01((tAbs-startupCloseEarliest)/startupCurrentRamp);
     currentVoltageMargin,currentControlTime,currentCandidateIndex, ...
     currentNegD,currentNegQ] = ...
     joint_alpha_beta_current_mpc(tAbs,theta,ea,eb,ec,iA,iB,iC, ...
-    iAref,iBref,iCref,LacEst,RacEst,TsCtrl,VhalfPhysical, ...
+    iAref,iBref,iCref,LacEst,RacEst,TsCtrl,VhalfCommand, ...
     MmcInnerMode,MpcLeqScale,MpcCandidateStepPu);
 vAcmd = modulationRamp*vAcmd;
 vBcmd = modulationRamp*vBcmd;
@@ -279,34 +284,33 @@ commonCircTarget = iZCommonFF+iZTotalEnergy;
     V003_StartupCloseEarliest_s+V003_StartupCurrentRamp_s,ICircRefMax);
 iZDistributionAmplitude = sqrt((2.0/3.0)*(iZDistributionA^2+ ...
     iZDistributionB^2+iZDistributionC^2));
-% With the dedicated MVDC capacitor removed, the series C1 stack is the
-% physical DC terminal. Center both arm references on its measured half
-% voltage so normal MVDC motion is not imposed across the reactor leakage.
+% This voltage reference belongs to the real C1 terminal, not to the removed
+% dedicated MVDC capacitor or its former energy-allocation channel.
 [vCircA,vCircB,vCircC,circFilterTime,circFilterState, ...
     circMpcCost,circVoltageMargin] = ...
     joint_predictive_circulating_voltage(tAbs,iCircA,iCircB,iCircC, ...
-    iCircRefA,iCircRefB,iCircRefC,LcircVoltage,0.0,50.0e-6,VhalfPhysical);
+    iCircRefA,iCircRefB,iCircRefC,LcircVoltage,0.0,50.0e-6,VhalfCommand);
 
 vUlA = 0.0;
 vUlB = 0.0;
 vUlC = 0.0;
 
-vBalAP = arm_mean_bias(vaP,iAP,VcapNom,KarmBal,VhalfPhysical);
-vBalAL = arm_mean_bias(vaL,iAL,VcapNom,KarmBal,VhalfPhysical);
-vBalBP = arm_mean_bias(vbP,iBP,VcapNom,KarmBal,VhalfPhysical);
-vBalBL = arm_mean_bias(vbL,iBL,VcapNom,KarmBal,VhalfPhysical);
-vBalCP = arm_mean_bias(vcP,iCP,VcapNom,KarmBal,VhalfPhysical);
-vBalCL = arm_mean_bias(vcL,iCL,VcapNom,KarmBal,VhalfPhysical);
+vBalAP = arm_mean_bias(vaP,iAP,VcapNom,KarmBal,VhalfCommand);
+vBalAL = arm_mean_bias(vaL,iAL,VcapNom,KarmBal,VhalfCommand);
+vBalBP = arm_mean_bias(vbP,iBP,VcapNom,KarmBal,VhalfCommand);
+vBalBL = arm_mean_bias(vbL,iBL,VcapNom,KarmBal,VhalfCommand);
+vBalCP = arm_mean_bias(vcP,iCP,VcapNom,KarmBal,VhalfCommand);
+vBalCL = arm_mean_bias(vcL,iCL,VcapNom,KarmBal,VhalfCommand);
 
-vArmRefAP = VhalfPhysical - vAcmd + vCircA + vUlA + vBalAP;
-vArmRefAL = VhalfPhysical + vAcmd + vCircA - vUlA + vBalAL;
-vArmRefBP = VhalfPhysical - vBcmd + vCircB + vUlB + vBalBP;
-vArmRefBL = VhalfPhysical + vBcmd + vCircB - vUlB + vBalBL;
-vArmRefCP = VhalfPhysical - vCcmd + vCircC + vUlC + vBalCP;
-vArmRefCL = VhalfPhysical + vCcmd + vCircC - vUlC + vBalCL;
+vArmRefAP = VhalfCommand - vAcmd + vCircA + vUlA + vBalAP;
+vArmRefAL = VhalfCommand + vAcmd + vCircA - vUlA + vBalAL;
+vArmRefBP = VhalfCommand - vBcmd + vCircB + vUlB + vBalBP;
+vArmRefBL = VhalfCommand + vBcmd + vCircB - vUlB + vBalBL;
+vArmRefCP = VhalfCommand - vCcmd + vCircC + vUlC + vBalCP;
+vArmRefCL = VhalfCommand + vCcmd + vCircC - vUlC + vBalCL;
 [vArmRefAP,vArmRefAL,vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL, ...
     armRefLimited] = arm_reference_slew6(tAbs,vArmRefAP,vArmRefAL, ...
-    vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL,startupArmSlew,VhalfPhysical);
+    vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL,startupArmSlew,VhalfCommand);
 [sAP,nAP,sAL,nAL,nLimA] = phase_arm_pair_fcs( ...
     tAbs,1,vArmRefAP,vArmRefAL,vaP,vaL,iAP,iAL,Nmmc,VcapNom, ...
     vdcEst,powerStep,ea,iA,iModRefA,iCircRefA,LacEst,RacEst, ...
@@ -844,13 +848,12 @@ else
             wPriAvg = wPriAvg+0.5*cPri*vp(j)*vp(j);
         end
         wPriAvg = wPriAvg/double(N);
-        pBal = zeros(1,24);
+        pBalRaw = zeros(1,24);
         for j = 1:N
             wPri = 0.5*cPri*vp(j)*vp(j);
-            pBal(j) = limit_scalar(Kbal*(wPri-wPriAvg), ...
-                -pBalLim,pBalLim);
+            pBalRaw(j) = Kbal*(wPri-wPriAvg);
         end
-        pBal = pBal-mean(pBal);
+        pBal = project_zero_sum_box(pBalRaw,pBalLim,N);
 
         levelStep = 1.0;
         phiBest = phiNext;
@@ -1032,6 +1035,48 @@ pMeasuredSecDbg = pMeasuredSecFilt;
 modelErrorDbg = pMeasuredPriFilt-pModel;
 if abs(pTotal) > PmaxTotal+1.0
     pCmdSatRatio = 1.0;
+end
+end
+
+function y = project_zero_sum_box(x,limit,N)
+% Exact Euclidean projection onto sum(y)=0 and abs(y_j)<=limit.
+bound = max(abs(real(limit)),0.0);
+y = zeros(1,24);
+if bound <= 0.0
+    return;
+end
+lambdaLo = -bound;
+lambdaHi = bound;
+for j = 1:N
+    lambdaLo = min(lambdaLo,x(j)-bound);
+    lambdaHi = max(lambdaHi,x(j)+bound);
+end
+for iteration = 1:50
+    lambda = 0.5*(lambdaLo+lambdaHi);
+    sumY = 0.0;
+    for j = 1:N
+        sumY = sumY+limit_scalar(x(j)-lambda,-bound,bound);
+    end
+    if sumY > 0.0
+        lambdaLo = lambda;
+    else
+        lambdaHi = lambda;
+    end
+end
+lambda = 0.5*(lambdaLo+lambdaHi);
+for j = 1:N
+    y(j) = limit_scalar(x(j)-lambda,-bound,bound);
+end
+residual = sum(y);
+for j = 1:N
+    if abs(residual) <= 1.0e-9
+        break;
+    end
+    roomLo = y(j)+bound;
+    roomHi = bound-y(j);
+    correction = limit_scalar(residual,-roomHi,roomLo);
+    y(j) = y(j)-correction;
+    residual = residual-correction;
 end
 end
 

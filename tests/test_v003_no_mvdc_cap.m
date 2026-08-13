@@ -145,16 +145,27 @@ testCase.verifyTrue(contains(runnerText, ...
     "[plant.modelName '/Solid-state Transformer'],'C2'"));
 end
 
-function testPhysicalDcTerminalCentersArmReferences(testCase)
+function testPhysicalDcTerminalRetainsNominalRestoringReference(testCase)
 controllerText = fileread(fullfile(testCase.TestData.repoRoot, ...
     'controllers','SST_Controller_v003_repaired.m'));
-testCase.verifyTrue(contains(controllerText,'VhalfPhysical = 0.5*vdcEst;'));
 testCase.verifyTrue(contains(controllerText, ...
-    'vArmRefAP = VhalfPhysical - vAcmd'));
+    'VhalfCommand = VhalfNominal;'));
+testCase.verifyTrue(contains(controllerText, ...
+    'vArmRefAP = VhalfCommand - vAcmd'));
 testCase.verifyFalse(contains(controllerText, ...
-    'vArmRefAP = VhalfRef - vAcmd'));
+    'VhalfCommand = 0.5*vdcEst;'));
 testCase.verifyTrue(contains(controllerText, ...
     'iCircRefA,iCircRefB,iCircRefC,LcircVoltage'));
+end
+
+function testProductionDabBalanceIsExactlyZeroSumAndBounded(testCase)
+controllerText = fileread(fullfile(testCase.TestData.repoRoot, ...
+    'controllers','SST_Controller_v003_repaired.m'));
+testCase.verifyTrue(contains(controllerText, ...
+    'pBal = project_zero_sum_box(pBalRaw,pBalLim,N);'));
+testCase.verifyFalse(contains(controllerText,'pBal = pBal-mean(pBal);'));
+testCase.verifyTrue(contains(controllerText, ...
+    'function y = project_zero_sum_box(x,limit,N)'));
 end
 
 function testAcPredictionUsesPhysicalDifferentialParameters(testCase)

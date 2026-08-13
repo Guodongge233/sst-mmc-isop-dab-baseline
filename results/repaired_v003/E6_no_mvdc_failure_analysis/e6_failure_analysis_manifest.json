@@ -1,0 +1,112 @@
+{
+  "schema": "v003_e6_no_mvdc_failure_analysis_v1",
+  "generated_utc": "2026-08-13T10:14:13.618Z",
+  "input_cases": [
+    "E1_no_mvdc_cap_preview_full",
+    "E6_no_mvdc_current_controller_full_720uF"
+  ],
+  "no_new_simulation": true,
+  "thresholds": {
+    "vLvLow_V": 792,
+    "vLvHigh_V": 808,
+    "vMvdcLow_V": 19000,
+    "vMvdcHigh_V": 21000,
+    "vPriLow_V": 583.33333333333337,
+    "vPriHigh_V": 1083.3333333333335,
+    "vPriStd_V": 150,
+    "phiSatFraction": 0.1,
+    "armPeak_A": 1200
+  },
+  "summary": [
+    {
+      "case_id": "E1_no_mvdc_cap_preview_full",
+      "label": "historical_pass",
+      "t_vlv_outside_792_808_s": null,
+      "t_mvdc_outside_19_21kV_s": null,
+      "t_vpri_std_over_150V_s": null,
+      "t_vpri_module_bound_s": null,
+      "t_phi_sat_over_10pct_s": null,
+      "arm_peak_A": 1222.8599092194322,
+      "arm_peak_time_s": 0.298905,
+      "t_arm_over_1200A_s": 0.298905,
+      "idcl_peak_A": 279.35907685076751,
+      "idcl_peak_time_s": 0.49373999999999996,
+      "idcl_peak_module": 18,
+      "vlv_min_V": 798.05308798003318,
+      "vlv_max_V": 802.22237995741477,
+      "mvdc_min_V": 19626.66413644643,
+      "mvdc_max_V": 20475.800018575861,
+      "vpri_std_max_V": 28.071948777845151,
+      "phi_sat_max_fraction": 0.16666666666666666,
+      "grid_command_mean_MW": 1.816019007034632,
+      "grid_true_mean_MW": 1.823440641823489,
+      "grid_command_error_rms_MW": 0.041428480031813993,
+      "current_tracking_rms_A": 2.6533738204858652,
+      "fbsm_energy_min_kJ": 135.38543828409217,
+      "fbsm_energy_max_kJ": 146.33630318572375,
+      "vpri_energy_min_kJ": 5.7788078596625745,
+      "vpri_energy_max_kJ": 6.289203035460968,
+      "preview_reserve_min_kJ": -8.8915702294099717,
+      "preview_reserve_max_kJ": 5.8268264931201541,
+      "current_voltage_margin_zero_fraction": 0
+    },
+    {
+      "case_id": "E6_no_mvdc_current_controller_full_720uF",
+      "label": "static_repair_failure",
+      "t_vlv_outside_792_808_s": 0.43492899999999995,
+      "t_mvdc_outside_19_21kV_s": 0.387549,
+      "t_vpri_std_over_150V_s": 0.451167,
+      "t_vpri_module_bound_s": 0.451903,
+      "t_phi_sat_over_10pct_s": 0.456227,
+      "arm_peak_A": 1167.4568522462409,
+      "arm_peak_time_s": 0.77478099999999994,
+      "t_arm_over_1200A_s": null,
+      "idcl_peak_A": 7254.5988614407624,
+      "idcl_peak_time_s": 0.810512,
+      "idcl_peak_module": 19,
+      "vlv_min_V": 44.381300054052623,
+      "vlv_max_V": 1159.9089094763231,
+      "mvdc_min_V": 8468.7442917580047,
+      "mvdc_max_V": 25816.060978391946,
+      "vpri_std_max_V": 1844.7728274778813,
+      "phi_sat_max_fraction": 0.95833333333333337,
+      "grid_command_mean_MW": 1.0750405844155844,
+      "grid_true_mean_MW": 1.6406385838161961,
+      "grid_command_error_rms_MW": 1.206108791740681,
+      "current_tracking_rms_A": 71.029922480740808,
+      "fbsm_energy_min_kJ": 120.44390144401139,
+      "fbsm_energy_max_kJ": 169.07431176183246,
+      "vpri_energy_min_kJ": 3.9272782296779338,
+      "vpri_energy_max_kJ": 32.622677845358822,
+      "preview_reserve_min_kJ": -9.1645238668004936,
+      "preview_reserve_max_kJ": 14.366382708966819,
+      "current_voltage_margin_zero_fraction": 0.471387987012987
+    }
+  ],
+  "event_order": [
+    {
+      "event": "VpriStd150",
+      "first_time_s": 0.451167
+    },
+    {
+      "event": "VpriBound",
+      "first_time_s": 0.451903
+    },
+    {
+      "event": "MVDC19to21kV",
+      "first_time_s": 0.387549
+    },
+    {
+      "event": "LVdc792to808",
+      "first_time_s": 0.43492899999999995
+    },
+    {
+      "event": "PhiSat10pct",
+      "first_time_s": 0.456227
+    },
+    {
+      "event": "Arm1200A",
+      "first_time_s": null
+    }
+  ]
+}
