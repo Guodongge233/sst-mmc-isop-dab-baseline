@@ -17,7 +17,7 @@ status.model_sha256 = v003_sha256_file(fullfile(repoRoot,'models', ...
     'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap.slx'));
 write_json(statusFile,status);
 
-cleanup = onCleanup(@() write_interrupted_status(statusFile,status));
+cleanup = onCleanup(@() mark_interrupted_if_running(statusFile));
 try
     [result,data,manifest] = run_v003_repaired_case(caseId);
     status.state = 'completed';
@@ -50,8 +50,12 @@ status = struct('schema','v003_no_mvdc_baseline_run_status_v1', ...
     'manifest_json','','controller_sha256','','model_sha256','');
 end
 
-function write_interrupted_status(fileName,status)
-if strcmp(status.state,'running')
+function mark_interrupted_if_running(fileName)
+if exist(fileName,'file') ~= 2
+    return;
+end
+status = jsondecode(fileread(fileName));
+if strcmp(char(string(status.state)),'running')
     status.state = 'interrupted';
     status.completed_utc = utc_now();
     status.failure_class = 'MATLAB process ended before case completion';

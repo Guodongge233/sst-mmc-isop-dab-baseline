@@ -32,6 +32,16 @@ testCase.verifyEqual(cfg.actual.breakPower_W, ...
     [0.30e6 1.20e6 2.40e6 1.60e6],'AbsTol',1e-6);
 end
 
+function testLvCapSequenceIsStrictlyOneCaseAtATime(testCase)
+plan = run_v003_no_mvdc_lv_cap_sequence('plan');
+testCase.verifyEqual(plan.c2_per_module_uF,[720 620 520 420 320]);
+testCase.verifyEqual(plan.lvdc_band_V,[792 808]);
+testCase.verifyTrue(plan.one_case_at_a_time);
+testCase.verifyTrue(plan.stop_on_first_failure);
+testCase.verifyTrue(plan.continuous_from_zero);
+testCase.verifyFalse(plan.operating_point_used);
+end
+
 function testProductionInterfaceHasNoMvdcCapacitance(testCase)
 controllerFile = fullfile(testCase.TestData.repoRoot,'controllers', ...
     'SST_Controller_v003_repaired.m');
