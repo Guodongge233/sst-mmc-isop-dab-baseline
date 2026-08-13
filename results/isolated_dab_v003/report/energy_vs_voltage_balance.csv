@@ -1,0 +1,3 @@
+scenario,Vpri_std_mean_reduction_pct,Vpri_std_max_reduction_pct,raw_current_peak_reduction_pct,preload_Vpri_std_IAE_reduction_pct,Vlv_pp_change_pct
+nominal_equal_initial_state,12.9469904394509,-0.383815268396481,3.76911751511948,1.56677143455456,16.2430764848969
+moderate_initial_imbalance,19.8121199666924,37.3680823788499,3.92781610243667,8.22787703878903,12.7510117488897

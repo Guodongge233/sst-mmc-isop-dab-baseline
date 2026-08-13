@@ -1,0 +1,2 @@
+case_id,pass,module_count,rated_power_W,mvdc_min_V,mvdc_max_V,task_vlv_min_V,task_vlv_max_V,task_vlv_pp_V,Pload_full_mean_W,task_vpri_min_V,task_vpri_max_V,task_vpri_std_mean_V,task_vpri_std_max_V,IdcL_raw_peak_A,IdcL_raw_peak_time_s,phi_max_rad,phi_saturation_ratio,Pcmd_saturation_ratio
+M0_4cell_1kW_proposed,1,4,1000,390.844434959033,402.757002649812,47.318869367521,48.6659856954985,1.34711632797744,999.592187064115,97.0299014089263,101.270627162665,0.396258143059319,0.908525833868777,5.5286179204816,0.078112,0.376991118430775,0,0.0118499153577474

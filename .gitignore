@@ -75,6 +75,18 @@ slprj/
 !results/repaired_v003/**/*.csv
 !results/repaired_v003/**/*.png
 
+# Standalone ISOP-DAB validation keeps compact reproducible evidence.
+!loads/MVDC_Ripple_Reference_v003.mat
+!results/isolated_dab_v003/
+!results/isolated_dab_v003/**/
+!results/isolated_dab_v003/**/*.json
+!results/isolated_dab_v003/**/*.csv
+!results/isolated_dab_v003/report/*.png
+!results/micro_dab_v003/
+!results/micro_dab_v003/**/
+!results/micro_dab_v003/**/*.json
+!results/micro_dab_v003/**/*.csv
+
 # OS / editor noise
 .DS_Store
 Thumbs.db
