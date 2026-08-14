@@ -235,6 +235,22 @@ switch caseId
         cfg.stopTime_s = 250e-6;
         cfg.previewEnable = 0.0;
         cfg.taskMetricsEnable = false;
+    case 'E10_no_mvdc_bounded_state_full_720uF'
+        cfg.label = ['Single full-task validation after bounded MMC ' ...
+            'insertion and measured-state DAB current repair'];
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.900;
+        cfg.previewEnable = 1.0;
+        cfg.taskMetricsEnable = true;
+        cfg.taskEvaluationStart_s = 0.220;
+        cfg.finalEnergyWindow_s = 0.100;
+        cfg.actual = full_task_trace();
+        cfg.forecast = cfg.actual;
+        cfg.forecast.sigmaFraction = 0.05;
+        cfg.forecast.predValid = 1.0;
+        cfg.forecast.predTimestamp_s = 0.0;
+        cfg.C2_F = 720.0e-6;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

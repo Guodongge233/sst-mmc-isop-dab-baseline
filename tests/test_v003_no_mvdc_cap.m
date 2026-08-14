@@ -17,8 +17,8 @@ testCase.verifyFalse(isfield(cfg.constraintOverrides,'Vlv_min_V'));
 testCase.verifyFalse(isfield(cfg.constraintOverrides,'Vlv_max_V'));
 end
 
-function testFormalBaselineCaseIsContinuousNoMvdc720uF(testCase)
-cfg = v003_repaired_cases('E7_no_mvdc_repaired_baseline_full_720uF');
+function testSingleValidationCandidateIsContinuousNoMvdc720uF(testCase)
+cfg = v003_repaired_cases('E10_no_mvdc_bounded_state_full_720uF');
 testCase.verifyEqual(cfg.modelName, ...
     'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap');
 testCase.verifyEqual(cfg.stopTime_s,0.900,'AbsTol',1e-12);
