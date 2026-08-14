@@ -14,7 +14,7 @@ modelName = char(string(modelName));
 modelFile = fullfile(repoRoot,'models',[modelName '.slx']);
 controllerFile = fullfile(repoRoot,'controllers','SST_Controller_v003_repaired.m');
 loadFile = fullfile(repoRoot,'loads','Actual_Load_Trace_v003_phase01.m');
-dbgSize = '[256 1]';
+dbgSize = '[265 1]';
 
 load_system(modelFile);
 normalize_sst_capacitor_prompts(modelName);

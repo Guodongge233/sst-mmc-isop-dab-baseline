@@ -85,7 +85,7 @@ DABPWM2 = zeros(1,Ndab);
 DABPWM3 = zeros(1,Ndab);
 DABPWM4 = zeros(1,Ndab);
 ACBreakerCmd = 0.0;
-DBG = zeros(256,1);
+DBG = zeros(265,1);
 
 vaP = vec_fixed(VaP,Nmmc,VcapNom);
 vaL = vec_fixed(VaL,Nmmc,VcapNom);
@@ -311,15 +311,18 @@ vArmRefCL = VhalfCommand + vCcmd + vCircC - vUlC + vBalCL;
 [vArmRefAP,vArmRefAL,vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL, ...
     armRefLimited] = arm_reference_slew6(tAbs,vArmRefAP,vArmRefAL, ...
     vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL,startupArmSlew,VhalfCommand);
-[sAP,nAP,sAL,nAL,nLimA] = phase_arm_pair_fcs( ...
+[sAP,nAP,sAL,nAL,nLimA,armCurrentViolationA, ...
+    armCandidatePeakA,armCandidateEnergyViolationA] = phase_arm_pair_fcs( ...
     tAbs,1,vArmRefAP,vArmRefAL,vaP,vaL,iAP,iAL,Nmmc,VcapNom, ...
     vdcEst,powerStep,ea,iA,iModRefA,iCircRefA,LacEst,RacEst, ...
     LcircCommonDrive);
-[sBP,nBP,sBL,nBL,nLimB] = phase_arm_pair_fcs( ...
+[sBP,nBP,sBL,nBL,nLimB,armCurrentViolationB, ...
+    armCandidatePeakB,armCandidateEnergyViolationB] = phase_arm_pair_fcs( ...
     tAbs,2,vArmRefBP,vArmRefBL,vbP,vbL,iBP,iBL,Nmmc,VcapNom, ...
     vdcEst,powerStep,eb,iB,iModRefB,iCircRefB,LacEst,RacEst, ...
     LcircCommonDrive);
-[sCP,nCP,sCL,nCL,nLimC] = phase_arm_pair_fcs( ...
+[sCP,nCP,sCL,nCL,nLimC,armCurrentViolationC, ...
+    armCandidatePeakC,armCandidateEnergyViolationC] = phase_arm_pair_fcs( ...
     tAbs,3,vArmRefCP,vArmRefCL,vcP,vcL,iCP,iCL,Nmmc,VcapNom, ...
     vdcEst,powerStep,ec,iC,iModRefC,iCircRefC,LacEst,RacEst, ...
     LcircCommonDrive);
@@ -623,6 +626,18 @@ DBG(253) = circMpcCost;
 DBG(254) = circVoltageMargin;
 DBG(255) = pMmcLossEstimate;
 DBG(256) = 7.0; % direct absolute six-arm energy FCS marker
+DBG(257) = iCircRefA;
+DBG(258) = iCircRefB;
+DBG(259) = iCircRefC;
+DBG(260) = iZDistributionA;
+DBG(261) = iZDistributionB;
+DBG(262) = iZDistributionC;
+DBG(263) = max([armCurrentViolationA,armCurrentViolationB, ...
+    armCurrentViolationC]);
+DBG(264) = max([armCandidatePeakA,armCandidatePeakB, ...
+    armCandidatePeakC]);
+DBG(265) = max([armCandidateEnergyViolationA, ...
+    armCandidateEnergyViolationB,armCandidateEnergyViolationC]);
 end
 
 function y = dot_vec(a,b,n)
@@ -1924,17 +1939,22 @@ a = xHold(1); b = xHold(2); c = xHold(3);
 d = xHold(4); e = xHold(5); f = xHold(6);
 end
 
-function [sUpper,nUpper,sLower,nLower,limited] = phase_arm_pair_fcs( ...
+function [sUpper,nUpper,sLower,nLower,limited,currentSafetyViolation, ...
+    robustRawPeak,armEnergyViolation] = phase_arm_pair_fcs( ...
     t,phaseIndex,vRefUpper,vRefLower,vcUpper,vcLower,iUpper,iLower, ...
     N,Vfallback,Vdc,TsPlant,ePhase,iLine,iLineRef,iCircRef,Lline,Rline, ...
     LcircCommonDrive)
-persistent nUpperHold nLowerHold tLast lineSqFilt initialized
+persistent nUpperHold nLowerHold tLast lineSqFilt initialized ...
+    currentSafetyHold robustRawPeakHold armEnergyViolationHold
 if isempty(nUpperHold)
     nUpperHold = zeros(1,3,'int32');
     nLowerHold = zeros(1,3,'int32');
     tLast = zeros(1,3);
     lineSqFilt = zeros(1,3);
     initialized = zeros(1,3);
+    currentSafetyHold = zeros(1,3);
+    robustRawPeakHold = zeros(1,3);
+    armEnergyViolationHold = zeros(1,3);
 end
 idx = int32(limit_scalar(round(phaseIndex),1.0,3.0));
 vUpper = vec_fixed(vcUpper,N,Vfallback);
@@ -1956,6 +1976,9 @@ if initialized(idx) < 0.5 || t <= 1.0e-12 || t < tLast(idx)
     nLowerHold(idx) = int32(round(mLower));
     tLast(idx) = t;
     lineSqFilt(idx) = real(iLine)*real(iLine);
+    currentSafetyHold(idx) = 0.0;
+    robustRawPeakHold(idx) = 0.0;
+    armEnergyViolationHold(idx) = 0.0;
     initialized(idx) = 1.0;
 end
 
@@ -1968,7 +1991,9 @@ if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
         (lineSqFilt(idx)-lineSqMean)/lineSqMean,0.50,2.0);
     iCirc = 0.5*(real(iUpper)+real(iLower));
     vDiffTarget = 0.5*(vRefLower-vRefUpper);
-    [nUpperBest,nLowerBest] = v003_phase_arm_pair_candidate_core( ...
+    [nUpperBest,nLowerBest,currentSafetyBest, ...
+        robustRawPeakBest,armEnergyViolationBest] = ...
+        v003_phase_arm_pair_candidate_core( ...
         nUpperHold(idx),nLowerHold(idx),mUpper,mLower, ...
         prefixUpper,prefixLower,wUpperNow,wLowerNow,wUlScale, ...
         iUpper,iLower,N,Vdc,TsPlant,ePhase,iLine,iLineRef,iCircRef, ...
@@ -1976,10 +2001,16 @@ if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
         LcircCommonDrive);
     nUpperHold(idx) = nUpperBest;
     nLowerHold(idx) = nLowerBest;
+    currentSafetyHold(idx) = currentSafetyBest;
+    robustRawPeakHold(idx) = robustRawPeakBest;
+    armEnergyViolationHold(idx) = armEnergyViolationBest;
     tLast(idx) = t;
 end
 nUpper = nUpperHold(idx);
 nLower = nLowerHold(idx);
+currentSafetyViolation = currentSafetyHold(idx);
+robustRawPeak = robustRawPeakHold(idx);
+armEnergyViolation = armEnergyViolationHold(idx);
 [sUpper,~] = arm_state_from_order(vUpper,orderUpper,nUpper,N);
 [sLower,~] = arm_state_from_order(vLower,orderLower,nLower,N);
 end

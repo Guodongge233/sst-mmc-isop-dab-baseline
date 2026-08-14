@@ -28,8 +28,8 @@ iCirc = 0.5*(iUpper+iLower);
     0.5*(4547.257499-15371.471357),iCirc,4.0e-6);
 
 testCase.verifyEqual(double(nUpper+nLower),19.0);
-testCase.verifyLessThan(safetyViolation,100.0);
-testCase.verifyLessThan(rawPeak,1051.0);
+testCase.verifyEqual(safetyViolation,0.0,'AbsTol',1e-9);
+testCase.verifyLessThan(rawPeak,0.98*1200.0);
 end
 
 function testNormalCurrentPreservesCostDrivenCandidateSet(testCase)
@@ -46,6 +46,33 @@ testCase.verifyLessThanOrEqual(abs(double(nUpper)-9.0),1.0);
 testCase.verifyLessThanOrEqual(abs(double(nLower)-9.0),1.0);
 testCase.verifyEqual(safetyViolation,0.0,'AbsTol',1e-9);
 testCase.verifyLessThan(rawPeak,960.0);
+end
+
+function testGuardUsesHardLimitMarginRatherThanNormalOperatingClamp(testCase)
+coreFile = fullfile(testCase.TestData.repoRoot,'controllers', ...
+    'v003_phase_arm_pair_candidate_core.m');
+source = fileread(coreFile);
+testCase.verifyTrue(contains(source, ...
+    'armCurrentGuard = 0.98*armCurrentHardLimit;'));
+testCase.verifyFalse(contains(source, ...
+    'armCurrentGuard = 0.80*armCurrentHardLimit;'));
+end
+
+function testArmEnergyHardConstraintActsAtFinalInsertionLayer(testCase)
+N = 22;
+vModule = 1097.0;
+prefix = (0:N)*vModule;
+armNominal = N*0.5*1.8e-3*vModule^2;
+armLow = 0.90^2*armNominal;
+[nUpper,nLower,safetyViolation,~,energyViolation] = ...
+    v003_phase_arm_pair_candidate_core(int32(9),int32(9),9.0,9.0, ...
+    prefix,prefix,armLow-50.0,armNominal,900.0,100.0,-100.0, ...
+    N,20.0e3,1.0e-6,0.0,-200.0,-200.0,0.0,8.299e-3,1.0, ...
+    vModule,1.0,0.0,0.0,4.0e-6);
+
+testCase.verifyEqual(safetyViolation,0.0,'AbsTol',1e-9);
+testCase.verifyEqual(energyViolation,0.0,'AbsTol',1e-9);
+testCase.verifyGreaterThan(double(nUpper),double(nLower));
 end
 
 function testControllerKeepsOriginalPostStartupEnergyBandwidth(testCase)

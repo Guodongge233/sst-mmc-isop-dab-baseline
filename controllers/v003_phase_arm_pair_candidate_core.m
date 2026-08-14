@@ -1,4 +1,5 @@
-function [nUpperBest,nLowerBest,safetyViolationBest,rawPeakBest] = ...
+function [nUpperBest,nLowerBest,safetyViolationBest,rawPeakBest, ...
+    armEnergyViolationBest] = ...
     v003_phase_arm_pair_candidate_core( ...
     nUpperPrevious,nLowerPrevious,mUpper,mLower,prefixUpper,prefixLower, ...
     wUpperNow,wLowerNow,wUlScale,iUpper,iLower,N,Vdc,TsPlant,ePhase, ...
@@ -11,16 +12,25 @@ pairFloor = int32(floor(mUpper+mLower));
 pairCeil = int32(ceil(mUpper+mLower));
 upperCenter = int32(round(mUpper));
 armCurrentHardLimit = 1200.0;
-armCurrentGuard = 0.80*armCurrentHardLimit;
+% Keep a numerical margin below the plant limit, but do not turn a 960 A
+% preference into a hard, lexicographically dominant constraint. The old
+% 0.80 factor suppressed executable differential-voltage and arm-energy
+% actions throughout normal operation even though measured arm current was
+% well below 1.2 kA.
+armCurrentGuard = 0.98*armCurrentHardLimit;
 leakagePhysical = max(real(LcircCommonDrive),1.0e-9);
 
 bestCost = 1.0e30;
 safetyViolationBest = 1.0e30;
 rawPeakBest = 1.0e30;
+armEnergyViolationBest = 1.0e30;
 nUpperBest = nUpperPrevious;
 nLowerBest = nLowerPrevious;
 rawCurrentNow = max(abs(real(iUpper)),abs(real(iLower)));
 expandedSafetySet = rawCurrentNow >= 0.75*armCurrentGuard;
+armNominal = double(N)*0.5*1.8e-3*Vfallback*Vfallback;
+armEnergyLow = 0.90^2*armNominal;
+armEnergyHigh = 1.10^2*armNominal;
 
 for pairOffset = -1:2
     nPair = pairFloor+int32(pairOffset);
@@ -74,6 +84,9 @@ for pairOffset = -1:2
             energyHorizon = 50.0e-6;
             wUpperPred = wUpperNow+energyHorizon*vU*real(iUpper);
             wLowerPred = wLowerNow+energyHorizon*vL*real(iLower);
+            armEnergyViolation = max([armEnergyLow-wUpperPred, ...
+                armEnergyLow-wLowerPred,wUpperPred-armEnergyHigh, ...
+                wLowerPred-armEnergyHigh,0.0]);
             ulEnergyCost = ((wUpperPred-wLowerPred)/wUlScale)^2;
             circTrackingCost = ((iCircPred-real(iCircRef))/40.0)^2;
             cost = lineTrackingCost+circTrackingCost+ ...
@@ -81,9 +94,12 @@ for pairOffset = -1:2
 
             if safetyViolation < safetyViolationBest-1.0e-9 || ...
                     (abs(safetyViolation-safetyViolationBest) <= 1.0e-9 && ...
-                    cost < bestCost)
+                    (armEnergyViolation < armEnergyViolationBest-1.0e-9 || ...
+                    (abs(armEnergyViolation-armEnergyViolationBest) <= 1.0e-9 && ...
+                    cost < bestCost)))
                 safetyViolationBest = safetyViolation;
                 rawPeakBest = robustRawPeak;
+                armEnergyViolationBest = armEnergyViolation;
                 bestCost = cost;
                 nUpperBest = nU;
                 nLowerBest = nL;
