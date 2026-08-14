@@ -51,6 +51,91 @@ testCase.verifyEqual(safetyViolation,0.0,'AbsTol',1e-9);
 testCase.verifyLessThan(rawPeak,960.0);
 end
 
+function testSameCountSortingSwapObservesPhysicalDwell(testCase)
+previous = [1 0 1 0 1 0 1 0];
+candidate = [0 1 1 0 1 0 1 0];
+[held,tHeld,appliedHeld] = v003_arm_state_dwell( ...
+    previous,candidate,20e-6,0.0,50e-6,0.0,8);
+[applied,tApplied,appliedFlag] = v003_arm_state_dwell( ...
+    previous,candidate,50e-6,0.0,50e-6,0.0,8);
+[forced,tForced,forcedFlag] = v003_arm_state_dwell( ...
+    previous,candidate,1e-6,0.0,50e-6,1.0,8);
+
+testCase.verifyEqual(held,previous);
+testCase.verifyEqual(tHeld,0.0);
+testCase.verifyEqual(appliedHeld,0.0);
+testCase.verifyEqual(applied,candidate);
+testCase.verifyEqual(tApplied,50e-6,'AbsTol',1e-15);
+testCase.verifyEqual(appliedFlag,1.0);
+testCase.verifyEqual(forced,candidate);
+testCase.verifyEqual(tForced,1e-6,'AbsTol',1e-15);
+testCase.verifyEqual(forcedFlag,1.0);
+end
+
+function testArmCountLayerRetainsElectricalFcsCosts(testCase)
+coreFile = fullfile(testCase.TestData.repoRoot,'controllers', ...
+    'v003_phase_arm_pair_candidate_core.m');
+source = fileread(coreFile);
+testCase.verifyTrue(contains(source,'lineTrackingCost ='));
+testCase.verifyTrue(contains(source,'circTrackingCost ='));
+testCase.verifyTrue(contains(source,'ulEnergyCost ='));
+testCase.verifyFalse(contains(source,'physicalSwitchPenalty ='));
+end
+
+function testCachedBoundaryReusesSameModuleOnRapidReversal(testCase)
+N = 8;
+vc = [1090 1110 1040 1160 1010 1130 1060 1180];
+previous = [1 0 1 0 1 0 1 0];
+[minusFallback,~,plusFallback,prefix] = ...
+    v003_bounded_arm_state_candidates(vc,100.0,100.0,previous,N);
+cache = zeros(1,N,'int32');
+cache(4) = int32(7);
+cache(5) = int32(8);
+[minus,plus,prefixCached,minusUsed,plusUsed] = ...
+    v003_cached_boundary_candidates( ...
+    vc,previous,minusFallback,plusFallback,prefix,cache,N);
+
+testCase.verifyEqual(find(previous-minus > 0.5),7);
+testCase.verifyEqual(find(plus-previous > 0.5),8);
+testCase.verifyEqual([minusUsed plusUsed],[1 1]);
+testCase.verifyEqual(prefixCached(4),sum(vc.*minus));
+testCase.verifyEqual(prefixCached(6),sum(vc.*plus));
+
+[cacheAfterInsert,invalidInsert] = ...
+    v003_update_boundary_module_cache(cache,previous,plus,N);
+[cacheAfterRemove,invalidRemove] = ...
+    v003_update_boundary_module_cache(cacheAfterInsert,plus,previous,N);
+testCase.verifyEqual(cacheAfterRemove(5),int32(8));
+testCase.verifyEqual([invalidInsert invalidRemove],[0 0]);
+end
+
+function testSameCountSwapInvalidatesBoundaryRoles(testCase)
+N = 8;
+previous = [1 0 1 0 1 0 1 0];
+swapped = [0 1 1 0 1 0 1 0];
+cache = int32(1:N);
+[cacheAfter,invalidated] = ...
+    v003_update_boundary_module_cache(cache,previous,swapped,N);
+testCase.verifyEqual(cacheAfter,zeros(1,N,'int32'));
+testCase.verifyEqual(invalidated,1.0);
+end
+
+function testTransitionFairCandidateUsesLeastSwitchedModule(testCase)
+N = 8;
+vc = [1090 1110 1040 1160 1010 1130 1060 1180];
+previous = [1 0 1 0 1 0 1 0];
+debt = [0 5 1 4 2 3 0 6];
+[minusFallback,~,plusFallback,prefix] = ...
+    v003_bounded_arm_state_candidates(vc,100.0,100.0,previous,N);
+[minus,plus,prefixFair] = v003_transition_fair_candidates( ...
+    vc,100.0,previous,minusFallback,plusFallback,prefix,debt,0.0,N);
+
+testCase.verifyEqual(find(plus-previous > 0.5),6);
+testCase.verifyEqual(find(previous-minus > 0.5),1);
+testCase.verifyEqual(prefixFair(4),sum(vc.*minus));
+testCase.verifyEqual(prefixFair(6),sum(vc.*plus));
+end
+
 function testGuardKeepsOneModuleCurrentMargin(testCase)
 coreFile = fullfile(testCase.TestData.repoRoot,'controllers', ...
     'v003_phase_arm_pair_candidate_core.m');
@@ -224,6 +309,12 @@ oldSelector = fullfile(testCase.TestData.repoRoot,'controllers', ...
     'v003_bounded_arm_order_prefix.m');
 testCase.verifyTrue(contains(source, ...
     'v003_bounded_arm_state_candidates'));
+testCase.verifyTrue(contains(source, ...
+    'v003_cached_boundary_candidates'));
+testCase.verifyTrue(contains(source, ...
+    'v003_transition_fair_candidates'));
+testCase.verifyTrue(contains(source,'boundaryRoleRefresh = 2.0e-6;'));
+testCase.verifyTrue(contains(source,'transitionDebtBand = 0.0;'));
 testCase.verifyFalse(contains(source,'v003_bounded_arm_order_prefix'));
 testCase.verifyTrue(contains(source, ...
     'one_step_arm_current_prediction'));

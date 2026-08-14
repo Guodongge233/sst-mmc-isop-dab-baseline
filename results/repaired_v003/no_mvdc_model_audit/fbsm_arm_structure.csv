@@ -1,0 +1,7 @@
+arm,arm_block,root_pwm_destination_ports,gate_identity_ratio,vc_mux_identity_ratio,parameter_signature_count,gate_signature_count,physical_signature_count,physical_path_pass,physical_path_order
+AP,TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap/Solid-state Transformer/MMC Bridge Arm1,"1,2,3,4",1,1,1,1,22,1,1-2-3-4-5-6-7-8-9-10-11-12-13-14-15-16-17-18-19-20-21-22
+AL,TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap/Solid-state Transformer/MMC Bridge Arm2,"1,2,3,4",1,1,1,1,22,1,1-2-3-4-5-6-7-8-9-10-11-12-13-14-15-16-17-18-19-20-21-22
+BP,TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap/Solid-state Transformer/MMC Bridge Arm3,"1,2,3,4",1,1,1,1,22,1,1-2-3-4-5-6-7-8-9-10-11-12-13-14-15-16-17-18-19-20-21-22
+BL,TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap/Solid-state Transformer/MMC Bridge Arm4,"1,2,3,4",1,1,1,1,22,1,1-2-3-4-5-6-7-8-9-10-11-12-13-14-15-16-17-18-19-20-21-22
+CP,TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap/Solid-state Transformer/MMC Bridge Arm5,"1,2,3,4",1,1,1,1,22,1,1-2-3-4-5-6-7-8-9-10-11-12-13-14-15-16-17-18-19-20-21-22
+CL,TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap/Solid-state Transformer/MMC Bridge Arm6,"1,2,3,4",1,1,1,1,22,1,1-2-3-4-5-6-7-8-9-10-11-12-13-14-15-16-17-18-19-20-21-22

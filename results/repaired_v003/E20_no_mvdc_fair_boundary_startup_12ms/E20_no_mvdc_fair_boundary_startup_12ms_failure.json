@@ -1,0 +1,5 @@
+{
+  "case_id": "E20_no_mvdc_fair_boundary_startup_12ms",
+  "failure_class": "AC truth assertion",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E20_no_mvdc_fair_boundary_startup_12ms/E20_no_mvdc_fair_boundary_startup_12ms_metrics.csv"
+}

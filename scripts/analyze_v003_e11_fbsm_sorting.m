@@ -8,7 +8,7 @@ if nargin < 2 || strlength(string(caseId)) == 0
     caseId = 'E11_no_mvdc_bounded_swap_startup_12ms';
 end
 caseId = char(string(caseId));
-caseTag = lower(caseId(1:3));
+caseTag = lower(regexp(caseId,'^[A-Za-z0-9]+','match','once'));
 caseDir = fullfile(repoRoot,'results','repaired_v003',caseId);
 sourceFile = fullfile(caseDir,[caseId '.mat']);
 assert(isfile(sourceFile),'V003:E11:MissingResult', ...

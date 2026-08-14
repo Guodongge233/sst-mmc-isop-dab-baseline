@@ -278,6 +278,70 @@ switch caseId
         cfg.previewEnable = 0.0;
         cfg.taskMetricsEnable = false;
         cfg.C2_F = 720.0e-6;
+    case 'E14_no_mvdc_nlm_compile_smoke_250us'
+        cfg.label = 'Compile smoke for joint-MPC NLM actuator and sorting dwell';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 250e-6;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E15_no_mvdc_nlm_startup_12ms'
+        cfg.label = 'Startup gate for joint-MPC NLM actuator and sorting dwell';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.012;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E16_no_mvdc_nlm_dab_load_off_0p12s'
+        cfg.label = 'No-load 0.12 s FBSM stability gate after NLM repair';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.120;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E17_no_mvdc_boundary_cache_compile_smoke_250us'
+        cfg.label = 'Compile smoke for 10 us cached-boundary FCS repair';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 250e-6;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E18_no_mvdc_boundary_cache_startup_12ms'
+        cfg.label = 'Startup gate for 10 us cached-boundary FCS repair';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.012;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E19_no_mvdc_boundary_pair_startup_12ms'
+        cfg.label = 'Startup gate for two-sample boundary-pair FCS repair';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.012;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E20_no_mvdc_fair_boundary_startup_12ms'
+        cfg.label = 'Startup gate for fair two-sample boundary FCS repair';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.012;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E21_no_mvdc_fair_boundary_no_load_0p12s'
+        cfg.label = 'No-load stability gate for fair boundary FCS repair';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.120;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;
