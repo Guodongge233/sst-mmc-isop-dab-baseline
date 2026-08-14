@@ -206,6 +206,22 @@ switch caseId
         cfg.forecast.predValid = 1.0;
         cfg.forecast.predTimestamp_s = 0.0;
         cfg.C2_F = 720.0e-6;
+    case 'E8_no_mvdc_arm_energy_guard_full_720uF'
+        cfg.label = ['No-MVDC full validation with final insertion-layer ' ...
+            'arm-energy constraint'];
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.900;
+        cfg.previewEnable = 1.0;
+        cfg.taskMetricsEnable = true;
+        cfg.taskEvaluationStart_s = 0.220;
+        cfg.finalEnergyWindow_s = 0.100;
+        cfg.actual = full_task_trace();
+        cfg.forecast = cfg.actual;
+        cfg.forecast.sigmaFraction = 0.05;
+        cfg.forecast.predValid = 1.0;
+        cfg.forecast.predTimestamp_s = 0.0;
+        cfg.C2_F = 720.0e-6;
     case 'E5_no_mvdc_static_repair_compile_smoke_250us'
         cfg.label = 'No-MVDC static-repair compile smoke only';
         cfg.stopTime_s = 250e-6;

@@ -1,9 +1,9 @@
 function [result,data,manifest] = run_v003_no_mvdc_baseline_validation()
-%RUN_V003_NO_MVDC_BASELINE_VALIDATION Run the single required E7 baseline case.
+%RUN_V003_NO_MVDC_BASELINE_VALIDATION Run the single required E8 baseline case.
 
 repoRoot = fileparts(fileparts(mfilename('fullpath')));
 addpath(genpath(repoRoot));
-caseId = 'E7_no_mvdc_repaired_baseline_full_720uF';
+caseId = 'E8_no_mvdc_arm_energy_guard_full_720uF';
 statusFile = fullfile(repoRoot,'results','repaired_v003', ...
     'no_mvdc_baseline_validation_status.json');
 
