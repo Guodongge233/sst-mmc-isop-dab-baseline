@@ -85,7 +85,7 @@ DABPWM2 = zeros(1,Ndab);
 DABPWM3 = zeros(1,Ndab);
 DABPWM4 = zeros(1,Ndab);
 ACBreakerCmd = 0.0;
-DBG = zeros(265,1);
+DBG = zeros(271,1);
 
 vaP = vec_fixed(VaP,Nmmc,VcapNom);
 vaL = vec_fixed(VaL,Nmmc,VcapNom);
@@ -186,7 +186,8 @@ pDabBaseLoad = pLoadMeasured;
 [DABPWM1,DABPWM2,DABPWM3,DABPWM4,pDabTotalRef,pDabModel,phiMin,phiMaxNow,phiSatRatio,pCmdSatRatio,dabEnabled,pDabVoltagePred,pDabCostMean, ...
     phiHoldDbg,dabControlTime,lvFilterState,lvFilterTime, ...
     pDabMeasuredFilt,pDabSecondaryMeasuredFilt,pDabModelError, ...
-    phiLatchFraction] = ...
+    phiLatchFraction,dabCandidateCurrentPeak, ...
+    dabCandidateCurrentViolation] = ...
     dab_lv_voltage_fcs_mpc(tAbs,vpri,vlv,iDabPrimary,iDabSecondary, ...
     iDabPrimaryDc,iDabSecondaryDc,ILoad, ...
     DabCarrierStartTime,DabStartTime,DabRampTime, ...
@@ -312,17 +313,20 @@ vArmRefCL = VhalfCommand + vCcmd + vCircC - vUlC + vBalCL;
     armRefLimited] = arm_reference_slew6(tAbs,vArmRefAP,vArmRefAL, ...
     vArmRefBP,vArmRefBL,vArmRefCP,vArmRefCL,startupArmSlew,VhalfCommand);
 [sAP,nAP,sAL,nAL,nLimA,armCurrentViolationA, ...
-    armCandidatePeakA,armCandidateEnergyViolationA] = phase_arm_pair_fcs( ...
+    armCandidatePeakA,armCandidateEnergyViolationA, ...
+    armStateHammingA,armInsertedStepA] = phase_arm_pair_fcs( ...
     tAbs,1,vArmRefAP,vArmRefAL,vaP,vaL,iAP,iAL,Nmmc,VcapNom, ...
     vdcEst,powerStep,ea,iA,iModRefA,iCircRefA,LacEst,RacEst, ...
     LcircCommonDrive);
 [sBP,nBP,sBL,nBL,nLimB,armCurrentViolationB, ...
-    armCandidatePeakB,armCandidateEnergyViolationB] = phase_arm_pair_fcs( ...
+    armCandidatePeakB,armCandidateEnergyViolationB, ...
+    armStateHammingB,armInsertedStepB] = phase_arm_pair_fcs( ...
     tAbs,2,vArmRefBP,vArmRefBL,vbP,vbL,iBP,iBL,Nmmc,VcapNom, ...
     vdcEst,powerStep,eb,iB,iModRefB,iCircRefB,LacEst,RacEst, ...
     LcircCommonDrive);
 [sCP,nCP,sCL,nCL,nLimC,armCurrentViolationC, ...
-    armCandidatePeakC,armCandidateEnergyViolationC] = phase_arm_pair_fcs( ...
+    armCandidatePeakC,armCandidateEnergyViolationC, ...
+    armStateHammingC,armInsertedStepC] = phase_arm_pair_fcs( ...
     tAbs,3,vArmRefCP,vArmRefCL,vcP,vcL,iCP,iCL,Nmmc,VcapNom, ...
     vdcEst,powerStep,ec,iC,iModRefC,iCircRefC,LacEst,RacEst, ...
     LcircCommonDrive);
@@ -638,6 +642,13 @@ DBG(264) = max([armCandidatePeakA,armCandidatePeakB, ...
     armCandidatePeakC]);
 DBG(265) = max([armCandidateEnergyViolationA, ...
     armCandidateEnergyViolationB,armCandidateEnergyViolationC]);
+DBG(266) = max([armStateHammingA,armStateHammingB,armStateHammingC]);
+DBG(267) = max([armInsertedStepA,armInsertedStepB,armInsertedStepC]);
+DBG(268) = max(abs([real(iAP),real(iAL),real(iBP),real(iBL), ...
+    real(iCP),real(iCL)]));
+DBG(269) = pMmcPreview;
+DBG(270) = dabCandidateCurrentPeak;
+DBG(271) = dabCandidateCurrentViolation;
 end
 
 function y = dot_vec(a,b,n)
@@ -727,7 +738,8 @@ end
 function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow, ...
     phiSatRatio,pCmdSatRatio,enabled,vPredBest,costBest,phiHoldDbg, ...
     tControlLastDbg,lvFilterState,lvFilterTime,pMeasuredDbg, ...
-    pMeasuredSecDbg,modelErrorDbg,phiLatchFraction] = ...
+    pMeasuredSecDbg,modelErrorDbg,phiLatchFraction, ...
+    candidateCurrentPeakDbg,candidateCurrentViolationDbg] = ...
     dab_lv_voltage_fcs_mpc(t,vpri,vlv,iL,iSec,iPriDc,iSecDc, ...
     ILoad,tCarrierStart,tPowerStart, ...
     tRamp,fs,Lsigma,nps,VlvRef,PmaxTotal,Kbal,pBalLim,phiLim, ...
@@ -737,7 +749,8 @@ function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow, ...
 persistent phiNext phiActive carrierCycleLast carrierGateEnabled ...
     pMeasuredPriFilt pMeasuredSecFilt pPriAccum pSecAccum ...
     pPriRawLast pSecRawLast tCycleStart powerCycleLast ...
-    tControlLast tPowerLast initialized
+    tControlLast tPowerLast candidateCurrentPeakHold ...
+    candidateCurrentViolationHold initialized
 N = numel(vpri);
 cPri = max(abs(real(primaryCapEstimate)),1.0e-9);
 gateTimeStep = powerStep;
@@ -757,6 +770,8 @@ if isempty(initialized)
     powerCycleLast = floor(floor(t/gateTimeStep+0.25)/samplesPerPeriod);
     tControlLast = t-Ts;
     tPowerLast = t;
+    candidateCurrentPeakHold = 0.0;
+    candidateCurrentViolationHold = 0.0;
     initialized = 1.0;
 elseif t < 1.0e-12 || t < tPowerLast
     phiNext = zeros(1,24);
@@ -773,6 +788,8 @@ elseif t < 1.0e-12 || t < tPowerLast
     powerCycleLast = floor(floor(t/gateTimeStep+0.25)/samplesPerPeriod);
     tControlLast = t-Ts;
     tPowerLast = t;
+    candidateCurrentPeakHold = 0.0;
+    candidateCurrentViolationHold = 0.0;
 end
 
 g1 = zeros(1,N); g2 = zeros(1,N);
@@ -789,6 +806,8 @@ pMeasuredDbg = pMeasuredPriFilt;
 pMeasuredSecDbg = pMeasuredSecFilt;
 modelErrorDbg = 0.0;
 phiLatchFraction = 0.0;
+candidateCurrentPeakDbg = candidateCurrentPeakHold;
+candidateCurrentViolationDbg = candidateCurrentViolationHold;
 
 vp = vec_fixed(vpri,N,833.0);
 vLvRaw = mean_abs(vlv,VlvRef);
@@ -817,6 +836,8 @@ if t < tCarrierStart
     powerCycleLast = floor(floor(t/gateTimeStep+0.25)/samplesPerPeriod);
     tControlLast = t-Ts;
     tPowerLast = t;
+    candidateCurrentPeakHold = 0.0;
+    candidateCurrentViolationHold = 0.0;
     return;
 end
 
@@ -839,6 +860,8 @@ measuredLoss = limit_scalar(pMeasuredPriFilt-pMeasuredSecFilt, ...
 
 if pwmStage <= 0.0
     phiNext = zeros(1,24);
+    candidateCurrentPeakHold = 0.0;
+    candidateCurrentViolationHold = 0.0;
     tControlLast = t;
 else
     levelLimit = 1.0+floor((maxLevelPhysical-1.0)*pwmStage);
@@ -870,12 +893,43 @@ else
         end
         pBal = project_zero_sum_box(pBalRaw,pBalLim,N);
 
+        primaryPeakByStep = zeros(24,3);
+        secondaryPeakByStep = zeros(24,3);
+        primaryRecoveryByStep = zeros(24,3);
+        secondaryRecoveryByStep = zeros(24,3);
+        sampleIndexNow = floor(t/gateTimeStep+0.25);
+        secondaryOffsetSamples = round(secondaryShift*samplesPerPeriod);
+        for j = 1:N
+            carrierOffset = round((double(j)-1.0)* ...
+                samplesPerPeriod/double(N));
+            carrierSlotNow = sampleIndexNow+carrierOffset;
+            for stepIndex = 1:3
+                levelOffset = double(stepIndex)-2.0;
+                levelTest = limit_scalar(levelCurrent(j)+levelOffset, ...
+                    0.0,levelLimit);
+                phiTest = levelTest*phiQuantum;
+                phiActiveGate = phiBias+phaseSign*phiActive(j);
+                phiTestGate = phiBias+phaseSign*phiTest;
+                [primaryPeakByStep(j,stepIndex), ...
+                    secondaryPeakByStep(j,stepIndex),~,~, ...
+                    primaryRecoveryByStep(j,stepIndex), ...
+                    secondaryRecoveryByStep(j,stepIndex)] = ...
+                    v003_dab_state_current_peak_core( ...
+                    iLv(j),iSecLv(j),vp(j),vLv,phiActiveGate, ...
+                    phiTestGate,nps,Lsigma,fs,carrierSlotNow, ...
+                    samplesPerPeriod,gateTimeStep, ...
+                    secondaryOffsetSamples);
+            end
+        end
+
         levelStep = 1.0;
         phiBest = phiNext;
         costBest = 1.0e30;
+        bestCurrentHard = 1.0e30;
+        bestCurrentRecovery = 1.0e30;
+        bestCurrentPeak = 1.0e30;
         for action = 0:(2*N)
             levelCand = levelCurrent;
-            changedModule = 0.0;
             candidateValid = 1.0;
             if action > 0
                 changedModule = ceil(double(action)/2.0);
@@ -932,35 +986,50 @@ else
                 balanceCost = balanceCost/double(N);
 
                 currentCenterCost = 0.0;
-                currentPeakOver = 0.0;
                 secondaryCurrentCenterCost = 0.0;
-                secondaryCurrentPeakOver = 0.0;
+                primaryPeakMax = 0.0;
+                secondaryPeakMax = 0.0;
+                primaryRecoveryMax = 0.0;
+                secondaryRecoveryMax = 0.0;
                 for j = 1:N
-                    predictedPeak = dab_sps_current_peak(phiCand(j), ...
-                        vp(j),vLv,nps,Lsigma,fs);
-                    if levelCand(j) > 0.5
-                        edgeStepPeak = (abs(vp(j))+abs(nps*vLv))* ...
-                            gateTimeStep/max(Lsigma,1.0e-9);
-                        predictedPeak = max(predictedPeak,edgeStepPeak);
-                    end
-                    predictedSecondaryPeak = nps*predictedPeak;
+                    stepIndex = round(levelCand(j)- ...
+                        levelCurrent(j))+2;
+                    stepIndex = int32(limit_scalar(stepIndex,1.0,3.0));
+                    predictedPeak = primaryPeakByStep(j,stepIndex);
+                    predictedSecondaryPeak = ...
+                        secondaryPeakByStep(j,stepIndex);
                     currentCenterCost = currentCenterCost+ ...
                         (predictedPeak/285.0)^2/double(N);
                     secondaryCurrentCenterCost = ...
                         secondaryCurrentCenterCost+ ...
                         (predictedSecondaryPeak/297.0)^2/double(N);
-                    currentPeakOver = max(currentPeakOver, ...
-                        max((predictedPeak-285.0)/28.5,0.0));
-                    secondaryCurrentPeakOver = max( ...
-                        secondaryCurrentPeakOver,max( ...
-                        (predictedSecondaryPeak-297.0)/29.7,0.0));
+                    primaryPeakMax = max(primaryPeakMax,predictedPeak);
+                    secondaryPeakMax = max(secondaryPeakMax, ...
+                        predictedSecondaryPeak);
+                    primaryRecoveryMax = max(primaryRecoveryMax, ...
+                        primaryRecoveryByStep(j,stepIndex));
+                    secondaryRecoveryMax = max(secondaryRecoveryMax, ...
+                        secondaryRecoveryByStep(j,stepIndex));
+                end
+                currentHard = max([primaryPeakMax-285.0, ...
+                    secondaryPeakMax-297.0,0.0]);
+                if currentHard > 0.0
+                    currentRecovery = max(primaryRecoveryMax, ...
+                        secondaryRecoveryMax);
+                else
+                    currentRecovery = 0.0;
                 end
                 costCand = costCand+0.10*vpriCost*vpriCost+ ...
                     0.50*balanceCost+0.02*(currentCenterCost+ ...
-                    secondaryCurrentCenterCost)+ ...
-                    80.0*(currentPeakOver*currentPeakOver+ ...
-                    secondaryCurrentPeakOver*secondaryCurrentPeakOver);
-                if costCand < costBest
+                    secondaryCurrentCenterCost);
+                if currentHard < bestCurrentHard-1.0e-9 || ...
+                        (abs(currentHard-bestCurrentHard) <= 1.0e-9 && ...
+                        (currentRecovery < bestCurrentRecovery-1.0e-9 || ...
+                        (abs(currentRecovery-bestCurrentRecovery) <= 1.0e-9 && ...
+                        costCand < costBest)))
+                    bestCurrentHard = currentHard;
+                    bestCurrentRecovery = currentRecovery;
+                    bestCurrentPeak = max(primaryPeakMax,secondaryPeakMax);
                     costBest = costCand;
                     vPredBest = vPredCand;
                     phiBest = phiCand;
@@ -968,6 +1037,8 @@ else
             end
         end
         phiNext = phiBest;
+        candidateCurrentPeakHold = bestCurrentPeak;
+        candidateCurrentViolationHold = bestCurrentHard;
         tControlLast = t;
     end
 end
@@ -984,6 +1055,8 @@ for j = 1:N
     end
 end
 phiLatchFraction = latchCount/double(N);
+candidateCurrentPeakDbg = candidateCurrentPeakHold;
+candidateCurrentViolationDbg = candidateCurrentViolationHold;
 
 phiGate = zeros(1,24);
 phiSatCount = 0.0;
@@ -1187,50 +1260,12 @@ else
 end
 end
 
-function pmax = dab_power_limit_sps(Vpri,Vlv,nps,Lsigma,fs,phiLim)
-Vp = max(abs(Vpri),10.0);
-Vs = max(abs(nps*Vlv),10.0);
-A = Vp*Vs/(2.0*fs*Lsigma);
-d = min(abs(phiLim)/pi,0.499);
-pmax = A*d*(1.0-d);
-end
-
-function phi = dab_phi_from_power_sps(Pcmd,Vpri,Vlv,nps,Lsigma,fs,phiLim)
-Vp = max(abs(Vpri),10.0);
-Vs = max(abs(nps*Vlv),10.0);
-A = Vp*Vs/(2.0*fs*Lsigma);
-if A < 1.0
-    phi = 0.0;
-    return;
-end
-dmax = min(abs(phiLim)/pi,0.499);
-pmax = A*dmax*(1.0-dmax);
-p = limit_scalar(Pcmd,-pmax,pmax);
-y = min(abs(p)/A,0.249999);
-d = 0.5*(1.0 - sqrt(max(1.0 - 4.0*y,0.0)));
-phi = sign(p)*pi*d;
-phi = limit_scalar(phi,-abs(phiLim),abs(phiLim));
-end
-
 function p = dab_power_sps(phi,Vpri,Vlv,nps,Lsigma,fs)
 Vp = max(abs(Vpri),10.0);
 Vs = max(abs(nps*Vlv),10.0);
 A = Vp*Vs/(2.0*fs*Lsigma);
 d = min(abs(phi)/pi,0.499);
 p = sign(phi)*A*d*(1.0-d);
-end
-
-function peak = dab_sps_current_peak(phi,Vpri,Vlv,nps,Lsigma,fs)
-% Phase-invariant SPS steady-state leakage-current extrema. This avoids
-% biasing interleaved modules by the current sample seen at one global tick.
-vp = max(abs(Vpri),10.0);
-vs = max(abs(nps*Vlv),10.0);
-delta = min(abs(phi),0.499*pi);
-omegaL = max(2.0*pi*fs*Lsigma,1.0e-9);
-halfCycleDelta = (vp*pi+vs*(2.0*delta-pi))/omegaL;
-iAtPrimaryEdge = -0.5*halfCycleDelta;
-iAtShiftedEdge = iAtPrimaryEdge+(vp+vs)*delta/omegaL;
-peak = max(abs(iAtPrimaryEdge),abs(iAtShiftedEdge));
 end
 
 function y = smooth01(x)
@@ -1940,12 +1975,15 @@ d = xHold(4); e = xHold(5); f = xHold(6);
 end
 
 function [sUpper,nUpper,sLower,nLower,limited,currentSafetyViolation, ...
-    robustRawPeak,armEnergyViolation] = phase_arm_pair_fcs( ...
+    robustRawPeak,armEnergyViolation,stateHammingMax, ...
+    insertedVoltageStepMax] = phase_arm_pair_fcs( ...
     t,phaseIndex,vRefUpper,vRefLower,vcUpper,vcLower,iUpper,iLower, ...
     N,Vfallback,Vdc,TsPlant,ePhase,iLine,iLineRef,iCircRef,Lline,Rline, ...
     LcircCommonDrive)
 persistent nUpperHold nLowerHold tLast lineSqFilt initialized ...
-    currentSafetyHold robustRawPeakHold armEnergyViolationHold
+    currentSafetyHold robustRawPeakHold armEnergyViolationHold ...
+    stateUpperHold stateLowerHold stateHammingHold ...
+    insertedVoltageStepHold vInsertedUpperHold vInsertedLowerHold
 if isempty(nUpperHold)
     nUpperHold = zeros(1,3,'int32');
     nLowerHold = zeros(1,3,'int32');
@@ -1955,12 +1993,16 @@ if isempty(nUpperHold)
     currentSafetyHold = zeros(1,3);
     robustRawPeakHold = zeros(1,3);
     armEnergyViolationHold = zeros(1,3);
+    stateUpperHold = zeros(3,22);
+    stateLowerHold = zeros(3,22);
+    stateHammingHold = zeros(1,3);
+    insertedVoltageStepHold = zeros(1,3);
+    vInsertedUpperHold = zeros(1,3);
+    vInsertedLowerHold = zeros(1,3);
 end
 idx = int32(limit_scalar(round(phaseIndex),1.0,3.0));
 vUpper = vec_fixed(vcUpper,N,Vfallback);
 vLower = vec_fixed(vcLower,N,Vfallback);
-[orderUpper,prefixUpper] = arm_order_prefix(vUpper,iUpper,N);
-[orderLower,prefixLower] = arm_order_prefix(vLower,iLower,N);
 vUpperMean = max(mean_abs(vUpper,Vfallback),50.0);
 vLowerMean = max(mean_abs(vLower,Vfallback),50.0);
 wUpperNow = 0.5*1.8e-3*sum_square_vec(vUpper,N);
@@ -1974,13 +2016,30 @@ limited = double(vRefUpper < 0.0 || vRefLower < 0.0 || ...
 if initialized(idx) < 0.5 || t <= 1.0e-12 || t < tLast(idx)
     nUpperHold(idx) = int32(round(mUpper));
     nLowerHold(idx) = int32(round(mLower));
+    [orderUpperInitial,~] = arm_order_prefix(vUpper,iUpper,N);
+    [orderLowerInitial,~] = arm_order_prefix(vLower,iLower,N);
+    [stateUpperInitial,vInsertedUpperInitial] = arm_state_from_order( ...
+        vUpper,orderUpperInitial,nUpperHold(idx),N);
+    [stateLowerInitial,vInsertedLowerInitial] = arm_state_from_order( ...
+        vLower,orderLowerInitial,nLowerHold(idx),N);
+    stateUpperHold(idx,:) = stateUpperInitial;
+    stateLowerHold(idx,:) = stateLowerInitial;
+    vInsertedUpperHold(idx) = vInsertedUpperInitial;
+    vInsertedLowerHold(idx) = vInsertedLowerInitial;
     tLast(idx) = t;
     lineSqFilt(idx) = real(iLine)*real(iLine);
     currentSafetyHold(idx) = 0.0;
     robustRawPeakHold(idx) = 0.0;
     armEnergyViolationHold(idx) = 0.0;
+    stateHammingHold(idx) = 0.0;
+    insertedVoltageStepHold(idx) = 0.0;
     initialized(idx) = 1.0;
 end
+
+[orderUpper,prefixUpper] = v003_bounded_arm_order_prefix( ...
+    vUpper,iUpper,stateUpperHold(idx,:),N);
+[orderLower,prefixLower] = v003_bounded_arm_order_prefix( ...
+    vLower,iLower,stateLowerHold(idx,:),N);
 
 if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
     rmsAlpha = limit_scalar(TsPlant/(20.0e-3+TsPlant),0.0,1.0);
@@ -2001,6 +2060,22 @@ if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
         LcircCommonDrive);
     nUpperHold(idx) = nUpperBest;
     nLowerHold(idx) = nLowerBest;
+    stateUpperPrevious = stateUpperHold(idx,:);
+    stateLowerPrevious = stateLowerHold(idx,:);
+    [stateUpperNew,vInsertedUpperNew] = arm_state_from_order( ...
+        vUpper,orderUpper,nUpperBest,N);
+    [stateLowerNew,vInsertedLowerNew] = arm_state_from_order( ...
+        vLower,orderLower,nLowerBest,N);
+    stateHammingHold(idx) = max( ...
+        sum(abs(stateUpperNew-stateUpperPrevious)), ...
+        sum(abs(stateLowerNew-stateLowerPrevious)));
+    insertedVoltageStepHold(idx) = max( ...
+        abs(vInsertedUpperNew-vInsertedUpperHold(idx)), ...
+        abs(vInsertedLowerNew-vInsertedLowerHold(idx)));
+    stateUpperHold(idx,:) = stateUpperNew;
+    stateLowerHold(idx,:) = stateLowerNew;
+    vInsertedUpperHold(idx) = vInsertedUpperNew;
+    vInsertedLowerHold(idx) = vInsertedLowerNew;
     currentSafetyHold(idx) = currentSafetyBest;
     robustRawPeakHold(idx) = robustRawPeakBest;
     armEnergyViolationHold(idx) = armEnergyViolationBest;
@@ -2011,8 +2086,10 @@ nLower = nLowerHold(idx);
 currentSafetyViolation = currentSafetyHold(idx);
 robustRawPeak = robustRawPeakHold(idx);
 armEnergyViolation = armEnergyViolationHold(idx);
-[sUpper,~] = arm_state_from_order(vUpper,orderUpper,nUpper,N);
-[sLower,~] = arm_state_from_order(vLower,orderLower,nLower,N);
+stateHammingMax = stateHammingHold(idx);
+insertedVoltageStepMax = insertedVoltageStepHold(idx);
+sUpper = stateUpperHold(idx,:);
+sLower = stateLowerHold(idx,:);
 end
 
 function [order,prefix] = arm_order_prefix(vc,iArm,N)

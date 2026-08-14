@@ -227,6 +227,14 @@ switch caseId
         cfg.stopTime_s = 250e-6;
         cfg.previewEnable = 0.0;
         cfg.taskMetricsEnable = false;
+    case 'E9_bounded_state_compile_smoke_250us'
+        cfg.label = ['Compile-only smoke for bounded MMC insertion and ' ...
+            'measured-state DAB current prediction'];
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 250e-6;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

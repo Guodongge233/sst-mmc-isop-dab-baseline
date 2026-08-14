@@ -12,17 +12,15 @@ pairFloor = int32(floor(mUpper+mLower));
 pairCeil = int32(ceil(mUpper+mLower));
 upperCenter = int32(round(mUpper));
 armCurrentHardLimit = 1200.0;
-% Keep a numerical margin below the plant limit, but do not turn a 960 A
-% preference into a hard, lexicographically dominant constraint. The old
-% 0.80 factor suppressed executable differential-voltage and arm-energy
-% actions throughout normal operation even though measured arm current was
-% well below 1.2 kA.
-armCurrentGuard = 0.98*armCurrentHardLimit;
+% One module changes the 4 uH common-mode current by roughly 250 A in one
+% 1 us plant step. Preserve that physical margin below the 1.2 kA gate.
+armCurrentGuard = 0.80*armCurrentHardLimit;
 leakagePhysical = max(real(LcircCommonDrive),1.0e-9);
 
 bestCost = 1.0e30;
 safetyViolationBest = 1.0e30;
 rawPeakBest = 1.0e30;
+recoveryPeakBest = 1.0e30;
 armEnergyViolationBest = 1.0e30;
 nUpperBest = nUpperPrevious;
 nLowerBest = nLowerPrevious;
@@ -55,7 +53,8 @@ for pairOffset = -1:2
             iLinePred = real(iLine)+TsPlant/max(Lline,1.0e-6)* ...
                 (ePhase-vConverter-Rline*real(iLine));
 
-            robustRawPeak = 0.0;
+            robustRawPeak = rawCurrentNow;
+            futureRawPeak = 0.0;
             for model = 1:3
                 if model == 1
                     leakage = leakagePhysical;
@@ -68,10 +67,17 @@ for pairOffset = -1:2
                     commonDrive;
                 iUpperPred = iCircRobust-0.5*iLinePred;
                 iLowerPred = iCircRobust+0.5*iLinePred;
+                futureRawPeak = max(futureRawPeak, ...
+                    max(abs(iUpperPred),abs(iLowerPred)));
                 robustRawPeak = max(robustRawPeak, ...
                     max(abs(iUpperPred),abs(iLowerPred)));
             end
             safetyViolation = max(robustRawPeak-armCurrentGuard,0.0);
+            if expandedSafetySet
+                recoveryPeak = futureRawPeak;
+            else
+                recoveryPeak = 0.0;
+            end
 
             iCircPred = iCirc+TsPlant/leakagePhysical*commonDrive;
             lineErrorScale = max(1.0,0.02*abs(real(iLineRef)))/ ...
@@ -81,7 +87,7 @@ for pairOffset = -1:2
             diffError = (0.5*(vL-vU)-vDiffTarget)/max(Vfallback,50.0);
             targetError = (double(nU)-mUpper)^2+ ...
                 (double(nL)-mLower)^2;
-            energyHorizon = 50.0e-6;
+            energyHorizon = max(TsPlant,1.0e-9);
             wUpperPred = wUpperNow+energyHorizon*vU*real(iUpper);
             wLowerPred = wLowerNow+energyHorizon*vL*real(iLower);
             armEnergyViolation = max([armEnergyLow-wUpperPred, ...
@@ -94,11 +100,14 @@ for pairOffset = -1:2
 
             if safetyViolation < safetyViolationBest-1.0e-9 || ...
                     (abs(safetyViolation-safetyViolationBest) <= 1.0e-9 && ...
+                    (recoveryPeak < recoveryPeakBest-1.0e-9 || ...
+                    (abs(recoveryPeak-recoveryPeakBest) <= 1.0e-9 && ...
                     (armEnergyViolation < armEnergyViolationBest-1.0e-9 || ...
                     (abs(armEnergyViolation-armEnergyViolationBest) <= 1.0e-9 && ...
-                    cost < bestCost)))
+                    cost < bestCost)))))
                 safetyViolationBest = safetyViolation;
                 rawPeakBest = robustRawPeak;
+                recoveryPeakBest = recoveryPeak;
                 armEnergyViolationBest = armEnergyViolation;
                 bestCost = cost;
                 nUpperBest = nU;

@@ -1,0 +1,5 @@
+{
+  "case_id": "E8_no_mvdc_arm_energy_guard_full_720uF",
+  "failure_class": "raw arm current above 1.2 kA",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E8_no_mvdc_arm_energy_guard_full_720uF/E8_no_mvdc_arm_energy_guard_full_720uF_metrics.csv"
+}

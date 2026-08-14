@@ -36,7 +36,7 @@ classdef test_v003_repaired_w0 < matlab.unittest.TestCase
 
             testCase.verifyTrue(contains(text,'V003_TaskPreviewEnable'));
             testCase.verifyFalse(contains(text,'FF_EnableMmcLongPreview'));
-            testCase.verifyTrue(contains(text,'DBG = zeros(265,1);'));
+            testCase.verifyTrue(contains(text,'DBG = zeros(271,1);'));
         end
 
         function testContinuousRunnerCannotLoadOperatingPoint(testCase)

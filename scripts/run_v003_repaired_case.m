@@ -302,7 +302,8 @@ end
 [tIpriDcDab,ipriDcDab] = v003_logged_signal(out,'log_IpriDcDab');
 [tIsecDcDab,isecDcDab] = v003_logged_signal(out,'log_IsecDcDab');
 [tIclvDab,iclvDab] = v003_logged_signal(out,'log_IclvDab');
-assert(size(dbg,2) >= 96,'V003:Repaired:DbgWidth','DBG must have at least 96 columns.');
+assert(size(dbg,2) >= 271,'V003:Repaired:DbgWidth', ...
+    'Repaired production controller must expose all 271 diagnostics.');
 
 windowStart = max(0.0,cfg.stopTime_s-min(20e-3,0.40*cfg.stopTime_s));
 mask = tDbg >= windowStart;
@@ -472,8 +473,8 @@ else
     result.failure_class = "startup raw arm current above 1.2 kA";
 end
 
-keepDbg = downsample_indices(numel(tDbg),20000);
-keepArm = downsample_indices(numel(tArm),30000);
+keepDbg = downsample_indices_preserve_extrema(tDbg,dbg,20000,2.0e-3);
+keepArm = downsample_indices_preserve_extrema(tArm,arm,30000,2.0e-3);
 data = struct();
 data.t = tDbg(keepDbg);
 data.dbg = dbg(keepDbg,:);
@@ -495,6 +496,7 @@ requiredUp = dbg(:,55);
 requiredDown = dbg(:,56);
 reserve = dbg(:,57);
 dabPreview = dbg(:,58);
+pMmcPreview = dbg(:,269);
 deltaFbsm = dbg(:,65);
 headroomUp = dbg(:,66);
 headroomDown = dbg(:,67);
@@ -524,22 +526,28 @@ metrics.task_manager_slack_max_J = max(slack);
 metrics.task_manager_infeasible_ratio = mean(infeasible >= 0.5);
 metrics.task_manager_curtail_ratio = mean(curtail >= 0.5);
 metrics.task_manager_dab_preview_abs_max_W = max(abs(dabPreview));
+metrics.task_manager_mmc_preview_abs_max_W = max(abs(pMmcPreview));
 metrics.task_manager_allocation_error_max_J = max(abs(allocationError));
 metrics.task_manager_no_preview_zero_pass = noPreviewZero;
 metrics.task_manager_dab_isolation_pass = dabIsolated;
 metrics.task_manager_allocation_pass = allocationClosed;
 metrics.task_manager_pass = noPreviewZero && dabIsolated && allocationClosed;
 
-keep = downsample_indices(numel(t),20000);
+traceSignals = [enable forecastNow forecastEnd requiredUp requiredDown ...
+    reserve deltaFbsm deltaVpri headroomUp headroomDown slack ...
+    infeasible curtail sequence dabPreview pMmcPreview];
+keep = downsample_indices_preserve_extrema(t,traceSignals,20000,2.0e-3);
 trace = table(t(keep),enable(keep),forecastNow(keep),forecastEnd(keep), ...
     requiredUp(keep),requiredDown(keep),reserve(keep),deltaFbsm(keep), ...
     deltaVpri(keep),headroomUp(keep),headroomDown(keep), ...
     slack(keep),infeasible(keep),curtail(keep),sequence(keep), ...
-    dabPreview(keep),'VariableNames',{'time_s','preview_enable', ...
+    dabPreview(keep),pMmcPreview(keep), ...
+    'VariableNames',{'time_s','preview_enable', ...
     'forecast_now_W','forecast_end_W','required_up_J','required_down_J', ...
     'reserve_J','delta_fbsm_J','delta_vpri_J', ...
     'headroom_up_J','headroom_down_J','slack_J','infeasible', ...
-    'curtail_request','sequence_index','dab_preview_W'});
+    'curtail_request','sequence_index','dab_preview_W', ...
+    'mmc_preview_W'});
 end
 
 function [metrics,pass] = task_scenario_metrics( ...
@@ -594,6 +602,12 @@ metrics.task_vpri_std_mean_V = mean(std(vPriWindow,0,2));
 metrics.task_vpri_std_max_V = max(std(vPriWindow,0,2));
 metrics.task_phi_saturation_mean = mean(dbg(useDbg,36));
 metrics.task_power_command_saturation_mean = mean(dbg(useDbg,37));
+metrics.task_arm_state_hamming_max = max(dbg(useDbg,266));
+metrics.task_arm_inserted_voltage_step_max_V = max(dbg(useDbg,267));
+metrics.task_controller_sampled_arm_current_max_A = max(dbg(useDbg,268));
+metrics.task_mmc_preview_power_abs_max_W = max(abs(dbg(useDbg,269)));
+metrics.task_dab_candidate_current_peak_max_A = max(dbg(useDbg,270));
+metrics.task_dab_candidate_current_violation_max_A = max(dbg(useDbg,271));
 metrics.task_final_window_start_s = finalStart;
 metrics.task_final_fbsm_energy_slope_W = wFbsmSlope;
 metrics.task_final_vpri_energy_slope_W = wVpriSlope;
@@ -780,6 +794,12 @@ if size(dbg,2) >= 265
     metrics.arm_candidate_predicted_peak_max_A = max(dbg(normalRaw,264));
     metrics.arm_candidate_energy_violation_max_J = max(dbg(normalRaw,265));
 end
+metrics.arm_state_hamming_max = max(dbg(normalRaw,266));
+metrics.arm_inserted_voltage_step_max_V = max(dbg(normalRaw,267));
+metrics.controller_sampled_arm_current_max_A = max(dbg(normalRaw,268));
+metrics.mmc_preview_power_abs_max_W = max(abs(dbg(normalRaw,269)));
+metrics.dab_candidate_current_peak_max_A = max(dbg(normalRaw,270));
+metrics.dab_candidate_current_violation_max_A = max(dbg(normalRaw,271));
 metrics.ac_mmc_residual_rms_W = rms_value(rAcMmc(normal));
 metrics.ac_mmc_residual_mean_W = mean(rAcMmc(normal));
 metrics.ac_mmc_residual_raw_rms_W = rms_value(rAcMmcRaw(normal));
@@ -1013,6 +1033,8 @@ metrics.phi_saturation_ratio = mean(dbg(useDbg,36));
 metrics.Pcmd_saturation_ratio = mean(dbg(useDbg,37));
 metrics.dab_enabled_final = dbg(end,39);
 metrics.phi_latch_event_count = nnz(dbg(:,47) > 0.0);
+metrics.dab_candidate_current_peak_max_A = max(dbg(useDbg,270));
+metrics.dab_candidate_current_violation_max_A = max(dbg(useDbg,271));
 
 dtDbg = median(diff(tDbg));
 boundaryToleranceCycles = 1.10*plant.fs_DAB_Hz*dtDbg+1e-9;
@@ -1207,7 +1229,11 @@ else
     metrics.dab_failure_class = "none";
 end
 
-keep = downsample_indices(numel(tDbg),20000);
+traceSignals = [vlvDbg vpriDbg idcDbg idcSecDbg vdcLDbg ...
+    vbridgePriDbg vbridgeSecDbg imagDabDbg ipriDcDbg isecDcDbg ...
+    iclvDbg phi pModuleModel];
+keep = downsample_indices_preserve_extrema( ...
+    tDbg,traceSignals,20000,2.0e-3);
 trace = table(tDbg(keep),vlvDbg(keep),'VariableNames',{'time_s','Vlv_V'});
 for module = 1:plant.Ndab
     suffix = sprintf('%02d',module);
@@ -1361,6 +1387,17 @@ stride = max(1,ceil(n/maxPoints));
 idx = unique([1:stride:n n]);
 end
 
+function idx = downsample_indices_preserve_extrema(t,x,maxPoints,firstWindow)
+% Uniform decimation alone can hide the exact safety peak. Preserve the
+% complete first 2 ms and every channel's signed/absolute extrema.
+uniform = downsample_indices(numel(t),maxPoints);
+first = find(t <= firstWindow).';
+[~,maximum] = max(x,[],1);
+[~,minimum] = min(x,[],1);
+[~,absoluteMaximum] = max(abs(x),[],1);
+idx = unique([uniform first maximum minimum absoluteMaximum numel(t)]);
+end
+
 function write_json(fileName,value)
 fid = fopen(fileName,'wt');
 if fid < 0
@@ -1371,9 +1408,9 @@ fprintf(fid,'%s\n',jsonencode(value,'PrettyPrint',true));
 end
 
 function write_startup_trace(fileName,data)
-t = data.t;
+t = unique([data.t;data.tArm]);
 arm = interp1(data.tArm,data.arm,t,'previous','extrap');
-dbg = data.dbg;
+dbg = interp1(data.t,data.dbg,t,'previous','extrap');
 trace = table(t,dbg(:,84),dbg(:,85),dbg(:,86), ...
     dbg(:,81),dbg(:,82),dbg(:,83),dbg(:,21),dbg(:,22),dbg(:,23), ...
     dbg(:,4),dbg(:,5),dbg(:,6), ...
@@ -1385,7 +1422,8 @@ trace = table(t,dbg(:,84),dbg(:,85),dbg(:,86), ...
     dbg(:,199),dbg(:,200),dbg(:,201),dbg(:,202),dbg(:,203), ...
     dbg(:,204),dbg(:,205),dbg(:,206),dbg(:,209),dbg(:,210), ...
     dbg(:,257),dbg(:,258),dbg(:,259),dbg(:,260),dbg(:,261),dbg(:,262), ...
-    dbg(:,263),dbg(:,264),dbg(:,265), ...
+    dbg(:,263),dbg(:,264),dbg(:,265),dbg(:,266),dbg(:,267),dbg(:,268), ...
+    dbg(:,269),dbg(:,270),dbg(:,271), ...
     'VariableNames',{'time_s','Va_V','Vb_V','Vc_V', ...
     'Vab_V','Vbc_V','Vca_V','iA_A','iB_A','iC_A', ...
     'iRefA_A','iRefB_A','iRefC_A', ...
@@ -1402,6 +1440,9 @@ trace = table(t,dbg(:,84),dbg(:,85),dbg(:,86), ...
     'iCircRefA_A','iCircRefB_A','iCircRefC_A', ...
     'iZDistributionA_A','iZDistributionB_A','iZDistributionC_A', ...
     'armCandidateCurrentViolation_A','armCandidatePredictedPeak_A', ...
-    'armCandidateEnergyViolation_J'});
+    'armCandidateEnergyViolation_J','armStateHammingMax', ...
+    'armInsertedVoltageStepMax_V','controllerSampledArmCurrentMax_A', ...
+    'mmcPreviewPower_W','dabCandidateCurrentPeak_A', ...
+    'dabCandidateCurrentViolation_A'});
 writetable(trace,fileName);
 end
