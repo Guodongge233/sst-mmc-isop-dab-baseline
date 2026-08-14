@@ -18,25 +18,44 @@ testCase.verifyFalse(isfield(cfg.constraintOverrides,'Vlv_max_V'));
 end
 
 function testSingleValidationCandidateIsContinuousNoMvdc720uF(testCase)
-cfg = v003_repaired_cases('E10_no_mvdc_bounded_state_full_720uF');
+cfg = v003_repaired_cases( ...
+    'E29_no_mvdc_repaired_no_preview_full_720uF');
 testCase.verifyEqual(cfg.modelName, ...
     'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap');
 testCase.verifyEqual(cfg.stopTime_s,0.900,'AbsTol',1e-12);
 testCase.verifyEqual(cfg.C2_F,720.0e-6,'AbsTol',1e-15);
-testCase.verifyEqual(cfg.previewEnable,1.0,'AbsTol',eps);
+testCase.verifyEqual(cfg.previewEnable,0.0,'AbsTol',eps);
 testCase.verifyTrue(cfg.taskMetricsEnable);
 testCase.verifyEqual(cfg.taskEvaluationStart_s,0.220,'AbsTol',1e-12);
 testCase.verifyEqual(cfg.actual.breakTime_s, ...
     [0.210 0.300 0.380 0.680],'AbsTol',1e-12);
 testCase.verifyEqual(cfg.actual.breakPower_W, ...
-    [0.30e6 1.20e6 2.40e6 1.60e6],'AbsTol',1e-6);
+    [0.30e6 1.20e6 2.40e6 0.0],'AbsTol',1e-6);
+testCase.verifyEqual(cfg.actual.breakRamp_s, ...
+    [0.010 0.010 0.100 0.100],'AbsTol',1e-12);
+end
+
+function testNoPreviewAndPreviewFullCasesOnlyTogglePreview(testCase)
+cfg0 = v003_repaired_cases( ...
+    'E29_no_mvdc_repaired_no_preview_full_720uF');
+cfg1 = v003_repaired_cases( ...
+    'E30_no_mvdc_repaired_preview_full_720uF');
+core0 = rmfield(cfg0,{'id','label','previewEnable'});
+core1 = rmfield(cfg1,{'id','label','previewEnable'});
+testCase.verifyEqual(cfg0.previewEnable,0.0,'AbsTol',eps);
+testCase.verifyEqual(cfg1.previewEnable,1.0,'AbsTol',eps);
+testCase.verifyEqual(core0,core1);
 end
 
 function testLvCapSequenceIsStrictlyOneCaseAtATime(testCase)
 plan = run_v003_no_mvdc_lv_cap_sequence('plan');
-testCase.verifyEqual(plan.c2_per_module_uF,[720 620 520 420 320]);
+testCase.verifyEqual(plan.c2_per_module_uF, ...
+    [720 620 520 420 320 220 120 20]);
+testCase.verifyEqual(plan.baseline_case_id, ...
+    'E30_no_mvdc_repaired_preview_full_720uF');
 testCase.verifyEqual(plan.lvdc_band_V,[792 808]);
 testCase.verifyTrue(plan.one_case_at_a_time);
+testCase.verifyEqual(plan.max_cases_per_invocation,1);
 testCase.verifyTrue(plan.stop_on_first_failure);
 testCase.verifyTrue(plan.continuous_from_zero);
 testCase.verifyFalse(plan.operating_point_used);

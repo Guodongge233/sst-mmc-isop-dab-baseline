@@ -400,6 +400,38 @@ switch caseId
         cfg.C2_F = 720.0e-6;
         cfg.actual = constant_power_trace(0.3e6,0.085,0.015);
         cfg.forecast = cfg.actual;
+    case 'E29_no_mvdc_repaired_no_preview_full_720uF'
+        cfg.label = ['Frozen no-MVDC no-preview full-task baseline with ' ...
+            'load-rise, full-load, load-fall, and recovery windows'];
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.900;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = true;
+        cfg.taskEvaluationStart_s = 0.220;
+        cfg.finalEnergyWindow_s = 0.100;
+        cfg.actual = full_task_recovery_trace();
+        cfg.forecast = cfg.actual;
+        cfg.forecast.sigmaFraction = 0.05;
+        cfg.forecast.predValid = 1.0;
+        cfg.forecast.predTimestamp_s = 0.0;
+        cfg.C2_F = 720.0e-6;
+    case 'E30_no_mvdc_repaired_preview_full_720uF'
+        cfg.label = ['No-MVDC task-preview full-task case paired exactly ' ...
+            'with the frozen E29 baseline'];
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.900;
+        cfg.previewEnable = 1.0;
+        cfg.taskMetricsEnable = true;
+        cfg.taskEvaluationStart_s = 0.220;
+        cfg.finalEnergyWindow_s = 0.100;
+        cfg.actual = full_task_recovery_trace();
+        cfg.forecast = cfg.actual;
+        cfg.forecast.sigmaFraction = 0.05;
+        cfg.forecast.predValid = 1.0;
+        cfg.forecast.predTimestamp_s = 0.0;
+        cfg.C2_F = 720.0e-6;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;
@@ -439,4 +471,14 @@ trace.breakCount = 4.0;
 trace.breakTime_s = [0.210 0.300 0.380 0.680];
 trace.breakRamp_s = [0.010 0.010 0.100 0.040];
 trace.breakPower_W = [0.30e6 1.20e6 2.40e6 1.60e6];
+end
+
+function trace = full_task_recovery_trace()
+trace = zero_load_trace();
+trace.Pmax_W = 2.4e6;
+trace.profileEnable = true;
+trace.breakCount = 4.0;
+trace.breakTime_s = [0.210 0.300 0.380 0.680];
+trace.breakRamp_s = [0.010 0.010 0.100 0.100];
+trace.breakPower_W = [0.30e6 1.20e6 2.40e6 0.0];
 end

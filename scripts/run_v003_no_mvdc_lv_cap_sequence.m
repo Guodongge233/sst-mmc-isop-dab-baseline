@@ -1,5 +1,5 @@
 function summary = run_v003_no_mvdc_lv_cap_sequence(action)
-%RUN_V003_NO_MVDC_LV_CAP_SEQUENCE Validate C2 one case at a time.
+%RUN_V003_NO_MVDC_LV_CAP_SEQUENCE Run exactly one C2 case per invocation.
 
 if nargin < 1
     action = 'run';
@@ -31,64 +31,90 @@ assert(logical(baseline.result.pass), ...
 rows = repmat(metric_row(baseline.result,plan.c2_per_module_uF(1)), ...
     numel(plan.c2_per_module_uF),1);
 completedCount = 1;
-status = sequence_status(plan,controllerHash,modelHash);
-status.state = 'running';
-status.started_utc = utc_now();
-status.current_C2_per_module_uF = plan.c2_per_module_uF(2);
-status.completed_C2_per_module_uF = plan.c2_per_module_uF(1);
-write_json(statusFile,status);
-cleanup = onCleanup(@() mark_interrupted_if_running(statusFile));
-
+firstMissingIndex = 0;
 for caseIndex = 2:numel(plan.c2_per_module_uF)
     c2_uF = plan.c2_per_module_uF(caseIndex);
-    caseId = sprintf('E8_no_mvdc_C2_%03duF_full',round(c2_uF));
-    status.current_case_id = caseId;
-    status.current_C2_per_module_uF = c2_uF;
-    write_json(statusFile,status);
-
+    caseId = sequence_case_id(caseIndex,c2_uF);
     cached = try_load_verified_case(repoRoot,caseId,c2_uF, ...
         controllerHash,modelHash);
     if isempty(cached)
-        cfg = v003_repaired_cases(plan.baseline_case_id);
-        cfg.id = caseId;
-        cfg.label = sprintf(['No-MVDC full switching C2 boundary ' ...
-            'validation at %.0f uF/module'],c2_uF);
-        cfg.C2_F = c2_uF*1.0e-6;
-        [result,~,manifest] = run_v003_repaired_case(cfg);
-        current = struct('result',result,'manifest',manifest);
-    else
-        current = cached;
+        firstMissingIndex = caseIndex;
+        break;
     end
-
     completedCount = caseIndex;
-    rows(caseIndex) = metric_row(current.result,c2_uF);
-    writetable(struct2table(rows(1:completedCount)),summaryFile);
-    status.completed_C2_per_module_uF = ...
-        plan.c2_per_module_uF(1:completedCount);
-    status.last_case_pass = logical(current.result.pass);
-    status.last_failure_class = char(string(current.result.failure_class));
-    write_json(statusFile,status);
-
-    if ~logical(current.result.pass)
-        status.state = 'stopped_on_first_failure';
-        status.completed_utc = utc_now();
-        status.smallest_full_gate_pass_C2_per_module_uF = ...
+    rows(caseIndex) = metric_row(cached.result,c2_uF);
+    if ~logical(cached.result.pass)
+        summary = sequence_status(plan,controllerHash,modelHash);
+        summary.state = 'stopped_on_first_failure';
+        summary.completed_C2_per_module_uF = ...
+            plan.c2_per_module_uF(1:completedCount);
+        summary.last_case_pass = false;
+        summary.last_failure_class = ...
+            char(string(cached.result.failure_class));
+        summary.smallest_full_gate_pass_C2_per_module_uF = ...
             smallest_pass(rows(1:completedCount));
-        status.first_failed_C2_per_module_uF = c2_uF;
-        write_json(statusFile,status);
-        clear cleanup
-        summary = status;
+        summary.first_failed_C2_per_module_uF = c2_uF;
+        write_json(statusFile,summary);
         summary.metrics = struct2table(rows(1:completedCount));
         return;
     end
 end
 
-status.state = 'completed';
+if firstMissingIndex == 0
+    summary = sequence_status(plan,controllerHash,modelHash);
+    summary.state = 'completed';
+    summary.completed_C2_per_module_uF = plan.c2_per_module_uF;
+    summary.smallest_full_gate_pass_C2_per_module_uF = ...
+        smallest_pass(rows);
+    write_json(statusFile,summary);
+    summary.metrics = struct2table(rows);
+    return;
+end
+
+status = sequence_status(plan,controllerHash,modelHash);
+status.state = 'running';
+status.started_utc = utc_now();
+c2_uF = plan.c2_per_module_uF(firstMissingIndex);
+caseId = sequence_case_id(firstMissingIndex,c2_uF);
+status.current_case_id = caseId;
+status.current_C2_per_module_uF = c2_uF;
+status.completed_C2_per_module_uF = ...
+    plan.c2_per_module_uF(1:completedCount);
+write_json(statusFile,status);
+cleanup = onCleanup(@() mark_interrupted_if_running(statusFile));
+
+cfg = v003_repaired_cases(plan.baseline_case_id);
+cfg.id = caseId;
+cfg.label = sprintf(['No-MVDC task-preview full switching C2 ' ...
+    'validation at %.0f uF/module'],c2_uF);
+cfg.C2_F = c2_uF*1.0e-6;
+[result,~,~] = run_v003_repaired_case(cfg);
+
+completedCount = firstMissingIndex;
+rows(firstMissingIndex) = metric_row(result,c2_uF);
+writetable(struct2table(rows(1:completedCount)),summaryFile);
+status.completed_C2_per_module_uF = ...
+    plan.c2_per_module_uF(1:completedCount);
+status.last_case_pass = logical(result.pass);
+status.last_failure_class = char(string(result.failure_class));
 status.completed_utc = utc_now();
-status.current_case_id = '';
-status.current_C2_per_module_uF = 0.0;
+
 status.smallest_full_gate_pass_C2_per_module_uF = ...
     smallest_pass(rows(1:completedCount));
+if ~logical(result.pass)
+    status.state = 'stopped_on_first_failure';
+    status.first_failed_C2_per_module_uF = c2_uF;
+elseif completedCount == numel(plan.c2_per_module_uF)
+    status.state = 'completed';
+    status.current_case_id = '';
+    status.current_C2_per_module_uF = 0.0;
+else
+    status.state = 'ready_for_next_case';
+    status.current_case_id = sequence_case_id(completedCount+1, ...
+        plan.c2_per_module_uF(completedCount+1));
+    status.current_C2_per_module_uF = ...
+        plan.c2_per_module_uF(completedCount+1);
+end
 write_json(statusFile,status);
 clear cleanup
 summary = status;
@@ -97,15 +123,21 @@ end
 
 function plan = sequence_plan()
 plan = struct();
-plan.schema = 'v003_no_mvdc_lv_cap_sequence_plan_v1';
-plan.baseline_case_id = 'E7_no_mvdc_repaired_baseline_full_720uF';
+plan.schema = 'v003_no_mvdc_lv_cap_sequence_plan_v2';
+plan.baseline_case_id = 'E30_no_mvdc_repaired_preview_full_720uF';
 plan.model_name = 'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
-plan.c2_per_module_uF = [720 620 520 420 320];
+plan.c2_per_module_uF = [720 620 520 420 320 220 120 20];
 plan.lvdc_band_V = [792 808];
 plan.one_case_at_a_time = true;
+plan.max_cases_per_invocation = 1;
 plan.stop_on_first_failure = true;
 plan.continuous_from_zero = true;
 plan.operating_point_used = false;
+end
+
+function caseId = sequence_case_id(caseIndex,c2_uF)
+caseId = sprintf('E%d_no_mvdc_preview_C2_%03duF_full', ...
+    29+caseIndex,round(c2_uF));
 end
 
 function value = try_load_verified_case(repoRoot,caseId,c2_uF,controllerHash,modelHash)
@@ -173,7 +205,7 @@ end
 end
 
 function status = sequence_status(plan,controllerHash,modelHash)
-status = struct('schema','v003_no_mvdc_lv_cap_sequence_status_v1', ...
+status = struct('schema','v003_no_mvdc_lv_cap_sequence_status_v2', ...
     'state','not_started','started_utc','','completed_utc','', ...
     'current_case_id','','current_C2_per_module_uF',0.0, ...
     'completed_C2_per_module_uF',zeros(1,0), ...

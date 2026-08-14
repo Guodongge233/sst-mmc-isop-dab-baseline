@@ -1,9 +1,9 @@
 function [result,data,manifest] = run_v003_no_mvdc_baseline_validation()
-%RUN_V003_NO_MVDC_BASELINE_VALIDATION Run the single required E10 case.
+%RUN_V003_NO_MVDC_BASELINE_VALIDATION Run the single frozen E29 baseline.
 
 repoRoot = fileparts(fileparts(mfilename('fullpath')));
 addpath(genpath(repoRoot));
-caseId = 'E10_no_mvdc_bounded_state_full_720uF';
+caseId = 'E29_no_mvdc_repaired_no_preview_full_720uF';
 statusFile = fullfile(repoRoot,'results','repaired_v003', ...
     'no_mvdc_baseline_validation_status.json');
 
