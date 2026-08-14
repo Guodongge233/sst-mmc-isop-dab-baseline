@@ -130,7 +130,12 @@ outDir = fullfile(repoRoot,'results','repaired_v003', ...
 if ~exist(outDir,'dir')
     mkdir(outDir);
 end
-writetable(summary,fullfile(outDir,'E26_endurance_summary.csv'));
+caseTag = regexp(caseId,'^[^_]+','match','once');
+if isempty(caseTag)
+    caseTag = 'case';
+end
+writetable(summary,fullfile(outDir, ...
+    [caseTag '_endurance_summary.csv']));
 
 figureHandle = figure('Visible','off','Color','w', ...
     'Position',[100 60 1200 900]);
@@ -153,7 +158,7 @@ plot(1e3*tDbg,mean(dbg(:,257:259),2),'LineWidth',1.0);
 grid on; ylabel('Common current (A)'); xlabel('Continuous time (ms)');
 legend('1 ms causal observer','reference','Location','best');
 exportgraphics(figureHandle,fullfile(outDir, ...
-    'E26_endurance_audit.png'),'Resolution',180);
+    [caseTag '_endurance_audit.png']),'Resolution',180);
 close(figureHandle);
 
 metadata = struct();
@@ -166,7 +171,8 @@ metadata.raw_arm_peak_time_s = saved.result.arm_current_raw_peak_time_s;
 metadata.hard_constraints_pass = saved.result.task_hard_constraints_pass;
 metadata.runner_pass = saved.result.pass;
 metadata.runner_failure_class = saved.result.failure_class;
-fid = fopen(fullfile(outDir,'E26_endurance_metadata.json'),'w');
+fid = fopen(fullfile(outDir, ...
+    [caseTag '_endurance_metadata.json']),'w');
 assert(fid >= 0,'V003:NoMvdcEndurance:MetadataOpen', ...
     'Could not open endurance metadata output.');
 cleanup = onCleanup(@() fclose(fid));

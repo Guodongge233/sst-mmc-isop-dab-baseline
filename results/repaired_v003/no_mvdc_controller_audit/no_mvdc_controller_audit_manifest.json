@@ -1,6 +1,6 @@
 {
   "schema": "v003_no_mvdc_controller_audit_v1",
-  "generated_utc": "2026-08-14T22:25:49.482Z",
+  "generated_utc": "2026-08-14T22:43:00.175Z",
   "model": "TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap",
   "model_file": "C:\\Users\\Curx\\Documents\\DataCenter SST\\sst-v003\\models\\TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap.slx",
   "controller_file": "C:\\Users\\Curx\\Documents\\DataCenter SST\\sst-v003\\controllers\\SST_Controller_v003_repaired.m",
@@ -14,6 +14,13 @@
   "historical_formal_metrics_arm_peak_A": 886.225030989031,
   "historical_mat_metrics_peak_discrepancy_A": 0,
   "historical_evidence_only": true,
-  "dynamic_validation_of_current_controller": false,
+  "dynamic_validation_case": "E27_no_mvdc_energy_path_repair_no_load_0p12s",
+  "dynamic_validation_of_current_controller": true,
+  "dynamic_validation_of_no_mvdc_energy_path": true,
+  "dynamic_runner_pass": false,
+  "dynamic_runner_failure_class": "AC truth assertion",
+  "dynamic_raw_arm_peak_A": 130.155001751305,
+  "dynamic_fbsm_energy_slope_W": -47.5511374308012,
+  "dynamic_total_energy_slope_W": -2.4102923858973,
   "counterfactual_limitation": "The physical-center trace is an algebraic one-step residual. E6 later proved that cancelling Vdc-vU-vL removes C1 terminal-voltage restoration and is dynamically unstable under the task trace."
 }

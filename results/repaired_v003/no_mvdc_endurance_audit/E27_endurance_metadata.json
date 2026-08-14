@@ -1,0 +1,11 @@
+{
+  "case_id": "E27_no_mvdc_energy_path_repair_no_load_0p12s",
+  "controller_sha256": "006cbafc3fcb18ff33e59a5b234362adc3344e1a63a69e5f670ad1c34f03cfa6",
+  "model_sha256": "27efd8d37a4898ad45177f3980ffd8e152639a64905b16d8f371d901a0e70d89",
+  "elapsed_s": 471.1835182,
+  "raw_arm_peak_A": 130.15500175130492,
+  "raw_arm_peak_time_s": 0.000206,
+  "hard_constraints_pass": true,
+  "runner_pass": false,
+  "runner_failure_class": "AC truth assertion"
+}

@@ -1,0 +1,5 @@
+{
+  "case_id": "E27_no_mvdc_energy_path_repair_no_load_0p12s",
+  "failure_class": "AC truth assertion",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E27_no_mvdc_energy_path_repair_no_load_0p12s/E27_no_mvdc_energy_path_repair_no_load_0p12s_metrics.csv"
+}

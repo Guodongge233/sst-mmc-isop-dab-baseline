@@ -382,6 +382,14 @@ switch caseId
         cfg.previewEnable = 0.0;
         cfg.taskMetricsEnable = false;
         cfg.C2_F = 720.0e-6;
+    case 'E27_no_mvdc_energy_path_repair_no_load_0p12s'
+        cfg.label = 'No-MVDC physical energy-path repair endurance gate';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.120;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

@@ -110,6 +110,37 @@ capacitors. It is not read by any control law. `vdcEst = sum(Vpri)` is the
 measured physical C1 series-terminal voltage and must remain in the plant and
 control equations.
 
+## Dynamic verification
+
+E27 repeats the exact E26 continuous `0 -> 0.12 s` plant, load, C2, and
+no-preview configuration. The only controller difference is the two
+structural repairs above.
+
+| Metric, common 100--120 ms window | E26 before | E27 after |
+| --- | ---: | ---: |
+| Raw arm peak, complete 0--120 ms | 130.155 A | 130.155 A |
+| Raw arm peak, 50--120 ms | 9.932 A | 12.888 A |
+| FBSM energy slope | -10,971 W | -49.1 W |
+| Whole physical buffer energy slope | -11,366 W | -2.16 W |
+| FBSM voltage range | 1094.24--1096.13 V | 1096.50--1098.31 V |
+| True grid active power | 121 W | 11,814 W |
+| Common-current tracking RMS | 3.288 A | 0.569 A |
+| C1 stack voltage peak-to-peak | 19.284 V | 8.477 V |
+| LVdc peak-to-peak | 1.689 V | 1.662 V |
+| Hard constraints | pass | pass |
+
+The FBSM slope magnitude improves by 99.55%, total-buffer drift is reduced
+to 2.16 W, and common-current tracking error improves by 82.69%. The
+post-startup raw-arm peak rises by 2.96 A but remains only 1.07% of the
+1.2 kA gate; the complete startup peak is unchanged. E27 therefore closes
+the no-load, no-MVDC energy-path gate.
+
+The formal runner still returns `pass = 0` because its no-load PF assertion
+requires a loaded operating point. E27 independently passes AC power bounds,
+P/Q block and Clarke agreement, current balance, startup current, MMC energy
+stability, DAB control, all task hard constraints, and the whole-SST power
+ledger.
+
 ## Verification
 
 - MATLAB `checkcode`: pass for both new candidate cores, the E26 endurance
@@ -117,16 +148,18 @@ control equations.
 - Related pure unit tests: 49/49 pass.
 - Simulink model update/compile after controller synchronization: pass.
 - Embedded controller body equals the production source body: pass.
+- E27 continuous dynamic no-load validation: pass on physical gates.
 
-The next allowed dynamic action is one continuous E27 replay of the same
-`0 -> 0.12 s`, 720 uF/module plant. Its purpose is limited to verifying that
-the final common-current tracking error and joint FBSM energy decline are
-removed without losing E25/E26 current safety. No LVdc capacitance reduction
-or preview tuning is allowed before that gate.
+The next allowed dynamic action is one 0.3 MW small-load gate under the same
+controller and `C2 = 720 uF/module`. No LVdc capacitance reduction or preview
+tuning is allowed until that loaded physical-power gate passes.
 
 ## Result paths
 
 - `results/repaired_v003/E26_no_mvdc_delay_comp_no_load_0p12s/`
+- `results/repaired_v003/E27_no_mvdc_energy_path_repair_no_load_0p12s/`
 - `results/repaired_v003/no_mvdc_endurance_audit/E26_endurance_summary.csv`
+- `results/repaired_v003/no_mvdc_endurance_audit/E27_endurance_summary.csv`
 - `results/repaired_v003/no_mvdc_endurance_audit/E26_endurance_audit.png`
+- `results/repaired_v003/no_mvdc_energy_path_repair_comparison/`
 - `results/repaired_v003/no_mvdc_controller_audit/`
