@@ -1,0 +1,5 @@
+{
+  "case_id": "E25_no_mvdc_delay_comp_50ms",
+  "failure_class": "AC truth assertion",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E25_no_mvdc_delay_comp_50ms/E25_no_mvdc_delay_comp_50ms_metrics.csv"
+}

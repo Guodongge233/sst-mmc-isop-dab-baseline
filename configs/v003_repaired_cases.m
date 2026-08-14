@@ -342,6 +342,38 @@ switch caseId
         cfg.previewEnable = 0.0;
         cfg.taskMetricsEnable = false;
         cfg.C2_F = 720.0e-6;
+    case 'E22_no_mvdc_energy_observer_compile_250us'
+        cfg.label = 'Compile gate for anti-aliased arm-energy state';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 250.0e-6;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E23_no_mvdc_mmc_energy_observer_50ms'
+        cfg.label = 'MMC-only gate for anti-aliased arm-energy state';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.050;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E24_no_mvdc_observer_strict_fair_50ms'
+        cfg.label = 'MMC-only observer gate with strict transition fairness';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.050;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E25_no_mvdc_delay_comp_50ms'
+        cfg.label = 'MMC-only queued-gate delay compensation gate';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.050;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

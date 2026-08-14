@@ -25,11 +25,12 @@ iCirc = 0.5*(iUpper+iLower);
     prefixUpper,prefixLower,24246.166192,24333.547269,970.0, ...
     iUpper,iLower,N,19969.645043,1.0e-6,-5283.841688, ...
     iLine,-43.575558,19.868,13.0e-3,0.25,1097.0,1.0, ...
-    0.5*(4547.257499-15371.471357),iCirc,4.0e-6);
+    0.5*(4547.257499-15371.471357),iCirc, ...
+    prefixUpper(13),prefixLower(7),4.0e-6);
 
 testCase.verifyEqual(double(nUpper+nLower),19.0);
-testCase.verifyEqual(rawPeak,iUpper,'AbsTol',1e-9);
-testCase.verifyEqual(safetyViolation,iUpper-0.80*1200.0,'AbsTol',1e-9);
+testCase.verifyGreaterThanOrEqual(rawPeak,iUpper);
+testCase.verifyEqual(safetyViolation,rawPeak-0.80*1200.0,'AbsTol',1e-9);
 testCase.verifyTrue(contains(fileread(fullfile(testCase.TestData.repoRoot, ...
     'controllers','v003_phase_arm_pair_candidate_core.m')), ...
     'recoveryPeak < recoveryPeakBest-1.0e-9'));
@@ -43,7 +44,7 @@ prefix = (0:N)*vModule;
     v003_phase_arm_pair_candidate_core(int32(9),int32(9),9.2,9.1, ...
     prefix,prefix,22e3,22e3,900.0,120.0,80.0,N,20.0e3,1.0e-6, ...
     2.0e3,-40.0,-42.0,0.0,13.0e-3,0.25,1097.0,1.0, ...
-    -50.0,100.0,4.0e-6);
+    -50.0,100.0,prefix(10),prefix(10),4.0e-6);
 
 testCase.verifyLessThanOrEqual(abs(double(nUpper)-9.0),1.0);
 testCase.verifyLessThanOrEqual(abs(double(nLower)-9.0),1.0);
@@ -157,7 +158,7 @@ armLow = 0.90^2*armNominal;
     v003_phase_arm_pair_candidate_core(int32(9),int32(9),9.0,9.0, ...
     prefix,prefix,armLow-50.0,armNominal,900.0,100.0,-100.0, ...
     N,20.0e3,1.0e-6,0.0,-200.0,-200.0,0.0,8.299e-3,1.0, ...
-    vModule,1.0,0.0,0.0,4.0e-6);
+    vModule,1.0,0.0,0.0,prefix(10),prefix(10),4.0e-6);
 
 testCase.verifyEqual(safetyViolation,0.0,'AbsTol',1e-9);
 testCase.verifyGreaterThan(energyViolation,0.0);
@@ -170,8 +171,43 @@ coreFile = fullfile(testCase.TestData.repoRoot,'controllers', ...
     'v003_phase_arm_pair_candidate_core.m');
 source = fileread(coreFile);
 testCase.verifyTrue(contains(source, ...
-    'energyHorizon = max(TsPlant,1.0e-9);'));
+    'executionStep = max(real(TsPlant),1.0e-9);'));
+testCase.verifyTrue(contains(source,'wUpperAtExecution ='));
+testCase.verifyTrue(contains(source,'queuedCommonDrive ='));
 testCase.verifyFalse(contains(source,'energyHorizon = 50.0e-6;'));
+end
+
+function testCandidateCompensatesOneSampleGateExecutionDelay(testCase)
+N = 22;
+vModule = 1097.0;
+prefix = (0:N)*vModule;
+vdc = 20.0e3;
+sampleTime = 1.0e-6;
+commonInductance = 4.0e-6;
+moduleCommand = 0.5*vdc/vModule;
+armNominal = N*0.5*1.8e-3*vModule^2;
+nUpper = int32(round(moduleCommand));
+nLower = nUpper;
+iCirc = 0.0;
+trace = zeros(8000,1);
+for sample = 1:numel(trace)
+    vUpperQueued = prefix(double(nUpper)+1);
+    vLowerQueued = prefix(double(nLower)+1);
+    [nUpperNext,nLowerNext] = ...
+        v003_phase_arm_pair_candidate_core(nUpper,nLower, ...
+        moduleCommand,moduleCommand,prefix,prefix,armNominal, ...
+        armNominal,900.0,iCirc,iCirc,N,vdc,sampleTime,0.0,0.0, ...
+        0.0,5.0,13.0e-3,0.25,vModule,1.0,0.0,iCirc, ...
+        vUpperQueued,vLowerQueued,commonInductance);
+    queuedDrive = vdc-vUpperQueued-vLowerQueued;
+    iCirc = iCirc+sampleTime/commonInductance*queuedDrive;
+    nUpper = nUpperNext;
+    nLower = nLowerNext;
+    trace(sample) = iCirc;
+end
+steady = trace(4001:end);
+testCase.verifyLessThan(abs(mean(steady)-5.0),0.25);
+testCase.verifyLessThan(max(abs(steady)),150.0);
 end
 
 function testBoundedSelectorLimitsTransitionAcrossCurrentSignChange(testCase)
