@@ -294,7 +294,8 @@ iZDistributionAmplitude = sqrt((2.0/3.0)*(iZDistributionA^2+ ...
 [vCircA,vCircB,vCircC,~,~, ...
     circMpcCost,circVoltageMargin] = ...
     joint_predictive_circulating_voltage(tAbs,iCircA,iCircB,iCircC, ...
-    iCircRefA,iCircRefB,iCircRefC,LcircVoltage,0.0,50.0e-6,VhalfCommand);
+    iCircRefA,iCircRefB,iCircRefC,LcircVoltage,0.0,50.0e-6, ...
+    VhalfCommand,vdcEst);
 circFilterTime = circEnergyFilterTime;
 circFilterState = [iCircEnergyA,iCircEnergyB,iCircEnergyC, ...
     iCircRefA,iCircRefB,iCircRefC];
@@ -1339,22 +1340,12 @@ if t+1.0e-12 >= tLossLast+0.99*supervisoryTs
 end
 
 dP = max(0.003125*Pmax,25.0e3);
-pBest = pHold;
-[costBest,wPredBest] = physical_energy_candidate_cost( ...
-    pBest,pHold,pDabFilt,pLossFilt,pReserveRate,wNow,wTarget, ...
-    Pmax,predictionHorizon,dP);
-if t+1.0e-12 >= tControlLast+0.99*supervisoryTs
-    for q = -8:8
-        pCand = limit_scalar(pHold+double(q)*dP,-0.10*Pmax,Pmax);
-        [costCand,wPredCand] = physical_energy_candidate_cost( ...
-            pCand,pHold,pDabFilt,pLossFilt,pReserveRate,wNow,wTarget, ...
-            Pmax,predictionHorizon,dP);
-        if costCand < costBest
-            costBest = costCand;
-            pBest = pCand;
-            wPredBest = wPredCand;
-        end
-    end
+selectCandidate = double(t+1.0e-12 >= ...
+    tControlLast+0.99*supervisoryTs);
+[pBest,wPredBest,costBest] = v003_mmc_energy_candidate_core( ...
+    pHold,pDabFilt,pLossFilt,pReserveRate,wNow,wTarget, ...
+    Pmax,predictionHorizon,dP,selectCandidate);
+if selectCandidate >= 0.5
     pHold = pBest;
     tControlLast = t;
 else
@@ -1368,16 +1359,6 @@ tControlLastDbg = tControlLast;
 tFilterLastDbg = tFilterLast;
 pDabFiltDbg = pDabFilt;
 pLossDbg = pLossFilt;
-end
-
-function [cost,wPred] = physical_energy_candidate_cost( ...
-    pCand,pPrevious,pDab,pLoss,pReserveRate,wNow,wTarget,Pmax,H,dP)
-wPred = wNow+H*(pCand-pDab-pLoss);
-energyError = (wPred-wTarget)/25.0e3;
-powerBalance = (pCand-pDab-pLoss-pReserveRate)/max(Pmax,1.0);
-movement = (pCand-pPrevious)/max(8.0*dP,1.0);
-cost = energyError*energyError+0.10*powerBalance*powerBalance+ ...
-    0.05*movement*movement;
 end
 
 function [iEnergy,pLossDbg,costBest] = common_energy_current_mpc( ...
@@ -2374,9 +2355,9 @@ end
 
 function [vA,vB,vC,tState,stateDbg,costBest,voltageMargin] = ...
     joint_predictive_circulating_voltage( ...
-    t,iA,iB,iC,iAref,iBref,iCref,Lz,Rz,TsPlant,Vhalf)
+    t,iA,iB,iC,iAref,iBref,iCref,Lz,Rz,TsPlant,Vhalf,Vdc)
 % Joint robust candidate selection for
-% Lz*diZ/dt = -vCirc-Rz*iZ after arm-voltage decomposition.
+% Lz*diZ/dt = 0.5*(Vdc-2*Vhalf)-vCirc-Rz*iZ after decomposition.
 persistent vHold tLast costHold initialized
 currents = [iA iB iC];
 references = [iAref iBref iCref];
@@ -2394,53 +2375,9 @@ end
 
 costBest = costHold;
 if t+1.0e-12 >= tLast+0.99*TsPlant
-    vBase = zeros(1,3);
-    for phase = 1:3
-        vBase(phase) = -Rz*currents(phase)- ...
-            Lz*(references(phase)-currents(phase))/max(TsPlant,1.0e-9);
-    end
-    step = 0.015*Vhalf;
-    maxSlew = 0.02*Vhalf;
-    costBest = 1.0e30;
-    vBest = vHold;
-    currentScale = max(sqrt(mean(references.*references)),40.0);
-    for q = -3:3
-        vCandidate = zeros(1,3);
-        for phase = 1:3
-            target = limit_scalar(vBase(phase)+double(q)*step, ...
-                -vLimit,vLimit);
-            vCandidate(phase) = vHold(phase)+limit_scalar( ...
-                target-vHold(phase),-maxSlew,maxSlew);
-        end
-        worstTracking = 0.0;
-        phaseSpreadCost = 0.0;
-        for model = 1:3
-            if model == 1
-                lTest = 0.70*Lz;
-            elseif model == 2
-                lTest = Lz;
-            else
-                lTest = 1.30*Lz;
-            end
-            iPred = zeros(1,3);
-            for phase = 1:3
-                iPred(phase) = currents(phase)+TsPlant/max(lTest,1.0e-9)* ...
-                    (-vCandidate(phase)-Rz*currents(phase));
-            end
-            tracking = sum((iPred-references).^2)/(3.0*currentScale^2);
-            phaseSpread = sum((iPred-mean(iPred)).^2)/(3.0*currentScale^2);
-            worstTracking = max(worstTracking,tracking);
-            phaseSpreadCost = max(phaseSpreadCost,phaseSpread);
-        end
-        movement = sum((vCandidate-vHold).^2)/(3.0*vLimit^2);
-        margin = max(1.0-max(abs(vCandidate))/max(vLimit,1.0),0.0);
-        candidateCost = worstTracking+0.10*phaseSpreadCost+ ...
-            0.01*movement+1.0e-4/((margin+0.05)^2);
-        if candidateCost < costBest
-            costBest = candidateCost;
-            vBest = vCandidate;
-        end
-    end
+    [vBest,costBest,voltageMargin] = ...
+        v003_joint_circulating_voltage_candidate_core( ...
+        currents,references,vHold,Lz,Rz,TsPlant,Vhalf,Vdc);
     vHold = vBest;
     costHold = costBest;
     tLast = t;
