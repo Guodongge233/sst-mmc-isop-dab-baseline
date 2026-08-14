@@ -1,0 +1,5 @@
+{
+  "case_id": "E13_no_mvdc_interval_charge_sorting_startup_12ms",
+  "failure_class": "AC truth assertion",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E13_no_mvdc_interval_charge_sorting_startup_12ms/E13_no_mvdc_interval_charge_sorting_startup_12ms_metrics.csv"
+}

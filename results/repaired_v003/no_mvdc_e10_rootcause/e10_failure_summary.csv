@@ -1,0 +1,2 @@
+case_id,elapsed_s,raw_arm_peak_A,raw_arm_peak_time_s,arm_hamming_max,LVdc_min_V,LVdc_max_V,FBSM_min_V,FBSM_max_V,Vpri_min_V,Vpri_max_V,IdcL_peak_A,Isec_peak_A,DAB_candidate_peak_A,DAB_candidate_violation_A,failure_class
+E10_no_mvdc_bounded_state_full_720uF,2821.7893498,1012.60704302664,0.346033,1,-0.166666664645194,801.818672367952,1.12137853965408e-17,1393.13814349557,-0.889497030486137,889.559170907191,787.369554792631,838.564836796702,910.464338067641,613.464338067641,LVdc normal-operation constraint

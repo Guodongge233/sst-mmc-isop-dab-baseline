@@ -1,0 +1,5 @@
+{
+  "case_id": "E10_no_mvdc_bounded_state_full_720uF",
+  "failure_class": "LVdc normal-operation constraint",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E10_no_mvdc_bounded_state_full_720uF/E10_no_mvdc_bounded_state_full_720uF_metrics.csv"
+}

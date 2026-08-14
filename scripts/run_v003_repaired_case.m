@@ -345,6 +345,30 @@ for k = 1:numel(armNames)
 end
 armEnvelope = max(abs(arm),[],2);
 [rawPeak,rawIndex] = max(armEnvelope);
+capNames = {'log_VaP','log_VaL','log_VbP','log_VbL','log_VcP','log_VcL'};
+tVcap = [];
+keepVcap = [];
+vcapWidth = 0;
+for k = 1:numel(capNames)
+    [tk,xk] = v003_logged_signal(out,capNames{k});
+    if k == 1
+        tVcap = tk;
+    else
+        assert(isequal(tVcap,tk), ...
+            'V003:Repaired:VcapTime','FBSM capacitor time bases differ.');
+    end
+    keepVcap = union(keepVcap,downsample_indices_preserve_extrema( ...
+        tk,xk,20000,2.0e-3));
+    vcapWidth = vcapWidth+size(xk,2);
+end
+vcapCompact = zeros(numel(keepVcap),vcapWidth);
+columnStart = 1;
+for k = 1:numel(capNames)
+    [~,xk] = v003_logged_signal(out,capNames{k});
+    columns = columnStart:(columnStart+size(xk,2)-1);
+    vcapCompact(:,columns) = xk(keepVcap,:);
+    columnStart = columns(end)+1;
+end
 startupState = dbg(:,184);
 breakerCmd = dbg(:,185);
 closeIndex = find(breakerCmd >= 0.5,1,'first');
@@ -481,6 +505,8 @@ data.dbg = dbg(keepDbg,:);
 data.tArm = tArm(keepArm);
 data.arm = arm(keepArm,:);
 data.armEnvelope = armEnvelope(keepArm);
+data.tVcap = tVcap(keepVcap);
+data.vcap = vcapCompact;
 data.Vll_nominal_V = plant.Vll_rms_V;
 data.powerLedger = powerLedger;
 data.dabTrace = dabTrace;

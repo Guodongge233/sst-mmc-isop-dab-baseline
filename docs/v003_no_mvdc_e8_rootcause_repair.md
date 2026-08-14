@@ -1,5 +1,9 @@
 # v003 no-MVDC E8 root-cause repair
 
+> Historical E8 repair record. The one-bit selector described below was
+> falsified by E10 because it prevented constant-count capacitor-balancing
+> swaps. The active follow-up is `v003_no_mvdc_e10_rootcause_repair.md`.
+
 ## Scope
 
 This repair loop was started after the single full-task E8 run failed. No

@@ -251,6 +251,33 @@ switch caseId
         cfg.forecast.predValid = 1.0;
         cfg.forecast.predTimestamp_s = 0.0;
         cfg.C2_F = 720.0e-6;
+    case 'E11_no_mvdc_bounded_swap_startup_12ms'
+        cfg.label = ['Necessary startup gate for bounded one-pair FBSM ' ...
+            'balancing swaps'];
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.012;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E12_no_mvdc_predicted_sorting_startup_12ms'
+        cfg.label = ['Startup gate after one-step arm-current prediction ' ...
+            'for bounded FBSM sorting'];
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.012;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+    case 'E13_no_mvdc_interval_charge_sorting_startup_12ms'
+        cfg.label = ['Startup gate after execution-interval mean-current ' ...
+            'prediction for bounded FBSM sorting'];
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.012;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

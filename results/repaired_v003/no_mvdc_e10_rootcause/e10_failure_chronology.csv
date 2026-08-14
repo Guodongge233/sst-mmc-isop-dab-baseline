@@ -1,0 +1,10 @@
+event,first_time_s
+FBSM_max_gt_1p10pu,0.005381
+FBSM_min_lt_800V,0.210541
+arm_current_gt_960A,0.25962
+DAB_candidate_violation,0.354337
+MVDC_lt_18kV,0.358339
+Vpri_mean_lt_700V,0.364181
+LVdc_lt_792V,0.391965
+LVdc_lt_700V,0.394817
+LVdc_lt_1V,0.400751

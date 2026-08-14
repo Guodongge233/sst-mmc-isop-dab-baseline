@@ -1983,7 +1983,8 @@ function [sUpper,nUpper,sLower,nLower,limited,currentSafetyViolation, ...
 persistent nUpperHold nLowerHold tLast lineSqFilt initialized ...
     currentSafetyHold robustRawPeakHold armEnergyViolationHold ...
     stateUpperHold stateLowerHold stateHammingHold ...
-    insertedVoltageStepHold vInsertedUpperHold vInsertedLowerHold
+    insertedVoltageStepHold vInsertedUpperHold vInsertedLowerHold ...
+    iUpperPrevious iLowerPrevious
 if isempty(nUpperHold)
     nUpperHold = zeros(1,3,'int32');
     nLowerHold = zeros(1,3,'int32');
@@ -1999,6 +2000,8 @@ if isempty(nUpperHold)
     insertedVoltageStepHold = zeros(1,3);
     vInsertedUpperHold = zeros(1,3);
     vInsertedLowerHold = zeros(1,3);
+    iUpperPrevious = zeros(1,3);
+    iLowerPrevious = zeros(1,3);
 end
 idx = int32(limit_scalar(round(phaseIndex),1.0,3.0));
 vUpper = vec_fixed(vcUpper,N,Vfallback);
@@ -2033,13 +2036,19 @@ if initialized(idx) < 0.5 || t <= 1.0e-12 || t < tLast(idx)
     armEnergyViolationHold(idx) = 0.0;
     stateHammingHold(idx) = 0.0;
     insertedVoltageStepHold(idx) = 0.0;
+    iUpperPrevious(idx) = real(iUpper);
+    iLowerPrevious(idx) = real(iLower);
     initialized(idx) = 1.0;
 end
 
-[orderUpper,prefixUpper] = v003_bounded_arm_order_prefix( ...
-    vUpper,iUpper,stateUpperHold(idx,:),N);
-[orderLower,prefixLower] = v003_bounded_arm_order_prefix( ...
-    vLower,iLower,stateLowerHold(idx,:),N);
+[iUpperBalance,iLowerBalance] = one_step_arm_current_prediction( ...
+    iUpper,iLower,iUpperPrevious(idx),iLowerPrevious(idx));
+[stateUpperMinus,stateUpperSame,stateUpperPlus,prefixUpper,~] = ...
+    v003_bounded_arm_state_candidates( ...
+    vUpper,iUpperBalance,iUpper,stateUpperHold(idx,:),N);
+[stateLowerMinus,stateLowerSame,stateLowerPlus,prefixLower,~] = ...
+    v003_bounded_arm_state_candidates( ...
+    vLower,iLowerBalance,iLower,stateLowerHold(idx,:),N);
 
 if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
     rmsAlpha = limit_scalar(TsPlant/(20.0e-3+TsPlant),0.0,1.0);
@@ -2058,14 +2067,26 @@ if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
         iUpper,iLower,N,Vdc,TsPlant,ePhase,iLine,iLineRef,iCircRef, ...
         Lline,Rline,Vfallback,phasePriority,vDiffTarget,iCirc, ...
         LcircCommonDrive);
-    nUpperHold(idx) = nUpperBest;
-    nLowerHold(idx) = nLowerBest;
+    nUpperPrevious = nUpperHold(idx);
+    nLowerPrevious = nLowerHold(idx);
     stateUpperPrevious = stateUpperHold(idx,:);
     stateLowerPrevious = stateLowerHold(idx,:);
-    [stateUpperNew,vInsertedUpperNew] = arm_state_from_order( ...
-        vUpper,orderUpper,nUpperBest,N);
-    [stateLowerNew,vInsertedLowerNew] = arm_state_from_order( ...
-        vLower,orderLower,nLowerBest,N);
+    if nUpperBest < nUpperPrevious
+        stateUpperNew = stateUpperMinus;
+    elseif nUpperBest > nUpperPrevious
+        stateUpperNew = stateUpperPlus;
+    else
+        stateUpperNew = stateUpperSame;
+    end
+    if nLowerBest < nLowerPrevious
+        stateLowerNew = stateLowerMinus;
+    elseif nLowerBest > nLowerPrevious
+        stateLowerNew = stateLowerPlus;
+    else
+        stateLowerNew = stateLowerSame;
+    end
+    vInsertedUpperNew = dot_vec(stateUpperNew,vUpper,N);
+    vInsertedLowerNew = dot_vec(stateLowerNew,vLower,N);
     stateHammingHold(idx) = max( ...
         sum(abs(stateUpperNew-stateUpperPrevious)), ...
         sum(abs(stateLowerNew-stateLowerPrevious)));
@@ -2076,9 +2097,13 @@ if t-tLast(idx) >= max(TsPlant,1.0e-6)-1.0e-12
     stateLowerHold(idx,:) = stateLowerNew;
     vInsertedUpperHold(idx) = vInsertedUpperNew;
     vInsertedLowerHold(idx) = vInsertedLowerNew;
+    nUpperHold(idx) = nUpperBest;
+    nLowerHold(idx) = nLowerBest;
     currentSafetyHold(idx) = currentSafetyBest;
     robustRawPeakHold(idx) = robustRawPeakBest;
     armEnergyViolationHold(idx) = armEnergyViolationBest;
+    iUpperPrevious(idx) = real(iUpper);
+    iLowerPrevious(idx) = real(iLower);
     tLast(idx) = t;
 end
 nUpper = nUpperHold(idx);
@@ -2090,6 +2115,15 @@ stateHammingMax = stateHammingHold(idx);
 insertedVoltageStepMax = insertedVoltageStepHold(idx);
 sUpper = stateUpperHold(idx,:);
 sLower = stateLowerHold(idx,:);
+end
+
+function [iUpperPredicted,iLowerPredicted] = ...
+    one_step_arm_current_prediction( ...
+    iUpper,iLower,iUpperPrevious,iLowerPrevious)
+% Predict mean current over the gate-execution interval after the measured
+% one-plant-step chart delay, using a first-order current trajectory.
+iUpperPredicted = 2.5*real(iUpper)-1.5*real(iUpperPrevious);
+iLowerPredicted = 2.5*real(iLower)-1.5*real(iLowerPrevious);
 end
 
 function [order,prefix] = arm_order_prefix(vc,iArm,N)

@@ -89,52 +89,147 @@ testCase.verifyTrue(contains(source, ...
 testCase.verifyFalse(contains(source,'energyHorizon = 50.0e-6;'));
 end
 
-function testBoundedSelectorKeepsSetAcrossCurrentSignChange(testCase)
+function testBoundedSelectorLimitsTransitionAcrossCurrentSignChange(testCase)
 N = 8;
 vc = [1090 1110 1040 1160 1010 1130 1060 1180];
 previous = [1 0 1 0 1 0 1 0];
-[positiveOrder,~] = v003_bounded_arm_order_prefix( ...
-    vc,100.0,previous,N);
-[negativeOrder,~] = v003_bounded_arm_order_prefix( ...
-    vc,-100.0,previous,N);
-positiveState = state_from_order(positiveOrder,4,N);
-negativeState = state_from_order(negativeOrder,4,N);
-testCase.verifyEqual(positiveState,previous);
-testCase.verifyEqual(negativeState,previous);
+[~,positiveState,~,~,positiveSwap] = ...
+    v003_bounded_arm_state_candidates(vc,100.0,100.0,previous,N);
+[~,negativeState,~,~,negativeSwap] = ...
+    v003_bounded_arm_state_candidates(vc,-100.0,-100.0,previous,N);
+testCase.verifyEqual(sum(abs(positiveState-previous)),0.0);
+testCase.verifyEqual(sum(abs(negativeState-previous)),2.0);
+testCase.verifyEqual(positiveSwap,0.0);
+testCase.verifyEqual(negativeSwap,1.0);
 end
 
 function testBoundedSelectorAddsAndRemovesOnePriorityModule(testCase)
 N = 8;
 vc = [1090 1110 1040 1160 1010 1130 1060 1180];
 previous = [1 0 1 0 1 0 1 0];
-[order,~] = v003_bounded_arm_order_prefix(vc,100.0,previous,N);
-same = state_from_order(order,4,N);
-added = state_from_order(order,5,N);
-removed = state_from_order(order,3,N);
+[removed,same,added,insertedByCount] = ...
+    v003_bounded_arm_state_candidates(vc,100.0,100.0,previous,N);
 
 testCase.verifyEqual(sum(abs(same-previous)),0.0);
 testCase.verifyEqual(sum(abs(added-previous)),1.0);
 testCase.verifyEqual(sum(abs(removed-previous)),1.0);
 testCase.verifyEqual(find(added-previous > 0.5),2);
 testCase.verifyEqual(find(previous-removed > 0.5),1);
+testCase.verifyEqual(insertedByCount(4),sum(vc.*removed));
+testCase.verifyEqual(insertedByCount(5),sum(vc.*same));
+testCase.verifyEqual(insertedByCount(6),sum(vc.*added));
 end
 
-function testBoundedSelectorProvesOneBitMaximumForExecutableCounts(testCase)
+function testBoundedSelectorExecutesOneBalancingSwap(testCase)
+N = 8;
+vc = [1090 1110 1040 1160 1010 1130 1060 1180];
+previous = [0 1 0 1 0 1 0 1];
+[~,same,~,~,swap] = v003_bounded_arm_state_candidates( ...
+    vc,100.0,100.0,previous,N);
+testCase.verifyEqual(sum(abs(same-previous)),2.0);
+testCase.verifyEqual(swap,1.0);
+testCase.verifyEqual(find(same-previous > 0.5),5);
+testCase.verifyEqual(find(previous-same > 0.5),8);
+end
+
+function testBoundedSelectorProvesTwoBitMaximumForExecutableCounts(testCase)
 N = 22;
 vc = 980.0+17.0*(1:N)+31.0*sin(1:N);
 for nPrevious = 1:(N-1)
     previous = zeros(1,N);
     previous(mod((0:(nPrevious-1))*7,N)+1) = 1.0;
     for currentSign = [-1.0 1.0]
-        [order,~] = v003_bounded_arm_order_prefix( ...
-            vc,currentSign,previous,N);
-        for delta = -1:1
-            candidate = state_from_order(order,nPrevious+delta,N);
-            testCase.verifyLessThanOrEqual( ...
-                sum(abs(candidate-previous)),1.0);
-        end
+        [minus,same,plus,inserted] = v003_bounded_arm_state_candidates( ...
+            vc,currentSign,currentSign,previous,N);
+        testCase.verifyLessThanOrEqual(sum(abs(minus-previous)),1.0);
+        testCase.verifyLessThanOrEqual(sum(abs(same-previous)),2.0);
+        testCase.verifyLessThanOrEqual(sum(abs(plus-previous)),1.0);
+        testCase.verifyEqual(inserted(nPrevious),sum(vc.*minus), ...
+            'AbsTol',1e-9);
+        testCase.verifyEqual(inserted(nPrevious+1),sum(vc.*same), ...
+            'AbsTol',1e-9);
+        testCase.verifyEqual(inserted(nPrevious+2),sum(vc.*plus), ...
+            'AbsTol',1e-9);
     end
 end
+end
+
+
+function testBoundedSwapConvergesToGlobalBalancingSet(testCase)
+N = 8;
+vc = [1090 1110 1040 1160 1010 1130 1060 1180];
+state = [0 1 0 1 0 1 0 1];
+insertedVoltage = zeros(1,5);
+insertedVoltage(1) = sum(vc.*state);
+for iteration = 1:4
+    [~,stateNext,~,~,swap] = ...
+        v003_bounded_arm_state_candidates(vc,100.0,100.0,state,N);
+    testCase.verifyEqual(swap,1.0);
+    testCase.verifyEqual(sum(abs(stateNext-state)),2.0);
+    state = stateNext;
+    insertedVoltage(iteration+1) = sum(vc.*state);
+end
+testCase.verifyEqual(state,[1 0 1 0 1 0 1 0]);
+testCase.verifyLessThanOrEqual(max(diff(insertedVoltage)),0.0);
+end
+
+function testBoundedSwapIsDisabledAtHighArmCurrent(testCase)
+N = 8;
+vc = [1090 1110 1040 1160 1010 1130 1060 1180];
+previous = [1 0 1 0 1 0 1 0];
+[~,same,~,~,swap] = v003_bounded_arm_state_candidates( ...
+    vc,600.0,600.0,previous,N);
+testCase.verifyEqual(same,previous);
+testCase.verifyEqual(swap,0.0);
+end
+
+function testPredictedDirectionIsIndependentOfPhysicalCurrentGate(testCase)
+N = 8;
+vc = [1090 1110 1040 1160 1010 1130 1060 1180];
+previous = [1 0 1 0 1 0 1 0];
+[~,same,~,~,swap] = v003_bounded_arm_state_candidates( ...
+    vc,-100.0,100.0,previous,N);
+testCase.verifyEqual(swap,1.0);
+testCase.verifyEqual(find(same-previous > 0.5),8);
+testCase.verifyEqual(find(previous-same > 0.5),5);
+end
+
+function testPhysicalCurrentStillDisablesPredictedSwap(testCase)
+N = 8;
+vc = [1090 1110 1040 1160 1010 1130 1060 1180];
+previous = [1 0 1 0 1 0 1 0];
+[~,same,~,~,swap] = v003_bounded_arm_state_candidates( ...
+    vc,-100.0,600.0,previous,N);
+testCase.verifyEqual(same,previous);
+testCase.verifyEqual(swap,0.0);
+end
+
+function testBoundedSwapRetainsPhysicalCurrentMargin(testCase)
+meanModuleVoltage = 1097.0;
+maxSwapVoltageStep = 0.35*meanModuleVoltage;
+plantStep = 1.0e-6;
+commonModeInductance = 4.0e-6;
+worstCurrentIncrement = maxSwapVoltageStep*plantStep/ ...
+    commonModeInductance;
+availableGuardMargin = 0.80*1200.0-0.50*0.80*1200.0;
+testCase.verifyLessThan(worstCurrentIncrement,availableGuardMargin);
+testCase.verifyEqual(worstCurrentIncrement,95.9875,'AbsTol',1e-12);
+end
+
+function testProductionControllerUsesBoundedSwapSelector(testCase)
+controllerFile = fullfile(testCase.TestData.repoRoot,'controllers', ...
+    'SST_Controller_v003_repaired.m');
+source = fileread(controllerFile);
+oldSelector = fullfile(testCase.TestData.repoRoot,'controllers', ...
+    'v003_bounded_arm_order_prefix.m');
+testCase.verifyTrue(contains(source, ...
+    'v003_bounded_arm_state_candidates'));
+testCase.verifyFalse(contains(source,'v003_bounded_arm_order_prefix'));
+testCase.verifyTrue(contains(source, ...
+    'one_step_arm_current_prediction'));
+testCase.verifyTrue(contains(source, ...
+    '2.5*real(iUpper)-1.5*real(iUpperPrevious)'));
+testCase.verifyFalse(isfile(oldSelector));
 end
 
 function testControllerKeepsOriginalPostStartupEnergyBandwidth(testCase)
@@ -144,11 +239,4 @@ text = fileread(controllerFile);
 testCase.verifyTrue(contains(text, ...
     'startup_slew_absolute_circulating_reference'));
 testCase.verifyTrue(contains(text,'referenceHold = target;'));
-end
-
-function state = state_from_order(order,n,N)
-state = zeros(1,N);
-for k = 1:n
-    state(order(k)) = 1.0;
-end
 end

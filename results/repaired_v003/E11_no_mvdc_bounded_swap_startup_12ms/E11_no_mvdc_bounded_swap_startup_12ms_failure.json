@@ -1,0 +1,5 @@
+{
+  "case_id": "E11_no_mvdc_bounded_swap_startup_12ms",
+  "failure_class": "AC truth assertion",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E11_no_mvdc_bounded_swap_startup_12ms/E11_no_mvdc_bounded_swap_startup_12ms_metrics.csv"
+}
