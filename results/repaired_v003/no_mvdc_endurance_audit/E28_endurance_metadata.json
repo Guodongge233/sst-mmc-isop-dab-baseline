@@ -1,0 +1,11 @@
+{
+  "case_id": "E28_no_mvdc_energy_path_repair_0p3MW_0p12s",
+  "controller_sha256": "006cbafc3fcb18ff33e59a5b234362adc3344e1a63a69e5f670ad1c34f03cfa6",
+  "model_sha256": "27efd8d37a4898ad45177f3980ffd8e152639a64905b16d8f371d901a0e70d89",
+  "elapsed_s": 478.0718493,
+  "raw_arm_peak_A": 130.15500175130492,
+  "raw_arm_peak_time_s": 0.000206,
+  "hard_constraints_pass": true,
+  "runner_pass": true,
+  "runner_failure_class": "none"
+}

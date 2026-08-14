@@ -390,6 +390,16 @@ switch caseId
         cfg.previewEnable = 0.0;
         cfg.taskMetricsEnable = false;
         cfg.C2_F = 720.0e-6;
+    case 'E28_no_mvdc_energy_path_repair_0p3MW_0p12s'
+        cfg.label = 'No-MVDC physical energy-path 0.3 MW load gate';
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.120;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.C2_F = 720.0e-6;
+        cfg.actual = constant_power_trace(0.3e6,0.085,0.015);
+        cfg.forecast = cfg.actual;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;
