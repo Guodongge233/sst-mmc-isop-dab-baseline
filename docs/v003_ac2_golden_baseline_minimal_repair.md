@@ -154,3 +154,43 @@ The only authorized next plant run is this one continuous `0–0.32 s`
 candidate. It must include the complete raw-current record from `t=0` and is
 discarded if the peak exceeds `1180 A` or any previously healthy LVdc, MVDC,
 Vpri, FBSM, DAB, or AC-current path regresses.
+
+## Candidate S1 Short-Run Result
+
+The single continuous `0–0.32 s` switching run completed in `16133 s`. No
+operating point was used and no raw-current samples were ignored.
+
+| Quantity | `ac2be24` golden | S1 candidate |
+| --- | ---: | ---: |
+| Raw arm-current peak | `1222.86 A` | `327.41 A` |
+| Peak time | `0.298905 s` | `0.300960 s` |
+| Peak reduction | - | `73.23%` |
+| Worst 20 ms phase-RMS mismatch, `0.24–0.32 s` | `10.50%` | `8.34%` |
+| Worst 20 ms negative-sequence ratio | `6.39%` | `4.79%` |
+| Minimum transient PF | `0.9744` | `0.9813` |
+| Worst current tracking RMS | `0.893 A` | `0.692 A` |
+
+S1 physical ranges over the short task window were:
+
+| Path | S1 result |
+| --- | ---: |
+| LVdc | `798.36–802.01 V` |
+| MVDC | `20.065–20.426 kV` |
+| FBSM | `1071.6–1115.0 V` |
+| Vpri | `797.6–890.6 V` |
+| DAB phase saturation | `0%` |
+| DAB power-command saturation | `0%` |
+| DAB control health | `pass` |
+
+The inherited full-case metric reports `AC truth assertion` because it uses
+only `0.30–0.32 s`, which contains the nonstationary `0.3 -> 1.2 MW` load
+ramp, as a steady-state PF/sequence window. It also reports final-energy
+drift on this deliberately truncated transient. Neither flag is used to
+promote S1. A fair four-window replay from the already saved golden and S1
+data shows that the worst current-quality values all improve, while the
+independent physical power bound and sensor-agreement checks pass.
+
+S1 therefore passes the short-run funnel. Its only unresolved question is
+long-horizon FBSM energy recovery. One unchanged continuous `0–0.9 s` run is
+authorized to answer that question; no parameter search or additional
+controller modification is authorized before it finishes.
