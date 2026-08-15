@@ -105,6 +105,25 @@ addresses the measured AL17 insertion-correlated charge loss. These are
 offline and compile-level repairs until one post-repair dynamic case passes;
 they are not yet claimed as a physical-simulation solution.
 
+## E31 first attempt: solver completed, metrics were not recoverable
+
+The single authorized `E31_no_mvdc_structural_repair_0p42s` solver run crossed
+the original 0.409--0.411 s collapse interval and completed 0--0.42 s. The run
+then failed before artifact creation because the independent `Pgrid/Qgrid`
+To Workspace blocks had `MaxDataPoints=1000`. At the 1 us model step this kept
+only about 1 ms at the end of the run, so the frozen 0.320--0.370 s loaded AC
+quality window contained no independent P/Q samples. No physical pass or fail
+is inferred from this attempt because the runner discarded the completed
+SimulationOutput before writing any result.
+
+The repair makes the independent `Vabc/Iabc/P/Q` audit logs unbounded, reports
+their exact coverage in the metrics, and writes a raw solver checkpoint before
+metric processing. A matching checkpoint is reused automatically after a
+post-processing failure and is deleted only after all artifacts are committed.
+This is a measurement-retention and run-recovery change, not an MPC tuning
+change. E31 still requires one physical rerun because the failed attempt
+predated the checkpoint mechanism.
+
 ## Evidence paths
 
 - `results/repaired_v003/E29_no_mvdc_repaired_no_preview_full_720uF/`

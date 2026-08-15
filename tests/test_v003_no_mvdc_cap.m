@@ -49,6 +49,51 @@ testCase.verifyEqual(cfg1.previewEnable,1.0,'AbsTol',eps);
 testCase.verifyEqual(core0,core1);
 end
 
+function testTargetedRepairGateCrossesOriginalCollapseTime(testCase)
+cfg = v003_repaired_cases('E31_no_mvdc_structural_repair_0p42s');
+testCase.verifyEqual(cfg.previewEnable,0.0,'AbsTol',eps);
+testCase.verifyEqual(cfg.stopTime_s,0.420,'AbsTol',1e-12);
+testCase.verifyGreaterThan(cfg.stopTime_s,0.411);
+testCase.verifyEqual(cfg.C2_F,720.0e-6,'AbsTol',1e-15);
+testCase.verifyFalse(cfg.taskMetricsEnable);
+testCase.verifyEqual(cfg.actual.breakTime_s, ...
+    [0.210 0.300 0.380 0.680],'AbsTol',1e-12);
+end
+
+function testIndependentAcAuditLogsRetainFullRecord(testCase)
+modelName = 'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+modelFile = fullfile(testCase.TestData.repoRoot,'models',[modelName '.slx']);
+load_system(modelFile);
+cleanup = onCleanup(@() close_system(modelName,0));
+info = sync_v003_repaired(false,modelName);
+variables = {'log_Vabc_raw','log_Iabc_raw', ...
+    'log_Pgrid_block','log_Qgrid_block'};
+for k = 1:numel(variables)
+    block = find_system(modelName,'LookUnderMasks','all', ...
+        'FollowLinks','on','BlockType','ToWorkspace', ...
+        'VariableName',variables{k});
+    testCase.verifyNumElements(block,1);
+    testCase.verifyEqual(get_param(block{1},'MaxDataPoints'),'inf');
+end
+testCase.verifyEqual(info.ac_audit_logging.max_data_points,'inf');
+clear cleanup
+end
+
+function testRunnerPreservesCompletedSolverOutputBeforeMetrics(testCase)
+runnerText = fileread(fullfile(testCase.TestData.repoRoot,'scripts', ...
+    'run_v003_repaired_case.m'));
+checkpointSave = strfind(runnerText, ...
+    "save(checkpointFile,'out','caseConfig','plant','values','syncInfo'");
+metricsCall = strfind(runnerText, ...
+    '[result,data] = compute_metrics(out,caseConfig,plant,elapsed);');
+testCase.verifyNotEmpty(checkpointSave);
+testCase.verifyNotEmpty(metricsCall);
+testCase.verifyLessThan(checkpointSave(1),metricsCall(1));
+testCase.verifyTrue(contains(runnerText, ...
+    "if exist(checkpointFile,'file') == 2"));
+testCase.verifyTrue(contains(runnerText,'checkpointReused = true;'));
+end
+
 function testLvCapSequenceIsStrictlyOneCaseAtATime(testCase)
 plan = run_v003_no_mvdc_lv_cap_sequence('plan');
 testCase.verifyEqual(plan.c2_per_module_uF, ...

@@ -131,6 +131,7 @@ assert(strcmp(loadSourceBodyHash,loadChartBodyHashAfter), ...
 
 secondaryMeasurementInfo = ...
     ensure_v003_dab_secondary_measurements(modelName);
+acAuditLoggingInfo = ensure_independent_ac_audit_logging(modelName);
 powerguiBlock = [modelName '/powergui'];
 if ~strcmp(get_param(powerguiBlock,'SimulationMode'),'Discrete')
     set_param(powerguiBlock,'SimulationMode','Discrete');
@@ -168,9 +169,28 @@ info.load_chart_text_sha256_after = loadChartHashAfter;
 info.load_chart_body_sha256_after = loadChartBodyHashAfter;
 info.load_chart_rewritten = loadRewritten;
 info.secondary_measurement = secondaryMeasurementInfo;
+info.ac_audit_logging = acAuditLoggingInfo;
 info.powergui_sample_time_s = str2double(get_param(powerguiBlock,'SampleTime'));
 info.powergui_solver = get_param(powerguiBlock,'SolverType');
 info.model_saved = logical(saveModel);
+end
+
+function info = ensure_independent_ac_audit_logging(modelName)
+% Preserve the full independent AC truth record for frozen quality windows.
+variables = {'log_Vabc_raw','log_Iabc_raw', ...
+    'log_Pgrid_block','log_Qgrid_block'};
+blocks = strings(size(variables));
+for k = 1:numel(variables)
+    found = find_system(modelName,'LookUnderMasks','all', ...
+        'FollowLinks','on','BlockType','ToWorkspace', ...
+        'VariableName',variables{k});
+    assert(numel(found) == 1,'V003:Sync:AcAuditLogger', ...
+        'Expected one To Workspace block for %s.',variables{k});
+    blocks(k) = string(found{1});
+    set_param(found{1},'MaxDataPoints','inf');
+end
+info = struct('variables',{variables},'blocks',blocks, ...
+    'max_data_points','inf');
 end
 
 function normalize_sst_capacitor_prompts(modelName)

@@ -438,6 +438,19 @@ switch caseId
         cfg.forecast.predValid = 1.0;
         cfg.forecast.predTimestamp_s = 0.0;
         cfg.C2_F = 720.0e-6;
+    case 'E31_no_mvdc_structural_repair_0p42s'
+        cfg.label = ['Targeted no-preview gate through the original ' ...
+            '0.409--0.411 s DAB module-collapse interval'];
+        cfg.modelName = ...
+            'TFFMMC_fullMMC_ISOPDAB_v003_repaired_no_mvdc_cap';
+        cfg.stopTime_s = 0.420;
+        cfg.previewEnable = 0.0;
+        cfg.taskMetricsEnable = false;
+        cfg.taskEvaluationStart_s = 0.220;
+        cfg.qualityEvaluationWindow_s = [0.320 0.370];
+        cfg.actual = full_task_recovery_trace();
+        cfg.forecast = cfg.actual;
+        cfg.C2_F = 720.0e-6;
     case 'M0_dab_load_off'
         cfg.label = 'M0 DAB and load off';
         cfg.stopTime_s = 0.120;

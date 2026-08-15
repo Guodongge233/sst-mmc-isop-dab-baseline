@@ -65,11 +65,6 @@ in = in.setModelParameter('StartTime','0', ...
     'SimulationMode','normal','ReturnWorkspaceOutputs','on', ...
     'LoadInitialState','off','SaveFinalState','off');
 
-simTic = tic;
-out = sim(in);
-elapsed = toc(simTic);
-[result,data] = compute_metrics(out,caseConfig,plant,elapsed);
-
 outDir = fullfile(repoRoot,'results','repaired_v003',caseConfig.id);
 if ~exist(outDir,'dir')
     mkdir(outDir);
@@ -85,6 +80,32 @@ dabNumericalTraceFile = fullfile(outDir, ...
     [caseConfig.id '_dab_numerical_trace.csv']);
 taskEnergyTraceFile = fullfile(outDir, ...
     [caseConfig.id '_task_energy_trace.csv']);
+checkpointFile = fullfile(outDir,[caseConfig.id '_raw_checkpoint.mat']);
+checkpointIdentity = checkpoint_identity(plant,caseConfig);
+if exist(checkpointFile,'file') == 2
+    saved = load(checkpointFile,'out','caseConfig','values','elapsed', ...
+        'checkpointIdentity','checkpointSavedUtc');
+    assert(isequaln(saved.caseConfig,caseConfig) && ...
+        isequaln(saved.values,values) && ...
+        isequaln(saved.checkpointIdentity,checkpointIdentity), ...
+        'V003:Repaired:CheckpointIdentity', ...
+        ['The existing raw checkpoint does not match the current case, ' ...
+        'runtime values, or model/controller hashes. Archive it before rerun.']);
+    out = saved.out;
+    elapsed = saved.elapsed;
+    checkpointSavedUtc = saved.checkpointSavedUtc;
+    checkpointReused = true;
+else
+    simTic = tic;
+    out = sim(in);
+    elapsed = toc(simTic);
+    checkpointSavedUtc = char(datetime('now','TimeZone','UTC', ...
+        'Format','yyyy-MM-dd''T''HH:mm:ss.SSSXXX'));
+    save(checkpointFile,'out','caseConfig','plant','values','syncInfo', ...
+        'elapsed','checkpointIdentity','checkpointSavedUtc','-v7.3');
+    checkpointReused = false;
+end
+[result,data] = compute_metrics(out,caseConfig,plant,elapsed);
 
 manifest = struct();
 manifest.schema = 'v003_repaired_continuous_case_v1';
@@ -115,6 +136,11 @@ manifest.dab_trace_csv = strrep(dabTraceFile,'\','/');
 manifest.dab_numerical_trace_csv = ...
     strrep(dabNumericalTraceFile,'\','/');
 manifest.task_energy_trace_csv = strrep(taskEnergyTraceFile,'\','/');
+manifest.raw_checkpoint_policy = ...
+    'saved after solver completion; deleted only after all artifacts commit';
+manifest.raw_checkpoint_saved_utc = checkpointSavedUtc;
+manifest.raw_checkpoint_reused = checkpointReused;
+manifest.run_identity = checkpointIdentity;
 
 save(matFile,'result','data','manifest','-v7.3');
 writetable(struct2table(result,'AsArray',true),metricsFile);
@@ -134,7 +160,17 @@ else
         'metrics_file',strrep(metricsFile,'\','/'));
     write_json(failureFile,failure);
 end
+delete(checkpointFile);
 disp(struct2table(result,'AsArray',true));
+end
+
+function identity = checkpoint_identity(plant,caseConfig)
+identity = struct();
+identity.case_id = string(caseConfig.id);
+identity.model_sha256 = v003_sha256_file(plant.modelFile);
+identity.controller_sha256 = v003_sha256_file(plant.controllerFile);
+identity.initializer_sha256 = v003_sha256_file(plant.initializerFile);
+identity.load_trace_sha256 = v003_sha256_file(plant.loadFile);
 end
 
 function values = apply_trace(values,actual,forecast,stopTime)
@@ -309,8 +345,14 @@ assert(size(dbg,2) >= 271,'V003:Repaired:DbgWidth', ...
     quality_evaluation_mask(tDbg,cfg);
 maskP = tPblock >= qualityWindowStart & tPblock <= qualityWindowEnd;
 maskQ = tQblock >= qualityWindowStart & tQblock <= qualityWindowEnd;
-assert(any(maskP) && any(maskQ),'V003:Repaired:QualityWindow', ...
-    'The selected AC quality window has no independent P/Q samples.');
+if ~any(maskP) || ~any(maskQ)
+    error('V003:Repaired:QualityWindow', ...
+        ['Independent P/Q logs do not cover the selected AC quality ' ...
+        'window [%.9g, %.9g] s. P coverage=[%.9g, %.9g] s (%d samples); ' ...
+        'Q coverage=[%.9g, %.9g] s (%d samples).'], ...
+        qualityWindowStart,qualityWindowEnd,min(tPblock),max(tPblock), ...
+        numel(tPblock),min(tQblock),max(tQblock),numel(tQblock));
+end
 pTrue = mean(dbg(mask,88));
 qTrue = mean(dbg(mask,89));
 pClarke = mean(dbg(mask,90));
@@ -389,6 +431,12 @@ result.stop_time_s = cfg.stopTime_s;
 result.elapsed_s = elapsed;
 result.quality_window_start_s = qualityWindowStart;
 result.quality_window_end_s = qualityWindowEnd;
+result.P_log_start_s = min(tPblock);
+result.P_log_end_s = max(tPblock);
+result.P_log_sample_count = numel(tPblock);
+result.Q_log_start_s = min(tQblock);
+result.Q_log_end_s = max(tQblock);
+result.Q_log_sample_count = numel(tQblock);
 result.P_ac_true_W = pTrue;
 result.Q_ac_true_var = qTrue;
 result.P_ac_block_W = pBlockMean;
