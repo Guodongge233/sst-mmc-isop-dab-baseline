@@ -1,0 +1,15 @@
+metric,value,unit
+runtime,5165.8272814,s
+LVdc minimum,797.77459102548,V
+LVdc maximum,801.831695185607,V
+LVdc peak-to-peak,4.0571041601271,V
+raw six-arm peak,468.455935067098,A
+DAB first current violation,0.408939,s
+DAB first module level >= 4,0.409077,s
+Vpri minimum,-0.180783511059442,V
+Vpri collapsed module,2,index
+FBSM minimum,894.281854536131,V
+FBSM total energy at minimum,143452.046826081,J
+AL17 integrated insertion charge,-0.331473781033127,C
+AL17 transition count,1384,count
+AL median transition count,1441,count

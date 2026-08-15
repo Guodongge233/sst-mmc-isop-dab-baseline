@@ -1,0 +1,27 @@
+{
+  "schema": "v003_e29_full_failure_audit_v1",
+  "case_id": "E29_no_mvdc_repaired_no_preview_full_720uF",
+  "controller_sha256": "006cbafc3fcb18ff33e59a5b234362adc3344e1a63a69e5f670ad1c34f03cfa6",
+  "model_sha256": "27efd8d37a4898ad45177f3980ffd8e152639a64905b16d8f371d901a0e70d89",
+  "no_additional_simulation": true,
+  "dedicated_mvdc_capacitor_present": false,
+  "dab_collapsed_module": 2,
+  "dab_first_current_violation_s": 0.408939,
+  "dab_first_level4_s": 0.40907699999999997,
+  "dab_vpri_min_V": -0.18078351105944218,
+  "dab_vpri_min_time_s": 0.646562,
+  "fbsm_min_V": 894.281854536131,
+  "fbsm_min_time_s": 0.68016999999999994,
+  "fbsm_min_arm": 2,
+  "fbsm_min_module": 17,
+  "fbsm_total_energy_at_min_J": 143452.046826081,
+  "AL17_integrated_charge_C": -0.33147378103312736,
+  "AL17_transition_count": 1384,
+  "AL_transition_count_median": 1441,
+  "output_files": {
+    "summary_csv": "E29_failure_summary.csv",
+    "dab_module_csv": "E29_dab_module_summary.csv",
+    "fbsm_charge_csv": "E29_AL_charge_summary.csv",
+    "figure_png": "E29_full_failure_rootcause.png"
+  }
+}
