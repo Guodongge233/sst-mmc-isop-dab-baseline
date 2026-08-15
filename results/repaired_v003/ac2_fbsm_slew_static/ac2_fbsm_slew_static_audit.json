@@ -1,0 +1,122 @@
+{
+  "schema": "v003_ac2_fbsm_slew_static_audit_v1",
+  "generated_utc": "2026-08-15T04:01:27.435Z",
+  "parent_commit": "ac2be24",
+  "single_hypothesis": "The 0.298905 s common-arm peak is amplified by rapid FBSM preview-reserve charging.",
+  "single_mechanism": "one-sided positive FBSM reserve charge slew",
+  "charge_limit_W": 250000,
+  "protected_control_paths_unchanged": true,
+  "dynamic_plant_run": false,
+  "unit_test_count": 7,
+  "unit_test_pass_count": 7,
+  "compile": {
+    "pass": true,
+    "elapsed_s": 27.6597792,
+    "model_sha256": "ce0040d4e97bc1886e2721618670a98eee9b75b51e68c11a7991581a412a57d1",
+    "controller_sha256": "3c5893ab150aef69f22b2a5698ffe0a96e701a447d96d1338a8b9d27fe987b98",
+    "chart_text_sha256": "3c5893ab150aef69f22b2a5698ffe0a96e701a447d96d1338a8b9d27fe987b98",
+    "stop_time_s": 0,
+    "dynamic_plant_run": false
+  },
+  "sync": {
+    "model_sha256": "ce0040d4e97bc1886e2721618670a98eee9b75b51e68c11a7991581a412a57d1",
+    "controller_file_sha256": "3c5893ab150aef69f22b2a5698ffe0a96e701a447d96d1338a8b9d27fe987b98",
+    "controller_text_sha256": "3c5893ab150aef69f22b2a5698ffe0a96e701a447d96d1338a8b9d27fe987b98",
+    "chart_text_sha256": "3c5893ab150aef69f22b2a5698ffe0a96e701a447d96d1338a8b9d27fe987b98",
+    "chart_text_sha256_after": "3c5893ab150aef69f22b2a5698ffe0a96e701a447d96d1338a8b9d27fe987b98",
+    "load_text_sha256": "5917f8e77ed97fc00bd9e69a0c6295846577b346d10fc34504e9dba8d3a6ae7e",
+    "load_chart_text_sha256": "5917f8e77ed97fc00bd9e69a0c6295846577b346d10fc34504e9dba8d3a6ae7e",
+    "load_chart_text_sha256_after": "5917f8e77ed97fc00bd9e69a0c6295846577b346d10fc34504e9dba8d3a6ae7e",
+    "load_chart_body_sha256_after": "7ac102b4fb333881e20b0ef1479ac49bc565efd35f0d4229522182dfcb909355",
+    "chart_matches_source": true,
+    "load_chart_matches_source": true,
+    "dbg_size": "[256 1]",
+    "dedicated_mvdc_capacitor_present": false,
+    "C1_per_module_F": 0.00072,
+    "C2_per_module_F": 0.00072
+  },
+  "short_case": {
+    "id": "S1_ac2_fbsm_slew_250kW_0p32s",
+    "label": "ac2 FBSM reserve slew, continuous short validation",
+    "stopTime_s": 0.32,
+    "previewEnable": 1,
+    "powerguiSolver": "Tustin/Backward Euler (TBE)",
+    "powerguiSampleTime_s": 1E-6,
+    "parameterOverrides": {
+      "FF_MvdcBufferCap": 0
+    },
+    "taskMetricsEnable": true,
+    "taskEvaluationStart_s": 0.22,
+    "finalEnergyWindow_s": 0.02,
+    "shortArmTarget_A": 1180,
+    "C2_F": 0.00072,
+    "actual": {
+      "P0_W": 0,
+      "P1_W": 0,
+      "start_s": 1,
+      "ramp_s": 0.1,
+      "stepTime_s": 2,
+      "stepWidth_s": 0,
+      "stepPower_W": 0,
+      "Pmax_W": 2.4E+6,
+      "profileEnable": true,
+      "breakCount": 4,
+      "breakTime_s": [
+        0.21,
+        0.3,
+        0.38,
+        0.68
+      ],
+      "breakRamp_s": [
+        0.01,
+        0.01,
+        0.1,
+        0.04
+      ],
+      "breakPower_W": [
+        300000,
+        1.2E+6,
+        2.4E+6,
+        1.6E+6
+      ]
+    },
+    "forecast": {
+      "P0_W": 0,
+      "P1_W": 0,
+      "start_s": 1,
+      "ramp_s": 0.1,
+      "stepTime_s": 2,
+      "stepWidth_s": 0,
+      "stepPower_W": 0,
+      "Pmax_W": 2.4E+6,
+      "profileEnable": true,
+      "breakCount": 4,
+      "breakTime_s": [
+        0.21,
+        0.3,
+        0.38,
+        0.68
+      ],
+      "breakRamp_s": [
+        0.01,
+        0.01,
+        0.1,
+        0.04
+      ],
+      "breakPower_W": [
+        300000,
+        1.2E+6,
+        2.4E+6,
+        1.6E+6
+      ],
+      "sigmaFraction": 0.05,
+      "predValid": 1,
+      "predTimestamp_s": 0
+    }
+  },
+  "offline_direction_pass": true,
+  "offline_dynamic_peak_prediction_claimed": false,
+  "short_run_required": true,
+  "short_run_authorized": true,
+  "rollback_criterion": "Discard candidate if raw arm peak exceeds 1180 A or any ac2 P0/P1 voltage/current path regresses."
+}

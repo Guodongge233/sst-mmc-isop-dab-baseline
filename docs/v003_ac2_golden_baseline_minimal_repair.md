@@ -124,3 +124,33 @@ run for any P0/P1 regression, any new module collapse/saturation, or a peak
 that is not safely below the threshold. A full `0–0.9 s` run is authorized
 only after offline and short-window evidence targets `1150–1180 A` rather
 than a marginal `1199.9 A`.
+
+## Candidate S1 Static Qualification
+
+Candidate `S1_ac2_fbsm_slew_250kW_0p32s` contains one production-control
+mechanism: a `250 kW` one-sided positive slew limit on the FBSM share of the
+preview reserve, with the matching positive MMC preview-power rate capped by
+the same limit. Negative reserve release remains unchanged.
+
+The candidate uses the exact E1 embedded load and controller interfaces,
+retains `DBG[256]`, forces the nonexistent MVDC-capacitor estimate to `0 F`,
+and keeps `C1 = C2 = 720 uF/module`. The actual and forecast task traces are
+identical to E1; the short run ends at `0.32 s`, after the original
+`0.298905 s` event and the `0.300–0.310 s` load rise.
+
+Static qualification produced:
+
+| Check | Result |
+| --- | ---: |
+| Isolated unit tests | `7/7 pass` |
+| Zero-time model compile | `pass` |
+| Dynamic plant execution during audit | `no` |
+| Candidate model SHA-256 | `ce0040d4e97bc1886e2721618670a98eee9b75b51e68c11a7991581a412a57d1` |
+| Candidate controller/chart SHA-256 | `3c5893ab150aef69f22b2a5698ffe0a96e701a447d96d1338a8b9d27fe987b98` |
+| Offline direction check | `pass` |
+| Offline dynamic-peak claim | `none` |
+
+The only authorized next plant run is this one continuous `0–0.32 s`
+candidate. It must include the complete raw-current record from `t=0` and is
+discarded if the peak exceeds `1180 A` or any previously healthy LVdc, MVDC,
+Vpri, FBSM, DAB, or AC-current path regresses.
