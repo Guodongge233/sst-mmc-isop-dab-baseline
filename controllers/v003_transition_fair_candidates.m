@@ -1,10 +1,10 @@
 function [stateMinus,statePlus,insertedByCount] = ...
     v003_transition_fair_candidates( ...
     vc,iBalance,statePrevious,stateMinusFallback,statePlusFallback, ...
-    insertedByCountFallback,transitionDebt,debtBand,N)
-%V003_TRANSITION_FAIR_CANDIDATES Balance switching before voltage ranking.
-% Count-changing candidates first use modules with the minimum executable
-% transition debt, then apply the normal capacitor-voltage priority.
+    insertedByCountFallback,transitionDebt,voltageBand,N)
+%V003_TRANSITION_FAIR_CANDIDATES Voltage-safe switching with fair tie-breaks.
+% Count-changing candidates retain capacitor-voltage priority. Transition
+% debt only chooses among modules inside the voltage-equivalent deadband.
 %#codegen
 
 v = zeros(1,N);
@@ -30,19 +30,26 @@ else
     score = -v;
 end
 nPrevious = int32(round(sum(state)));
-band = max(real(debtBand),0.0);
+band = max(real(voltageBand),0.0);
 
 if nPrevious < N
-    minimumDebt = 1.0e30;
+    bestVoltageScore = 1.0e30;
     for k = 1:N
         if state(k) < 0.5
+            bestVoltageScore = min(bestVoltageScore,score(k));
+        end
+    end
+    minimumDebt = 1.0e30;
+    for k = 1:N
+        if state(k) < 0.5 && score(k) <= bestVoltageScore+band+1.0e-12
             minimumDebt = min(minimumDebt,debt(k));
         end
     end
     bestScore = 1.0e30;
     selected = int32(0);
     for k = 1:N
-        if state(k) < 0.5 && debt(k) <= minimumDebt+band+1.0e-12 && ...
+        if state(k) < 0.5 && score(k) <= bestVoltageScore+band+1.0e-12 && ...
+                debt(k) <= minimumDebt+1.0e-12 && ...
                 score(k) < bestScore
             bestScore = score(k);
             selected = int32(k);
@@ -57,16 +64,23 @@ if nPrevious < N
 end
 
 if nPrevious > 0
-    minimumDebt = 1.0e30;
+    bestVoltageScore = -1.0e30;
     for k = 1:N
         if state(k) >= 0.5
+            bestVoltageScore = max(bestVoltageScore,score(k));
+        end
+    end
+    minimumDebt = 1.0e30;
+    for k = 1:N
+        if state(k) >= 0.5 && score(k) >= bestVoltageScore-band-1.0e-12
             minimumDebt = min(minimumDebt,debt(k));
         end
     end
     worstScore = -1.0e30;
     selected = int32(0);
     for k = 1:N
-        if state(k) >= 0.5 && debt(k) <= minimumDebt+band+1.0e-12 && ...
+        if state(k) >= 0.5 && score(k) >= bestVoltageScore-band-1.0e-12 && ...
+                debt(k) <= minimumDebt+1.0e-12 && ...
                 score(k) > worstScore
             worstScore = score(k);
             selected = int32(k);

@@ -1,19 +1,23 @@
 function [primaryPeak,secondaryPeak,latchDelaySteps, ...
-    predictionHorizonSteps,candidatePrimaryPeak,candidateSecondaryPeak] = ...
+    predictionHorizonSteps,candidatePrimaryPeak,candidateSecondaryPeak, ...
+    candidatePrimaryTerminal,candidateSecondaryTerminal] = ...
     v003_dab_state_current_peak_core(iPrimaryNow,iSecondaryNow, ...
-    Vpri,Vlv,phiActive,phiCandidate,nps,Lsigma,fs,carrierSlotNow, ...
+    Vpri,Vlv,phiActive,phiCandidate,nps,Lsigma,Rseries,fs,carrierSlotNow, ...
     samplesPerPeriod,gateTimeStep,secondaryOffsetSamples)
 %#codegen
 % Predict the leakage-current extrema from the measured state. The active
 % phase remains in force until this module reaches its next carrier-cycle
 % boundary; the candidate phase is then integrated for one complete cycle.
 % Bridge states are piecewise constant, so only switching-edge intervals
-% are evaluated instead of every 1 us plant step.
+% are evaluated instead of every 1 us plant step. The winding and conducting
+% switch resistance is referred to the primary so the measured current
+% offset can decay over the prediction horizon.
 
 vp = max(abs(real(Vpri)),10.0);
 turnsRatio = abs(real(nps));
 vs = max(turnsRatio*abs(real(Vlv)),10.0);
 inductance = max(abs(real(Lsigma)),1.0e-9);
+seriesResistance = max(real(Rseries),0.0);
 timeStep = max(abs(real(gateTimeStep)),1.0e-9);
 periodSteps = int32(max(round(real(samplesPerPeriod)),4.0));
 slotNow = int32(round(real(carrierSlotNow)));
@@ -62,9 +66,17 @@ while step < horizon
         runSteps = int32(1);
     end
 
-    deltaCurrent = double(runSteps)*timeStep* ...
-        (primaryState*vp-secondaryState*vs)/inductance;
-    iPrimary = iPrimary+deltaCurrent;
+    interval = double(runSteps)*timeStep;
+    appliedVoltage = primaryState*vp-secondaryState*vs;
+    iPrimaryBefore = iPrimary;
+    if seriesResistance > 1.0e-12
+        decay = exp(-seriesResistance*interval/inductance);
+        iPrimary = decay*iPrimary+ ...
+            (1.0-decay)*appliedVoltage/seriesResistance;
+    else
+        iPrimary = iPrimary+interval*appliedVoltage/inductance;
+    end
+    deltaCurrent = iPrimary-iPrimaryBefore;
     % E8 measurement audit established Isec ~= nps*IdcL plus the held
     % magnetizing-current offset. Preserve that measured offset while the
     % leakage-current increment is referred through the transformer.
@@ -79,6 +91,8 @@ while step < horizon
 end
 candidatePrimaryPeak = max(candidatePrimaryPeak,abs(iPrimaryNow));
 candidateSecondaryPeak = max(candidateSecondaryPeak,abs(iSecondaryNow));
+candidatePrimaryTerminal = abs(iPrimary);
+candidateSecondaryTerminal = abs(iSecondary);
 end
 
 function state = balanced_bridge_state_fast(slot,periodSteps)

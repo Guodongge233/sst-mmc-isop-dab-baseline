@@ -85,7 +85,7 @@ end
 
 function testCachedBoundaryReusesSameModuleOnRapidReversal(testCase)
 N = 8;
-vc = [1090 1110 1040 1160 1010 1130 1060 1180];
+vc = [1090 1110 1040 1160 1010 1130 1089 1111];
 previous = [1 0 1 0 1 0 1 0];
 [minusFallback,~,plusFallback,prefix] = ...
     v003_bounded_arm_state_candidates(vc,100.0,100.0,previous,N);
@@ -110,6 +110,24 @@ testCase.verifyEqual(cacheAfterRemove(5),int32(8));
 testCase.verifyEqual([invalidInsert invalidRemove],[0 0]);
 end
 
+function testCachedBoundaryCannotOverrideVoltagePriority(testCase)
+N = 8;
+vc = [1090 1110 1040 1160 1010 1130 1060 1180];
+previous = [1 0 1 0 1 0 1 0];
+[minusFallback,~,plusFallback,prefix] = ...
+    v003_bounded_arm_state_candidates(vc,100.0,100.0,previous,N);
+cache = zeros(1,N,'int32');
+cache(4) = int32(7);
+cache(5) = int32(8);
+[minus,plus,~,minusUsed,plusUsed] = ...
+    v003_cached_boundary_candidates( ...
+    vc,previous,minusFallback,plusFallback,prefix,cache,N);
+
+testCase.verifyEqual(minus,minusFallback);
+testCase.verifyEqual(plus,plusFallback);
+testCase.verifyEqual([minusUsed plusUsed],[0 0]);
+end
+
 function testSameCountSwapInvalidatesBoundaryRoles(testCase)
 N = 8;
 previous = [1 0 1 0 1 0 1 0];
@@ -121,7 +139,7 @@ testCase.verifyEqual(cacheAfter,zeros(1,N,'int32'));
 testCase.verifyEqual(invalidated,1.0);
 end
 
-function testTransitionFairCandidateUsesLeastSwitchedModule(testCase)
+function testTransitionFairCandidateKeepsVoltagePriority(testCase)
 N = 8;
 vc = [1090 1110 1040 1160 1010 1130 1060 1180];
 previous = [1 0 1 0 1 0 1 0];
@@ -129,12 +147,27 @@ debt = [0 5 1 4 2 3 0 6];
 [minusFallback,~,plusFallback,prefix] = ...
     v003_bounded_arm_state_candidates(vc,100.0,100.0,previous,N);
 [minus,plus,prefixFair] = v003_transition_fair_candidates( ...
-    vc,100.0,previous,minusFallback,plusFallback,prefix,debt,0.0,N);
+    vc,100.0,previous,minusFallback,plusFallback,prefix,debt,2.2,N);
 
-testCase.verifyEqual(find(plus-previous > 0.5),6);
+testCase.verifyEqual(find(plus-previous > 0.5),2);
 testCase.verifyEqual(find(previous-minus > 0.5),1);
 testCase.verifyEqual(prefixFair(4),sum(vc.*minus));
 testCase.verifyEqual(prefixFair(6),sum(vc.*plus));
+end
+
+
+function testTransitionDebtBreaksOnlyVoltageEquivalentTie(testCase)
+N = 8;
+vc = [1090 1110 1040 1160 1010 1111 1060 1180];
+previous = [1 0 1 0 1 0 1 0];
+debt = [0 5 1 4 2 1 0 6];
+[minusFallback,~,plusFallback,prefix] = ...
+    v003_bounded_arm_state_candidates(vc,100.0,100.0,previous,N);
+[minus,plus] = v003_transition_fair_candidates( ...
+    vc,100.0,previous,minusFallback,plusFallback,prefix,debt,2.2,N);
+
+testCase.verifyEqual(find(plus-previous > 0.5),6);
+testCase.verifyEqual(find(previous-minus > 0.5),1);
 end
 
 function testGuardKeepsOneModuleCurrentMargin(testCase)
@@ -350,7 +383,9 @@ testCase.verifyTrue(contains(source, ...
 testCase.verifyTrue(contains(source, ...
     'v003_transition_fair_candidates'));
 testCase.verifyTrue(contains(source,'boundaryRoleRefresh = 2.0e-6;'));
-testCase.verifyTrue(contains(source,'transitionDebtBand = 0.0;'));
+testCase.verifyTrue(contains(source,'upperVoltageTieBand = 0.002*'));
+testCase.verifyTrue(contains(source,'lowerVoltageTieBand = 0.002*'));
+testCase.verifyFalse(contains(source,'transitionDebtBand = 0.0;'));
 testCase.verifyFalse(contains(source,'v003_bounded_arm_order_prefix'));
 testCase.verifyTrue(contains(source, ...
     'one_step_arm_current_prediction'));

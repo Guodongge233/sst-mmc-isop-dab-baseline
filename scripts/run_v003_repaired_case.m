@@ -305,10 +305,12 @@ end
 assert(size(dbg,2) >= 271,'V003:Repaired:DbgWidth', ...
     'Repaired production controller must expose all 271 diagnostics.');
 
-windowStart = max(0.0,cfg.stopTime_s-min(20e-3,0.40*cfg.stopTime_s));
-mask = tDbg >= windowStart;
-maskP = tPblock >= windowStart;
-maskQ = tQblock >= windowStart;
+[mask,qualityWindowStart,qualityWindowEnd] = ...
+    quality_evaluation_mask(tDbg,cfg);
+maskP = tPblock >= qualityWindowStart & tPblock <= qualityWindowEnd;
+maskQ = tQblock >= qualityWindowStart & tQblock <= qualityWindowEnd;
+assert(any(maskP) && any(maskQ),'V003:Repaired:QualityWindow', ...
+    'The selected AC quality window has no independent P/Q samples.');
 pTrue = mean(dbg(mask,88));
 qTrue = mean(dbg(mask,89));
 pClarke = mean(dbg(mask,90));
@@ -385,6 +387,8 @@ result.continuous_from_zero = true;
 result.operating_point_used = false;
 result.stop_time_s = cfg.stopTime_s;
 result.elapsed_s = elapsed;
+result.quality_window_start_s = qualityWindowStart;
+result.quality_window_end_s = qualityWindowEnd;
 result.P_ac_true_W = pTrue;
 result.Q_ac_true_var = qTrue;
 result.P_ac_block_W = pBlockMean;
@@ -411,7 +415,7 @@ result.current_reference_ramp_final = dbg(end,187);
 result.startup_limit_active_fraction = mean(dbg(:,191) >= 0.5);
 result.startup_current_pass = rawPeak <= limits.arm_current_raw_limit_A;
 result.ac_truth_pass = boundPass && pfPass && pBlockPass && pClarkePass;
-[currentMetrics,currentPass] = current_control_metrics(tDbg,dbg,cfg.stopTime_s);
+[currentMetrics,currentPass] = current_control_metrics(tDbg,dbg,cfg);
 currentNames = fieldnames(currentMetrics);
 for k = 1:numel(currentNames)
     result.(currentNames{k}) = currentMetrics.(currentNames{k});
@@ -471,16 +475,6 @@ result.pass = result.ac_truth_pass && ...
     result.dab_control_pass && taskPass));
 if result.pass
     result.failure_class = "none";
-elseif ~result.ac_truth_pass
-    result.failure_class = "AC truth assertion";
-elseif isW3 && ~currentPass
-    result.failure_class = "three-phase current balance assertion";
-elseif isW4 && ~result.power_ledger_pass
-    result.failure_class = "physical power ledger assertion";
-elseif isW5 && ~result.mmc_energy_stability_pass
-    result.failure_class = "MMC hierarchical energy assertion";
-elseif isW6 && ~result.dab_control_pass
-    result.failure_class = string(result.dab_failure_class);
 elseif isFullTask && ~result.startup_current_pass
     result.failure_class = "raw arm current above 1.2 kA";
 elseif isFullTask && ~currentPass
@@ -492,6 +486,18 @@ elseif isFullTask && ~result.power_ledger_pass
 elseif isFullTask && ~result.mmc_energy_stability_pass
     result.failure_class = "MMC hierarchical energy assertion";
 elseif isFullTask && ~result.dab_control_pass
+    result.failure_class = string(result.dab_failure_class);
+elseif isFullTask && ~result.ac_truth_pass
+    result.failure_class = "AC truth assertion";
+elseif ~result.ac_truth_pass
+    result.failure_class = "AC truth assertion";
+elseif isW3 && ~currentPass
+    result.failure_class = "three-phase current balance assertion";
+elseif isW4 && ~result.power_ledger_pass
+    result.failure_class = "physical power ledger assertion";
+elseif isW5 && ~result.mmc_energy_stability_pass
+    result.failure_class = "MMC hierarchical energy assertion";
+elseif isW6 && ~result.dab_control_pass
     result.failure_class = string(result.dab_failure_class);
 else
     result.failure_class = "startup raw arm current above 1.2 kA";
@@ -1349,9 +1355,8 @@ for k = 1:size(pairs,1)
 end
 end
 
-function [metrics,pass] = current_control_metrics(t,dbg,stopTime)
-windowLength = min(20e-3,max(5e-3,0.60*stopTime));
-use = t >= max(0.0,stopTime-windowLength);
+function [metrics,pass] = current_control_metrics(t,dbg,cfg)
+[use,windowStart,windowEnd] = quality_evaluation_mask(t,cfg);
 iabc = dbg(use,7:9);
 iref = dbg(use,4:6);
 tUse = t(use);
@@ -1366,6 +1371,8 @@ trackingRms = sqrt(mean(trackingError(:).*trackingError(:)));
 mappingResidual = max(abs(dbg(use,204:206)),[],'all');
 
 metrics = struct();
+metrics.current_quality_window_start_s = windowStart;
+metrics.current_quality_window_end_s = windowEnd;
 metrics.iA_rms_A = iRms(1);
 metrics.iB_rms_A = iRms(2);
 metrics.iC_rms_A = iRms(3);
@@ -1387,6 +1394,24 @@ metrics.current_balance_pass = phaseMismatch < 0.02 && ...
     negativeRatio < 0.02 && mappingResidual < 1e-5 && ...
     metrics.current_sum_max_A < 1e-5;
 pass = metrics.current_balance_pass;
+end
+
+function [use,windowStart,windowEnd] = quality_evaluation_mask(t,cfg)
+hasFrozenWindow = isfield(cfg,'qualityEvaluationWindow_s') && ...
+    numel(cfg.qualityEvaluationWindow_s) == 2 && ...
+    cfg.qualityEvaluationWindow_s(2) > cfg.qualityEvaluationWindow_s(1);
+if hasFrozenWindow
+    windowStart = max(real(cfg.qualityEvaluationWindow_s(1)),t(1));
+    windowEnd = min(real(cfg.qualityEvaluationWindow_s(2)),t(end));
+else
+    stopTime = real(cfg.stopTime_s);
+    windowLength = min(20e-3,max(5e-3,0.40*stopTime));
+    windowStart = max(0.0,stopTime-windowLength);
+    windowEnd = t(end);
+end
+use = t >= windowStart & t <= windowEnd;
+assert(nnz(use) >= 2,'V003:Repaired:QualityWindow', ...
+    'The selected AC quality window must contain at least two samples.');
 end
 
 function [positiveRms,negativeRms] = sequence_rms_50hz(t,iabc)

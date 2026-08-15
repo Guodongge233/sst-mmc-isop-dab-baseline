@@ -20,6 +20,7 @@ cfg.modelName = '';
 cfg.taskMetricsEnable = false;
 cfg.taskEvaluationStart_s = 0.0;
 cfg.finalEnergyWindow_s = 0.10;
+cfg.qualityEvaluationWindow_s = zeros(1,0);
 cfg.actual = zero_load_trace();
 cfg.forecast = cfg.actual;
 
@@ -150,6 +151,7 @@ switch caseId
         cfg.taskMetricsEnable = true;
         cfg.taskEvaluationStart_s = 0.220;
         cfg.finalEnergyWindow_s = 0.100;
+        cfg.qualityEvaluationWindow_s = [0.560 0.660];
         cfg.actual = full_task_trace();
         cfg.forecast = cfg.actual;
     case 'R5_robust_task_energy_full'
@@ -159,6 +161,7 @@ switch caseId
         cfg.taskMetricsEnable = true;
         cfg.taskEvaluationStart_s = 0.220;
         cfg.finalEnergyWindow_s = 0.100;
+        cfg.qualityEvaluationWindow_s = [0.560 0.660];
         cfg.actual = full_task_trace();
         cfg.forecast = cfg.actual;
         cfg.forecast.sigmaFraction = 0.05;
@@ -171,6 +174,7 @@ switch caseId
         cfg.taskMetricsEnable = true;
         cfg.taskEvaluationStart_s = 0.220;
         cfg.finalEnergyWindow_s = 0.100;
+        cfg.qualityEvaluationWindow_s = [0.560 0.660];
         cfg.actual = full_task_trace();
         cfg.forecast = cfg.actual;
         cfg.forecast.sigmaFraction = 0.05;
@@ -410,6 +414,7 @@ switch caseId
         cfg.taskMetricsEnable = true;
         cfg.taskEvaluationStart_s = 0.220;
         cfg.finalEnergyWindow_s = 0.100;
+        cfg.qualityEvaluationWindow_s = [0.560 0.660];
         cfg.actual = full_task_recovery_trace();
         cfg.forecast = cfg.actual;
         cfg.forecast.sigmaFraction = 0.05;
@@ -426,6 +431,7 @@ switch caseId
         cfg.taskMetricsEnable = true;
         cfg.taskEvaluationStart_s = 0.220;
         cfg.finalEnergyWindow_s = 0.100;
+        cfg.qualityEvaluationWindow_s = [0.560 0.660];
         cfg.actual = full_task_recovery_trace();
         cfg.forecast = cfg.actual;
         cfg.forecast.sigmaFraction = 0.05;

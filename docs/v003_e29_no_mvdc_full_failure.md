@@ -82,6 +82,29 @@ violations above.
 6. Prove the changes with pure unit tests, E29 offline replay, model sync, and
    compile checks before authorizing one additional dynamic case.
 
+## Offline repair evidence
+
+The structural repair does not change any MPC weight. The DAB current model
+now includes the primary-referred winding and conducting-switch resistance,
+approximately `0.0143785 ohm`, and candidate ordering uses the worst current
+violation, aggregate per-module violation, predicted Vpri hard bounds,
+terminal-current recovery, and only then the existing soft cost.
+
+At the recorded `0.408939 s` module-2 state, the ideal-L predictor gives the
+same terminal current for phase levels 1, 2, and 3: approximately
+`78.705/79.636 A` primary/secondary. It therefore cannot tell whether an
+action is clearing the measured current offset. The repaired RL predictor
+gives primary terminal currents `75.503`, `78.794`, and `82.089 A`; the
+corresponding level-3 candidate predicts `292.725/307.270 A` primary/secondary
+peak current and violates the secondary `297 A` limit.
+
+For FBSM selection, capacitor voltage is now primary. Transition debt only
+breaks ties inside a `0.2%` voltage band, and the two-sample boundary cache is
+forbidden from substituting a module outside the same band. This directly
+addresses the measured AL17 insertion-correlated charge loss. These are
+offline and compile-level repairs until one post-repair dynamic case passes;
+they are not yet claimed as a physical-simulation solution.
+
 ## Evidence paths
 
 - `results/repaired_v003/E29_no_mvdc_repaired_no_preview_full_720uF/`
@@ -89,3 +112,5 @@ violations above.
 - `results/repaired_v003/E29_full_failure_audit/E29_dab_module_summary.csv`
 - `results/repaired_v003/E29_full_failure_audit/E29_AL_charge_summary.csv`
 - `results/repaired_v003/E29_full_failure_audit/E29_full_failure_rootcause.png`
+- `results/repaired_v003/E29_full_failure_audit/E29_dab_candidate_replay.csv`
+- `results/repaired_v003/E29_full_failure_audit/E29_dab_candidate_replay.json`

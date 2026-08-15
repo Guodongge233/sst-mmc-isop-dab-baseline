@@ -1,10 +1,10 @@
 {
   "schema": "v003_isop_dab_isolated_controller_v1",
-  "generated_utc": "2026-08-13T02:28:02.337Z",
+  "generated_utc": "2026-08-15T01:29:51.748Z",
   "source_file": "controllers/SST_Controller_v003_repaired.m",
   "output_file": "controllers/ISOP_DAB_Controller_v003_isolated.m",
-  "source_sha256": "24907edbd119c6f01f4e60621612600a83ec0614cdd4851e5820fe76809ded37",
-  "generated_sha256": "1cd36911910de9ce8a7417977ddc725ecd6955f0ae7c1be2f1800d9cfb8e7bf1",
+  "source_sha256": "9b8f4e03ea3d159b53e9a93ba48399961e74f2e9ead9f6e135f404fb6f94d12d",
+  "generated_sha256": "77fdc9a9955eb9d06671c6d77b38360ca095d8d00f62a45c327d852d73fd0e01",
   "function_names": [
     "dab_lv_voltage_fcs_mpc",
     "dab_lv_energy_candidate_cost",
@@ -13,13 +13,23 @@
     "dab_carrier_cycle_index",
     "dab_balanced_bridge_state",
     "dab_power_sps",
-    "dab_sps_current_peak",
+    "project_zero_sum_box",
     "smooth01",
     "vec_fixed",
     "sum_abs",
     "mean_abs",
     "std_fixed",
     "limit_scalar"
+  ],
+  "helper_files": [
+    "controllers/v003_dab_state_current_peak_core.m",
+    "controllers/v003_dab_candidate_safety_core.m",
+    "controllers/v003_dab_candidate_is_better.m"
+  ],
+  "helper_sha256": [
+    "86d207aaa28dc4939bb9bde65f681c88786f5eb22c0880ae06cde7aee34a982b",
+    "25cf59f1d1cc52df5ee0bad1c98e35bb16e3a0ad25db597a7d5d00b715235273",
+    "0267865b5e1a2ad836edd52f6149e7885f973bb93ef0bc88ee97a8a7398d704d"
   ],
   "production_wiring_changed": false,
   "note": "Generated audit mirror only; production Stateflow keeps the same embedded controller body."
