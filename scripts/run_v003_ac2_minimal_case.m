@@ -5,7 +5,7 @@ scriptDir = fileparts(mfilename('fullpath'));
 repoRoot = fileparts(scriptDir);
 addpath(genpath(repoRoot));
 if nargin < 1
-    caseInput = 'S1_ac2_fbsm_slew_250kW_0p32s';
+    caseInput = 'S2_ac2_fbsm_slew_200kW_0p32s_fixed_forecast';
 end
 if isstruct(caseInput)
     caseConfig = caseInput;

@@ -3,15 +3,17 @@ function cfg = v003_ac2_minimal_cases(caseId)
 
 cfg = base_case();
 switch char(string(caseId))
-    case 'S1_ac2_fbsm_slew_250kW_0p32s'
+    case 'S2_ac2_fbsm_slew_200kW_0p32s_fixed_forecast'
         cfg.id = char(string(caseId));
-        cfg.label = 'ac2 FBSM reserve slew, continuous short validation';
+        cfg.label = ['ac2 200 kW FBSM reserve slew, fixed-forecast ' ...
+            'continuous short validation'];
         cfg.stopTime_s = 0.32;
         cfg.shortArmTarget_A = 1180.0;
         cfg.finalEnergyWindow_s = 0.02;
-    case 'F1_ac2_fbsm_slew_250kW_full_720uF'
+    case 'F2_ac2_fbsm_slew_200kW_full_720uF_fixed_forecast'
         cfg.id = char(string(caseId));
-        cfg.label = 'ac2 FBSM reserve slew, continuous full validation';
+        cfg.label = ['ac2 200 kW FBSM reserve slew, fixed-forecast ' ...
+            'continuous full validation'];
         cfg.stopTime_s = 0.90;
         cfg.shortArmTarget_A = 1200.0;
         cfg.finalEnergyWindow_s = 0.10;
@@ -23,10 +25,23 @@ end
 
 function cfg = base_case()
 trace = full_task_trace();
+repoRoot = fileparts(fileparts(mfilename('fullpath')));
+fixtureFile = fullfile(repoRoot,'configs', ...
+    'v003_ac2_full_horizon_forecast.csv');
+fixtureManifestFile = fullfile(repoRoot,'configs', ...
+    'v003_ac2_full_horizon_forecast_manifest.json');
+fixture = readtable(fixtureFile);
+fixtureManifest = jsondecode(fileread(fixtureManifestFile));
+assert(strcmp(v003_sha256_file(fixtureFile), ...
+    fixtureManifest.fixture_sha256), ...
+    'V003:Ac2Minimal:ForecastFixtureHash', ...
+    'Full-horizon forecast fixture hash mismatch.');
 forecast = trace;
-forecast.sigmaFraction = 0.05;
-forecast.predValid = 1.0;
-forecast.predTimestamp_s = 0.0;
+forecast.predTime_s = reshape(fixture.time_s,1,[]);
+forecast.predPower_W = reshape(fixture.power_W,1,[]);
+forecast.predSigma_W = reshape(fixture.sigma_W,1,[]);
+forecast.predValid = fixtureManifest.pred_valid;
+forecast.predTimestamp_s = fixtureManifest.pred_timestamp_s;
 
 cfg = struct();
 cfg.id = '';
@@ -41,6 +56,8 @@ cfg.taskEvaluationStart_s = 0.22;
 cfg.finalEnergyWindow_s = 0.02;
 cfg.shortArmTarget_A = 1180.0;
 cfg.C2_F = 720.0e-6;
+cfg.forecastFixtureFile = strrep(fixtureFile,'\','/');
+cfg.forecastFixtureSha256 = fixtureManifest.fixture_sha256;
 cfg.actual = trace;
 cfg.forecast = forecast;
 end

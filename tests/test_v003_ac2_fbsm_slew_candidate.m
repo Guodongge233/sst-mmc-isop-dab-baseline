@@ -36,7 +36,7 @@ end
 
 function testChargeGovernorLimitsOnlyPositiveAccumulation(testCase)
 clear v003_fbsm_reserve_charge_governor_core
-limit = 250.0e3;
+limit = 200.0e3;
 [energy,power] = v003_fbsm_reserve_charge_governor_core( ...
     0.0,5000.0,4500.0,800.0e3,limit);
 testCase.verifyEqual(energy,0.0,'AbsTol',eps);
@@ -44,7 +44,7 @@ testCase.verifyEqual(power,limit/(4500.0/5000.0),'AbsTol',1.0e-9);
 
 [energy,power] = v003_fbsm_reserve_charge_governor_core( ...
     1.0e-3,5000.0,4500.0,800.0e3,limit);
-testCase.verifyEqual(energy,250.0,'AbsTol',1.0e-9);
+testCase.verifyEqual(energy,200.0,'AbsTol',1.0e-9);
 testCase.verifyEqual(power,limit/(4500.0/5000.0),'AbsTol',1.0e-9);
 
 [energy,power] = v003_fbsm_reserve_charge_governor_core( ...
@@ -58,7 +58,7 @@ golden = fileread(testCase.TestData.golden);
 candidate = fileread(testCase.TestData.candidate);
 testCase.verifyFalse(contains(golden,'FbsmReserveChargeLimit'));
 testCase.verifyTrue(contains(candidate, ...
-    'FbsmReserveChargeLimit = 250.0e3;'));
+    'FbsmReserveChargeLimit = 200.0e3;'));
 testCase.verifyEqual(count(candidate, ...
     'v003_fbsm_reserve_charge_governor_core('),1);
 end
@@ -74,7 +74,10 @@ testCase.verifyEqual(info.C2_per_module_F,720e-6,'AbsTol',eps);
 end
 
 function testShortCaseMatchesGoldenE1Trajectory(testCase)
-cfg = v003_ac2_minimal_cases('S1_ac2_fbsm_slew_250kW_0p32s');
+cfg = v003_ac2_minimal_cases( ...
+    'S2_ac2_fbsm_slew_200kW_0p32s_fixed_forecast');
+fullCfg = v003_ac2_minimal_cases( ...
+    'F2_ac2_fbsm_slew_200kW_full_720uF_fixed_forecast');
 limits = v003_repaired_constraints();
 testCase.verifyEqual(cfg.stopTime_s,0.32,'AbsTol',eps);
 testCase.verifyEqual(cfg.previewEnable,1.0,'AbsTol',eps);
@@ -89,6 +92,14 @@ testCase.verifyEqual(cfg.actual.breakPower_W, ...
 testCase.verifyEqual(cfg.forecast.breakTime_s,cfg.actual.breakTime_s);
 testCase.verifyEqual(cfg.forecast.breakRamp_s,cfg.actual.breakRamp_s);
 testCase.verifyEqual(cfg.forecast.breakPower_W,cfg.actual.breakPower_W);
+testCase.verifyEqual(cfg.forecast.predTime_s,fullCfg.forecast.predTime_s);
+testCase.verifyEqual(cfg.forecast.predPower_W,fullCfg.forecast.predPower_W);
+testCase.verifyEqual(cfg.forecast.predSigma_W,fullCfg.forecast.predSigma_W);
+testCase.verifyEqual(numel(cfg.forecast.predTime_s),112);
+testCase.verifyEqual(cfg.forecast.predTime_s(1),0.0,'AbsTol',eps);
+testCase.verifyEqual(cfg.forecast.predTime_s(end),0.9,'AbsTol',eps);
+testCase.verifyEqual(cfg.forecastFixtureSha256, ...
+    '2d7d6c64c5215be4766ab88d8631d089e31d5ca31751ea8ed2151708d8214bc3');
 testCase.verifyEqual(limits.Vlv_min_V,792.0,'AbsTol',eps);
 testCase.verifyEqual(limits.Vlv_max_V,808.0,'AbsTol',eps);
 testCase.verifyEqual(limits.raw_current_ignore_time_s,0.0,'AbsTol',eps);

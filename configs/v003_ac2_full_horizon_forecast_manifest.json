@@ -1,0 +1,15 @@
+{
+  "schema": "v003_ac2_full_horizon_forecast_fixture_v1",
+  "generated_utc": "2026-08-15T21:33:20.317Z",
+  "source_case": "F1_ac2_fbsm_slew_250kW_full_720uF",
+  "source_checkpoint": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/F1_ac2_fbsm_slew_250kW_full_720uF/F1_ac2_fbsm_slew_250kW_full_720uF_raw_checkpoint.mat",
+  "sample_count": 112,
+  "first_time_s": 0,
+  "last_time_s": 0.9,
+  "fixture_sha256": "2d7d6c64c5215be4766ab88d8631d089e31d5ca31751ea8ed2151708d8214bc3",
+  "pred_valid": 1,
+  "pred_timestamp_s": 0,
+  "task_cancel": 0,
+  "task_cancel_time_s": 1.0E+9,
+  "dynamic_simulation_run": false
+}

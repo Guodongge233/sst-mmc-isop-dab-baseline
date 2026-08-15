@@ -1,0 +1,8 @@
+test,passed,failed,incomplete,duration_s
+test_v003_ac2_fbsm_slew_candidate/testOnlyAllowedProtectedFunctionBodiesRemainExact,1,0,0,0.2743899
+test_v003_ac2_fbsm_slew_candidate/testMvdcCompatibilityInputCannotCreateEnergy,1,0,0,0.0086271
+test_v003_ac2_fbsm_slew_candidate/testChargeGovernorLimitsOnlyPositiveAccumulation,1,0,0,0.0623799
+test_v003_ac2_fbsm_slew_candidate/testCandidateContainsOneMechanismAndOneParameter,1,0,0,0.0058338
+test_v003_ac2_fbsm_slew_candidate/testCandidateModelRemainsIsolatedAndNoMvdc,1,0,0,15.0912264
+test_v003_ac2_fbsm_slew_candidate/testShortCaseMatchesGoldenE1Trajectory,1,0,0,0.746483
+test_v003_ac2_fbsm_slew_candidate/testRunnerCannotEnterLaterRepairedControlChain,1,0,0,0.0042186

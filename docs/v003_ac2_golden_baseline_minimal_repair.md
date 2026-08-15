@@ -239,3 +239,34 @@ knots from `linspace(0, StopTime, 72)`. This explains why its `327 A` event
 did not reproduce in F1. All subsequent short runs must carry an explicit
 forecast vector generated for the full `0.9 s` horizon, byte-for-byte equal
 to the full-run input; `StopTime` may no longer alter the prediction data.
+
+## Independent Candidate B
+
+Candidate B was rebuilt by restoring the golden controller and golden model,
+then applying only the same positive FBSM reserve-charge governor with a
+`200 kW` limit. It is not based on the rejected F1 control state. The diff
+against the extracted golden controller is limited to the nonexistent MVDC
+energy constant and this one governor call/parameter; all protected DAB,
+sorting, AC-current, circulating-current, and startup function hashes match.
+
+F1 raw-checkpoint extraction shows that the `1209.06 A` event is isolated:
+the next independent raw peak, at least `2 ms` away, is only `569.33 A`.
+Offline application of the `200 kW` limit to F1's already limited target
+reduces the FBSM reserve target at the event by another `1.072 kJ`, from
+`4.623 kJ` to `3.551 kJ`. This establishes direction but does not claim a
+dynamic-current prediction.
+
+The exact F1 full-horizon prediction was exported as `112` explicit samples:
+
+```text
+fixture SHA-256 = 2d7d6c64c5215be4766ab88d8631d089e31d5ca31751ea8ed2151708d8214bc3
+time range       = 0–0.9 s
+```
+
+Candidate B's short and full cases use byte-identical time, power, and sigma
+vectors from that fixture. Static qualification is `7/7` tests plus a passed
+zero-time compile. The candidate controller/chart SHA-256 is
+`747e9a04a3d32ece555e996a4c064b6b270b52df03875bbf0f6fea2339c8d767`;
+the candidate model SHA-256 is
+`20a3e4454a941b77bc1797b632c3a72ca7c0150d3119191f0ccd49dcf53b2db4`.
+Only `S2_ac2_fbsm_slew_200kW_0p32s_fixed_forecast` is authorized next.

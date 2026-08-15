@@ -67,6 +67,31 @@ targetTable = table(tDbg(targetIndex),dbg(targetIndex,54), ...
     'MVDC_V','arm_voltage_mismatch_V'});
 writetable(targetTable,fullfile(caseDir,[caseId '_peak_target_trace.csv']));
 
+eventCount = 12;
+eventRows = repmat(event_row_template(),eventCount,1);
+searchEnvelope = armEnvelope;
+for eventIndex = 1:eventCount
+    [eventPeak,eventSample] = max(searchEnvelope);
+    [~,eventArmIndex] = max(abs(arm(eventSample,:)));
+    [~,eventDbgIndex] = min(abs(tDbg-tArm(eventSample)));
+    eventRows(eventIndex).rank = eventIndex;
+    eventRows(eventIndex).time_s = tArm(eventSample);
+    eventRows(eventIndex).peak_A = eventPeak;
+    eventRows(eventIndex).peak_arm = string(armLabels{eventArmIndex});
+    eventRows(eventIndex).common_A = common(eventSample,ceil(eventArmIndex/2));
+    eventRows(eventIndex).differential_A = ...
+        differential(eventSample,ceil(eventArmIndex/2));
+    eventRows(eventIndex).load_power_W = dbg(eventDbgIndex,236);
+    eventRows(eventIndex).grid_power_W = dbg(eventDbgIndex,88);
+    eventRows(eventIndex).reserve_fbsm_J = dbg(eventDbgIndex,65);
+    eventRows(eventIndex).arm_voltage_mismatch_V = dbg(eventDbgIndex,188);
+    exclude = abs(tArm-tArm(eventSample)) <= 2.0e-3;
+    searchEnvelope(exclude) = -inf;
+end
+eventTable = struct2table(eventRows);
+writetable(eventTable,fullfile(caseDir, ...
+    [caseId '_independent_raw_peaks.csv']));
+
 report = struct();
 report.schema = 'v003_ac2_f1_exact_peak_v1';
 report.generated_utc = char(datetime('now','TimeZone','UTC', ...
@@ -94,6 +119,8 @@ report.max_positive_rate_start_s = priorTime(rateIndex);
 report.max_positive_rate_end_s = priorTime(rateIndex+1);
 report.charge_limit_W = 250.0e3;
 report.charge_limiter_rate_consistent = maxPositiveRate <= 250.0e3+1.0;
+report.next_independent_peak_A = eventRows(2).peak_A;
+report.peak_is_isolated = eventRows(2).peak_A < 0.80*peakA;
 
 jsonFile = fullfile(caseDir,[caseId '_exact_peak.json']);
 fid = fopen(jsonFile,'w');
@@ -102,4 +129,11 @@ cleanup = onCleanup(@() fclose(fid));
 fprintf(fid,'%s\n',jsonencode(report,'PrettyPrint',true));
 clear cleanup
 disp(report);
+end
+
+function row = event_row_template()
+row = struct('rank',0,'time_s',0.0,'peak_A',0.0,'peak_arm',"", ...
+    'common_A',0.0,'differential_A',0.0,'load_power_W',0.0, ...
+    'grid_power_W',0.0,'reserve_fbsm_J',0.0, ...
+    'arm_voltage_mismatch_V',0.0);
 end

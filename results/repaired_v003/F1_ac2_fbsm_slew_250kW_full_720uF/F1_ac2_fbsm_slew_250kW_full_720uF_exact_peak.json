@@ -1,6 +1,6 @@
 {
   "schema": "v003_ac2_f1_exact_peak_v1",
-  "generated_utc": "2026-08-15T21:29:10.522Z",
+  "generated_utc": "2026-08-15T21:32:07.754Z",
   "source_checkpoint": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/F1_ac2_fbsm_slew_250kW_full_720uF/F1_ac2_fbsm_slew_250kW_full_720uF_raw_checkpoint.mat",
   "dynamic_simulation_run": false,
   "raw_arm_peak_A": 1209.0606147932563,
@@ -49,5 +49,7 @@
   "max_positive_rate_start_s": 0.302303,
   "max_positive_rate_end_s": 0.30230399999999996,
   "charge_limit_W": 250000,
-  "charge_limiter_rate_consistent": true
+  "charge_limiter_rate_consistent": true,
+  "next_independent_peak_A": 569.32599115349581,
+  "peak_is_isolated": true
 }
