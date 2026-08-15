@@ -1,0 +1,53 @@
+{
+  "schema": "v003_ac2_f1_exact_peak_v1",
+  "generated_utc": "2026-08-15T21:29:10.522Z",
+  "source_checkpoint": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/F1_ac2_fbsm_slew_250kW_full_720uF/F1_ac2_fbsm_slew_250kW_full_720uF_raw_checkpoint.mat",
+  "dynamic_simulation_run": false,
+  "raw_arm_peak_A": 1209.0606147932563,
+  "raw_arm_peak_time_s": 0.304589,
+  "peak_arm": "iCP",
+  "peak_arm_currents_A": [
+    -198.66990612387815,
+    -138.78345271000063,
+    76.071872436251965,
+    41.080915850593669,
+    1209.0606147932563,
+    1184.1651179730611
+  ],
+  "peak_common_currents_A": [
+    -168.72667941693939,
+    58.576394143422817,
+    1196.6128663831587
+  ],
+  "peak_differential_currents_A": [
+    59.886453413877518,
+    -34.990956585658296,
+    -24.895496820195149
+  ],
+  "nearest_debug_time_s": 0.304589,
+  "load_power_W": 500263.9275711971,
+  "grid_power_W": 736542.41602809459,
+  "reserve_total_J": 4957.66209354369,
+  "reserve_fbsm_J": 4623.1447766915444,
+  "reserve_vpri_J": 334.517316852146,
+  "circulating_currents_A": [
+    -168.72667941693939,
+    58.576394143422817,
+    1196.6128663831587
+  ],
+  "common_current_reference_max_A": 37.688468130297025,
+  "arm_voltage_mismatch_V": 2089.1336266688381,
+  "inserted_module_counts": [
+    2,
+    16,
+    14,
+    4,
+    10,
+    8
+  ],
+  "max_positive_fbsm_target_rate_W": 250000.00000032241,
+  "max_positive_rate_start_s": 0.302303,
+  "max_positive_rate_end_s": 0.30230399999999996,
+  "charge_limit_W": 250000,
+  "charge_limiter_rate_consistent": true
+}

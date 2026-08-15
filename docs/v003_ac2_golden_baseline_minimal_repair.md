@@ -194,3 +194,48 @@ S1 therefore passes the short-run funnel. Its only unresolved question is
 long-horizon FBSM energy recovery. One unchanged continuous `0–0.9 s` run is
 authorized to answer that question; no parameter search or additional
 controller modification is authorized before it finishes.
+
+## Candidate F1 Full-Run Result
+
+The unchanged `250 kW` candidate completed one continuous `0–0.9 s` run in
+`45830 s`. It remains physically healthy, but its raw arm-current peak is
+`1209.06 A @ 0.304589 s`. This is a `1.13%` improvement from `ac2be24`, but
+still a `0.76%` miss against the frozen `1200 A` acceptance threshold.
+Candidate F1 is therefore rejected as the production parent; no repair is
+stacked on top of it.
+
+| Quantity | `ac2be24` | F1 `250 kW` |
+| --- | ---: | ---: |
+| Raw arm peak | `1222.86 A` | `1209.06 A` |
+| LVdc | `797.917–802.124 V` | `798.104–801.872 V` |
+| MVDC | `19.618–20.510 kV` | `19.667–20.418 kV` |
+| FBSM | `997.24–1161.44 V` | `1001.14–1131.60 V` |
+| Vpri | `768.37–886.89 V` | `784.72–885.01 V` |
+| Final total-energy slope | `-20.443 kW` | `-16.929 kW` |
+| Estimated loss | `104.61 kW` | `107.78 kW` |
+
+All voltage, DAB, AC truth, steady three-phase-current, saturation, power
+ledger, and energy-drift checks pass in F1. The sole rejection reason is the
+raw-current threshold.
+
+Exact raw-checkpoint extraction identifies the new event as `iCP` dominated:
+
+```text
+iCP / iCL                 = 1209.06 / 1184.17 A
+C-phase common component = 1196.62 A
+C-phase differential     = -24.90 A
+FBSM reserve target      = 4.623 kJ
+positive target rate     = exactly 250.0 kW (limiter active)
+```
+
+The event is still a common-arm reserve-charging event, so there is no
+evidence to modify DAB FCS, Vpri balancing, FBSM sorting, AC current MPC, or
+startup. The next independent candidate remains in the same one-parameter
+family and is rebuilt from the golden controller.
+
+The earlier `0–0.32 s` run used the same analytic trace but not the same
+discrete forecast vector: the legacy runner generated its base prediction
+knots from `linspace(0, StopTime, 72)`. This explains why its `327 A` event
+did not reproduce in F1. All subsequent short runs must carry an explicit
+forecast vector generated for the full `0.9 s` horizon, byte-for-byte equal
+to the full-run input; `StopTime` may no longer alter the prediction data.

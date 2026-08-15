@@ -1,0 +1,5 @@
+{
+  "case_id": "F1_ac2_fbsm_slew_250kW_full_720uF",
+  "failure_class": "raw arm current above 1.2 kA",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/F1_ac2_fbsm_slew_250kW_full_720uF/F1_ac2_fbsm_slew_250kW_full_720uF_metrics.csv"
+}
