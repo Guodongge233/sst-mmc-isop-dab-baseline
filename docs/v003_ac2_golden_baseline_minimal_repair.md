@@ -1,0 +1,103 @@
+# ac2be24 Golden Baseline And Minimal Repair
+
+## Decision
+
+Commit `ac2be24a702b2f11906d4f240b7c40b89233ae2d` is the golden
+feasibility baseline for the no-dedicated-MVDC-capacitor SST. It is a
+physically feasible near-pass, not a failed architecture.
+
+The only current blocker is the engineering acceptance threshold
+`raw arm current <= 1200 A`. The measured peak is `1222.8599 A` at
+`0.298905 s`, a `1.905%` near-miss. No other controller path may be
+changed until a local candidate proves a net improvement against this
+baseline.
+
+## Frozen Evidence
+
+| Item | Frozen value |
+| --- | ---: |
+| Golden model SHA-256 | `d9abcd6c3cdc48efaab9f08ce92176e40b387f36da4de79d4162721ad73a571b` |
+| Executed embedded chart SHA-256 | `c73ba767245b8195a19fe15ab942644749bc5e54420b88337c574e603c0c9a8a` |
+| Run mode | continuous `0–0.9 s`, no operating point |
+| Dedicated MVDC capacitance | `0 F` |
+| LVdc | `797.917–802.124 V` |
+| LVdc Vpp / RMS error | `4.207 V / 0.479 V` |
+| MVDC | `19.618–20.510 kV` |
+| Vpri | `768.37–886.89 V` |
+| FBSM | `997.24–1161.44 V` |
+| Raw arm peak | `1222.86 A @ 0.298905 s` |
+| Estimated loss | `104.61 kW` |
+| Final total-energy slope | `-20.443 kW` |
+
+The model committed at `ac2be24` has the same SHA-256 as the E1 run
+manifest. The `.m` controller committed beside it does not. The source that
+actually executed survived in the model's Stateflow chart and has now been
+extracted to `controllers/SST_Controller_v003_E1_stable_embedded.m`; its
+SHA-256 exactly equals the E1 chart hash.
+
+The E1 manifest records initializer SHA-256
+`03de0a39ecc98f0de7648833ab274eed8a7c2cde9e891fb0856e66476d33ab2f`.
+That exact byte snapshot is not present in Git history. This limitation is
+recorded rather than hidden. The E1 manifest retains the actual case
+configuration and overrides used by the run.
+
+## Peak Event
+
+At the nearest retained full-system sample:
+
+| Quantity | Value |
+| --- | ---: |
+| Load power | `300.017 kW` |
+| Grid input power | `846.977 kW` |
+| Task reserve | `5.550 kJ` |
+| Reserve allocated to FBSM | `5.182 kJ` (`93.4%`) |
+| Reserve allocated to Vpri | `0.368 kJ` (`6.6%`) |
+| `iBP / iBL` | `1182.93 / 1137.18 A` |
+| B-phase common component | `1160.05 A` |
+| B-phase differential component | `-45.75 A` |
+
+The event is therefore common-arm dominated. However, the measured
+common-current reference at the event is only about `20.13 A`, including a
+total-energy correction saturated at `+5 A`. The reserve does not directly
+command `1.16 kA`. The remaining amplification is in the discrete inserted
+arm-voltage execution and must be quantified before a dynamic run.
+
+## Regression Chronology
+
+| Case | Raw arm peak | Higher-priority regression |
+| --- | ---: | --- |
+| E1 / `ac2be24` | `1222.86 A` | none; near-pass only |
+| E3 | `887.57 A` | FBSM `920.63–1243.91 V` |
+| E6 | lower current was not meaningful | LVdc `43.56–1159.91 V`, Vpri up to `9023.8 V` |
+| E29 | `468.46 A` | DAB module 2 Vpri collapsed; AL17 undervoltage |
+
+These later control laws are not a valid parent for production repair.
+Their analysis and logging tools remain useful.
+
+## Frozen Paths
+
+The following E1 function bodies are immutable during the first repair:
+
+- DAB fast LV-voltage FCS and Vpri balancing;
+- FBSM module ordering/sorting;
+- phase arm-pair actuator unless reserve-slew evidence is rejected and a
+  separate local common-voltage candidate is opened;
+- joint alpha-beta AC current MPC;
+- startup topology and switching map.
+
+Function hashes are emitted by
+`results/repaired_v003/ac2_golden_freeze/ac2_golden_freeze_audit.json`.
+
+## Current Hypothesis And Rollback
+
+The first candidate may only govern the FBSM reserve-energy trajectory and
+its consistent charging-power command. It targets the measured positive
+reserve accumulation before `0.298905 s`. It intentionally leaves DAB,
+Vpri balancing, module sorting, AC current MPC, and startup unchanged.
+
+The candidate is discarded before a plant run if saved-trace replay cannot
+show the correct direction with useful margin. It is reverted after a short
+run for any P0/P1 regression, any new module collapse/saturation, or a peak
+that is not safely below the threshold. A full `0–0.9 s` run is authorized
+only after offline and short-window evidence targets `1150–1180 A` rather
+than a marginal `1199.9 A`.
