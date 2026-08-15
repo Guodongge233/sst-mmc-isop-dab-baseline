@@ -62,6 +62,23 @@ total-energy correction saturated at `+5 A`. The reserve does not directly
 command `1.16 kA`. The remaining amplification is in the discrete inserted
 arm-voltage execution and must be quantified before a dynamic run.
 
+Saved-trace replay identifies the largest preceding FBSM-target discontinuity
+at `0.282163 s`: the target changes from `-0.933 kJ` to `+1.159 kJ`, an
+equivalent one-millisecond slope of `2.166 MW`. The raw peak follows
+`16.742 ms` later. At the peak, the physical net MMC charging power is only
+`445.4 kW` (`7.43 A` per phase at the measured MVDC voltage), while the
+retained arm-voltage mismatch is `1.971 kV`. This closes the chain as:
+
+```text
+reserve allocation discontinuity
+    -> FBSM energy target / MMC power trajectory
+    -> delayed discrete arm-voltage execution
+    -> isolated B-phase common-arm peak
+```
+
+It does not support the stronger and incorrect claim that the reserve manager
+directly requests a kiloampere common current.
+
 ## Regression Chronology
 
 | Case | Raw arm peak | Higher-priority regression |
@@ -94,6 +111,12 @@ The first candidate may only govern the FBSM reserve-energy trajectory and
 its consistent charging-power command. It targets the measured positive
 reserve accumulation before `0.298905 s`. It intentionally leaves DAB,
 Vpri balancing, module sorting, AC current MPC, and startup unchanged.
+
+The offline one-sided charge-slew sweep selects `250 kW` as the single short
+run candidate. At the old peak time it retains `63.0%` of the FBSM reserve
+target (`3.265 kJ`) while removing `1.918 kJ` and capping the associated
+steady charging-current consequence to `4.17 A` per phase. This is a
+directional counterfactual, not a claimed dynamic peak prediction.
 
 The candidate is discarded before a plant run if saved-trace replay cannot
 show the correct direction with useful margin. It is reverted after a short
