@@ -362,3 +362,35 @@ single mechanism is a sign-domain correction: rate-limit accumulation only
 while the requested FBSM reserve is positive; every negative target and its
 recovery follow the raw task manager. DAB FCS, Vpri balancing, FBSM sorting,
 AC-current MPC, circulating MPC, and startup remain unchanged.
+
+## Symmetric Route Repair
+
+The sign-domain candidate was rejected before dynamic validation because a
+positive-only governor is not a general production control law. Its F3 run
+was aborted immediately and commit 370222a reverted the candidate.
+
+The golden task manager contains a simpler root cause. It computes a
+bidirectional finite-candidate executable energy state, eHold, from the
+selected reserve-power trajectory. It nevertheless sends the discontinuous
+terminal command, eCommandHold, to FBSM/Vpri allocation and the MMC plant.
+The planner therefore bypasses its own executable trajectory.
+
+The new independent candidate changes only that route:
+
+~~~matlab
+[dEMvdc,dEFbsm,dEVpri] = allocate_reserve(eHold,...);
+eReserve = eHold;
+~~~
+
+No limiter, new parameter, sign branch, MPC weight, or phase-specific logic
+is added. The positive and negative directions use the same existing MPC
+state equation. DAB FCS, Vpri balancing, FBSM sorting, AC-current MPC,
+circulating-current MPC, startup, and the physical model remain golden.
+
+Offline full-task average-energy replay gives FBSM
+1082.89-1117.29 V, Vpri 816.75-862.80 V, and zero allocation error.
+The candidate trajectory's largest 1 ms step is 279.24 J, compared with
+9.515 kJ for the bypassed terminal command. This proves the data-path
+correction and bidirectional bounded trajectory, but does not claim a plant
+current reduction. One continuous 0-0.32 s switching validation is the next
+and only authorized dynamic run.

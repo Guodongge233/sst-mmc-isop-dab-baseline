@@ -12,11 +12,17 @@ if isstruct(caseInput)
 else
     caseConfig = v003_ac2_minimal_cases(caseInput);
 end
-plant = v003_ac2_minimal_plant();
+if isfield(caseConfig,'candidateVariant') && ...
+        strcmp(caseConfig.candidateVariant,'energy_trajectory')
+    plant = v003_ac2_energy_trajectory_plant();
+    syncInfo = sync_v003_ac2_minimal_readonly(plant);
+else
+    plant = v003_ac2_minimal_plant();
+    syncInfo = sync_v003_ac2_minimal_readonly();
+end
 if isfield(caseConfig,'powerguiSampleTime_s')
     plant.powergui_Ts_s = caseConfig.powerguiSampleTime_s;
 end
-syncInfo = sync_v003_ac2_minimal_readonly();
 
 values = init_v003_ac2_golden_defaults();
 values.V003_PowerStep_s = plant.powergui_Ts_s;

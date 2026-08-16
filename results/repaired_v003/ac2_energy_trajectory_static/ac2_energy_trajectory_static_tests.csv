@@ -1,0 +1,11 @@
+Name,Passed,Failed,Incomplete,Duration,Details
+test_v003_ac2_energy_trajectory_route/testOnlyExecutableTrajectoryRoutingChanges,1,0,0,0.1778262,
+test_v003_ac2_energy_trajectory_route/testTrajectoryHasNoTerminalCommandStep,1,0,0,0.206478,
+test_v003_ac2_energy_trajectory_route/testPositiveAndNegativeTransitionsUseSameRoute,1,0,0,0.0807928,
+test_v003_ac2_energy_trajectory_route/testNoPreviewRemainsExactlyZero,1,0,0,0.0972065,
+test_v003_ac2_energy_trajectory_candidate/testControllerOnlyChangesManagerRoute,1,0,0,0.1268862,
+test_v003_ac2_energy_trajectory_candidate/testProtectedControllerFunctionsRemainGolden,1,0,0,0.0375329,
+test_v003_ac2_energy_trajectory_candidate/testCandidateCallsTrajectoryCoreExactlyOnce,1,0,0,0.0133611,
+test_v003_ac2_energy_trajectory_candidate/testCandidateModelRemainsGoldenNoMvdcPlant,1,0,0,14.7179836,
+test_v003_ac2_energy_trajectory_candidate/testCandidateCasesUseSameFullHorizonFixture,1,0,0,0.0178121,
+test_v003_ac2_energy_trajectory_candidate/testOfflineAverageGatePassed,1,0,0,0.0035942,
