@@ -394,3 +394,52 @@ The candidate trajectory's largest 1 ms step is 279.24 J, compared with
 correction and bidirectional bounded trajectory, but does not claim a plant
 current reduction. One continuous 0-0.32 s switching validation is the next
 and only authorized dynamic run.
+
+## Symmetric Route Short-Run Result
+
+S4 completed one continuous `0-0.32 s` switching run in `15911 s` using the
+bit-exact full-horizon forecast fixture. The production change remains only
+the route from `eCommandHold` to the existing bidirectional MPC executable
+state `eHold`; there is no upper/lower-arm, phase, or sign-specific control
+branch.
+
+| Quantity | `ac2be24` golden | S4 symmetric route |
+| --- | ---: | ---: |
+| Raw arm-current peak | `1222.86 A` | `312.12 A @ 0.029545 s` |
+| LVdc | `797.917-802.124 V` | `798.498-801.560 V` |
+| MVDC | `19.618-20.510 kV` | `19.959-20.341 kV` |
+| FBSM | `997.24-1161.44 V` | `1061.2-1104.6 V` |
+| Vpri | `768.37-886.89 V` | `792.44-883.59 V` |
+| DAB primary raw peak | `279.36 A` | `200.21 A` |
+| DAB secondary raw peak | not retained | `204.79 A` |
+| Phi / power-command saturation | `0 / 0` | `0 / 0` |
+
+The raw one-cycle phasor calculation reports `18.53%` phase-RMS mismatch,
+`10.78%` negative sequence, and `0.9264` PF in `0.30-0.32 s`. Those values
+are retained, but the same calculation on the commanded current gives
+`18.83%`, `10.82%`, and `0.9264`. During that single cycle the common
+reference envelope rises continuously from `32.66 A` to `102.65 A`; a
+steady-state one-cycle DFT therefore measures the non-periodic envelope as
+apparent sequence/PF content.
+
+Reference-aware checks separate this windowing effect from controller
+execution:
+
+```text
+candidate current-tracking RMS                 = 0.858 A
+golden current-tracking RMS                    = 0.893 A
+candidate residual negative/reference positive = 0.3205%
+golden residual negative/reference positive    = 0.7559%
+candidate actual/reference phase-metric gap    = 0.31 percentage point
+golden actual/reference phase-metric gap       = 1.20 percentage points
+candidate actual/reference negative-metric gap = 0.19 percentage point
+golden actual/reference negative-metric gap    = 0.75 percentage point
+candidate zero-sequence ratio                  = 6.68e-17
+```
+
+Thus the unchanged AC MPC follows its nonstationary reference at least as
+well as the golden controller. All short-window physical voltage paths,
+power checks, DAB health, saturation checks, forecast identity, and raw
+current retention pass. S4 authorizes exactly one continuous `0-0.9 s` F4
+validation. Full-run validation remains necessary because the short run
+cannot prove the later full-load, task-down, and recovery intervals.
