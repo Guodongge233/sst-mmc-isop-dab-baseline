@@ -362,3 +362,41 @@ single mechanism is a sign-domain correction: rate-limit accumulation only
 while the requested FBSM reserve is positive; every negative target and its
 recovery follow the raw task manager. DAB FCS, Vpri balancing, FBSM sorting,
 AC-current MPC, circulating MPC, and startup remain unchanged.
+
+## Independent Candidate C
+
+Candidate C was copied from the golden controller and golden model, not from
+F2. It retains the `200 kW` charge limit but applies it only when the raw FBSM
+reserve target is positive. A negative target, including upward recovery
+toward zero, bypasses the governor exactly as it does in `ac2be24`.
+
+Static qualification produced:
+
+| Check | Result |
+| --- | ---: |
+| Candidate-C unit tests | `9/9 pass` |
+| Historical candidate-B tests | `7/7 pass` |
+| Zero-time model compile | `pass` |
+| Protected controller function hashes | `all equal to ac2be24` |
+| Dedicated MVDC capacitor | `absent` |
+| Controller MVDC energy estimate | `0 F` |
+| C1 / C2 | `720 / 720 uF per module` |
+| Candidate model SHA-256 | `5da36b736b1a802e84f4e67f16818f7456d9e0f303e57219ab4595d54995cd28` |
+| Candidate controller SHA-256 | `932d53d7752ae7a83e13e6b8d760402ed0e02f4a6944d56fd4d2006cf9ddca1c` |
+
+The tests prove two piecewise identities:
+
+1. For every positive reserve target, candidate C produces exactly the same
+   energy and power outputs as the already simulated 200 kW governor.
+2. For every negative reserve target and its recovery, candidate C outputs
+   the raw task-manager target without rate limiting, matching the golden
+   controller's routing.
+
+Another `0–0.32 s` switching run is deliberately skipped. It would repeat
+the positive-domain behavior already covered by S2 and F2, while the defect
+being repaired first manifests at `0.517 s`. Such a run would consume about
+`4.4 h` without exercising the changed negative-recovery region. The existing
+S2/F2 short-window dynamics, golden full-run negative path, sign-domain unit
+tests, exact full-horizon fixture, and zero-time compile authorize one F3
+continuous `0–0.9 s` validation. F3 is validation, not parameter search; no
+control change is allowed before it completes.
