@@ -17,22 +17,6 @@ switch char(string(caseId))
         cfg.stopTime_s = 0.90;
         cfg.shortArmTarget_A = 1200.0;
         cfg.finalEnergyWindow_s = 0.10;
-    case 'S3_ac2_fbsm_positive_slew_200kW_0p32s_fixed_forecast'
-        cfg.id = char(string(caseId));
-        cfg.label = ['ac2 200 kW positive-domain FBSM reserve slew, ' ...
-            'fixed-forecast continuous short validation'];
-        cfg.stopTime_s = 0.32;
-        cfg.shortArmTarget_A = 1180.0;
-        cfg.finalEnergyWindow_s = 0.02;
-        cfg.candidateVariant = 'positive_domain';
-    case 'F3_ac2_fbsm_positive_slew_200kW_full_720uF_fixed_forecast'
-        cfg.id = char(string(caseId));
-        cfg.label = ['ac2 200 kW positive-domain FBSM reserve slew, ' ...
-            'fixed-forecast continuous full validation'];
-        cfg.stopTime_s = 0.90;
-        cfg.shortArmTarget_A = 1200.0;
-        cfg.finalEnergyWindow_s = 0.10;
-        cfg.candidateVariant = 'positive_domain';
     otherwise
         error('V003:Ac2Minimal:UnknownCase', ...
             'Unknown isolated ac2 case: %s',char(string(caseId)));
@@ -72,7 +56,6 @@ cfg.taskEvaluationStart_s = 0.22;
 cfg.finalEnergyWindow_s = 0.02;
 cfg.shortArmTarget_A = 1180.0;
 cfg.C2_F = 720.0e-6;
-cfg.candidateVariant = 'legacy_delta';
 cfg.forecastFixtureFile = strrep(fixtureFile,'\','/');
 cfg.forecastFixtureSha256 = fixtureManifest.binary_fixture_sha256;
 cfg.actual = trace;

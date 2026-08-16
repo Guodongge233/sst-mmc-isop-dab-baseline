@@ -1,9 +1,7 @@
-function info = sync_v003_ac2_minimal_readonly(plant)
-%SYNC_V003_AC2_MINIMAL_READONLY Verify an isolated ac2 candidate.
+function info = sync_v003_ac2_minimal_readonly()
+%SYNC_V003_AC2_MINIMAL_READONLY Verify the isolated candidate without edits.
 
-if nargin < 1
-    plant = v003_ac2_minimal_plant();
-end
+plant = v003_ac2_minimal_plant();
 load_system(plant.modelFile);
 cleanup = onCleanup(@() close_system(plant.modelName,0));
 root = sfroot;

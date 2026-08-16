@@ -1,10 +1,8 @@
-function info = compile_v003_ac2_fbsm_slew_candidate(plant)
-%COMPILE_V003_AC2_FBSM_SLEW_CANDIDATE Run an ac2 zero-time compile smoke.
+function info = compile_v003_ac2_fbsm_slew_candidate()
+%COMPILE_V003_AC2_FBSM_SLEW_CANDIDATE Run a zero-time compile smoke.
 
-if nargin < 1
-    plant = v003_ac2_minimal_plant();
-end
-sync = sync_v003_ac2_minimal_readonly(plant);
+plant = v003_ac2_minimal_plant();
+sync = sync_v003_ac2_minimal_readonly();
 values = init_v003_ac2_golden_defaults();
 values.V003_TaskPreviewEnable = 1.0;
 values.FF_MvdcBufferCap = 0.0;
