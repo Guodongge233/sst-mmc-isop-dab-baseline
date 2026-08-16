@@ -1,0 +1,5 @@
+{
+  "case_id": "F2_ac2_fbsm_slew_200kW_full_720uF_fixed_forecast",
+  "failure_class": "FBSM capacitor constraint",
+  "metrics_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/F2_ac2_fbsm_slew_200kW_full_720uF_fixed_forecast/F2_ac2_fbsm_slew_200kW_full_720uF_fixed_forecast_metrics.csv"
+}

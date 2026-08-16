@@ -305,3 +305,60 @@ path other than the one-sided FBSM reserve-charge limit changed. Stage B is
 therefore complete and exactly one `F2` continuous `0–0.9 s` validation is
 authorized with the bit-exact MAT forecast fixture. No parameter search or
 additional control modification is authorized before F2 completes.
+
+## Candidate F2 Full-Run Result
+
+F2 completed one continuous `0–0.9 s` switching run in `46171 s`. It met the
+raw-current objective, but it is rejected under the non-regression contract:
+
+| Quantity | `ac2be24` golden | F2 `200 kW` |
+| --- | ---: | ---: |
+| Raw arm-current peak | `1222.86 A` | `1186.93 A @ 0.613741 s` |
+| Original `0.28–0.32 s` peak | `1182.93 A` | `313.03 A` |
+| LVdc | `797.917–802.124 V` | `798.223–801.649 V` |
+| MVDC | `19.618–20.510 kV` | `19.526–20.562 kV` |
+| FBSM | `997.24–1161.44 V` | `881.18–1262.58 V` |
+| Vpri | `768.37–886.89 V` | `785.35–884.72 V` |
+| DAB primary raw peak | `279.36 A` | `285.685 A` |
+| DAB primary peak limit | `285.220 A` | `285.220 A` |
+
+The current objective is a real improvement, but the FBSM voltage excursion
+is a P1 regression and the DAB peak exceeds its derived module rating by
+`0.465 A`. F2 is therefore not promoted and is not a parent for subsequent
+production work.
+
+### F2 Regression Cause
+
+The candidate governor was intended to limit only positive FBSM reserve
+charging, but its implementation tested only `delta > 0`. When the FBSM
+target was negative and moved upward toward zero, the same test incorrectly
+limited that recovery to `+200 kW`. The negative target therefore remained
+artificially depressed and directly entered both `wFbsmTarget` and the MMC
+energy/current MPC paths.
+
+Exact checkpoint extraction and saved-trace replay show:
+
+```text
+first FBSM low violation   = 0.517395 s
+first FBSM high violation  = 0.530863 s
+late raw-arm peak          = 0.613741 s
+DAB primary-current peak   = 0.642969 s
+FBSM minimum / maximum     = 0.659369 / 0.660602 s
+```
+
+Every late regression event lies within `2 ms` of an exact `+200 kW`
+rate-limited update while the target is negative. Across `0.45–0.70 s`, this
+misclassified negative-recovery limiter is active for `0.160172 s`. The
+original `0.28–0.32 s` positive-reserve event is outside this condition.
+
+At the exact F2 current peak, `iBP = -1186.93 A` and `iBL = -1010.73 A`;
+the B-phase common component is `-1098.83 A`, while the differential
+component is `176.20 A`. The event therefore remains common-energy dominated,
+but it is a new late event produced in the wrongly held negative-target
+region, not the original positive reserve-charge event.
+
+The next independent candidate must again be rebuilt from `ac2be24`. Its
+single mechanism is a sign-domain correction: rate-limit accumulation only
+while the requested FBSM reserve is positive; every negative target and its
+recovery follow the raw task manager. DAB FCS, Vpri balancing, FBSM sorting,
+AC-current MPC, circulating MPC, and startup remain unchanged.

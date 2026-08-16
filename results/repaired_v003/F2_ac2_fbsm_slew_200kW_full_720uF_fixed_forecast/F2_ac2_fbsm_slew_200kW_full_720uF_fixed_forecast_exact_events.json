@@ -1,0 +1,43 @@
+{
+  "schema": "v003_ac2_f2_exact_events_v1",
+  "generated_utc": "2026-08-16T15:20:29.545Z",
+  "source_checkpoint": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/F2_ac2_fbsm_slew_200kW_full_720uF_fixed_forecast/F2_ac2_fbsm_slew_200kW_full_720uF_fixed_forecast_raw_checkpoint.mat",
+  "dynamic_simulation_run": false,
+  "raw_arm_peak_A": 1186.9265104101032,
+  "raw_arm_peak_time_s": 0.613741,
+  "peak_arm": "iBP",
+  "peak_arm_currents_A": [
+    105.41735960570419,
+    -97.122769978590924,
+    -1186.9265104101032,
+    -1010.730643388809,
+    -118.65593067246107,
+    -92.311668332480991
+  ],
+  "peak_common_currents_A": [
+    4.1472948135566341,
+    -1098.828576899456,
+    -105.48379950247103
+  ],
+  "peak_differential_currents_A": [
+    -202.54012958429513,
+    176.19586702129425,
+    26.344262339980077
+  ],
+  "peak_fbsm_target_J": -5944.2313561673982,
+  "peak_fbsm_min_V": 977.96985871317406,
+  "peak_fbsm_max_V": 1197.07554660114,
+  "peak_grid_command_W": 2.525E+6,
+  "peak_grid_true_W": 2.6973440498788161E+6,
+  "original_window_peak_A": 313.02864086585748,
+  "original_window_peak_time_s": 0.319729,
+  "fbsm_min_V": 881.17688140768689,
+  "fbsm_min_time_s": 0.659369,
+  "fbsm_max_V": 1262.5768836353789,
+  "fbsm_max_time_s": 0.660602,
+  "first_fbsm_low_violation_s": 0.51739499999999994,
+  "first_fbsm_high_violation_s": 0.530863,
+  "DAB_primary_peak_A": 285.68494143253497,
+  "DAB_primary_peak_time_s": 0.642969,
+  "DAB_primary_peak_module": 4
+}
