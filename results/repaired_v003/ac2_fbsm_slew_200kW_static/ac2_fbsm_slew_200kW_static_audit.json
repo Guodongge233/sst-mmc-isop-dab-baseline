@@ -1,6 +1,6 @@
 {
   "schema": "v003_ac2_fbsm_slew_200kW_static_audit_v1",
-  "generated_utc": "2026-08-15T21:37:25.601Z",
+  "generated_utc": "2026-08-16T02:09:10.660Z",
   "parent_commit": "ac2be24",
   "rejected_candidate": "F1 250 kW, raw peak 1209.06 A",
   "single_hypothesis": "The isolated 0.304589 s C-phase common-arm peak remains coupled to an active FBSM reserve charge limit.",
@@ -13,7 +13,7 @@
   "unit_test_pass_count": 7,
   "compile": {
     "pass": true,
-    "elapsed_s": 36.3715785,
+    "elapsed_s": 26.71939,
     "model_sha256": "20a3e4454a941b77bc1797b632c3a72ca7c0150d3119191f0ccd49dcf53b2db4",
     "controller_sha256": "747e9a04a3d32ece555e996a4c064b6b270b52df03875bbf0f6fea2339c8d767",
     "chart_text_sha256": "747e9a04a3d32ece555e996a4c064b6b270b52df03875bbf0f6fea2339c8d767",
@@ -37,7 +37,7 @@
     "C1_per_module_F": 0.00072,
     "C2_per_module_F": 0.00072
   },
-  "forecast_fixture_sha256": "2d7d6c64c5215be4766ab88d8631d089e31d5ca31751ea8ed2151708d8214bc3",
+  "forecast_fixture_sha256": "dedfef26974203fb6e506ba719b4dd214c23e995d9c1a141d380918c83d09a3b",
   "short_full_forecast_vectors_identical": true,
   "forecast_sample_count": 112,
   "forecast_last_time_s": 0.9,

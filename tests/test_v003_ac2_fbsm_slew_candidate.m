@@ -99,7 +99,7 @@ testCase.verifyEqual(numel(cfg.forecast.predTime_s),112);
 testCase.verifyEqual(cfg.forecast.predTime_s(1),0.0,'AbsTol',eps);
 testCase.verifyEqual(cfg.forecast.predTime_s(end),0.9,'AbsTol',eps);
 testCase.verifyEqual(cfg.forecastFixtureSha256, ...
-    '2d7d6c64c5215be4766ab88d8631d089e31d5ca31751ea8ed2151708d8214bc3');
+    'dedfef26974203fb6e506ba719b4dd214c23e995d9c1a141d380918c83d09a3b');
 testCase.verifyEqual(limits.Vlv_min_V,792.0,'AbsTol',eps);
 testCase.verifyEqual(limits.Vlv_max_V,808.0,'AbsTol',eps);
 testCase.verifyEqual(limits.raw_current_ignore_time_s,0.0,'AbsTol',eps);

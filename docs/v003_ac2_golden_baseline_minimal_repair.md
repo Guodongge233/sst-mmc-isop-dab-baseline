@@ -256,17 +256,52 @@ reduces the FBSM reserve target at the event by another `1.072 kJ`, from
 `4.623 kJ` to `3.551 kJ`. This establishes direction but does not claim a
 dynamic-current prediction.
 
-The exact F1 full-horizon prediction was exported as `112` explicit samples:
+The exact F1 full-horizon prediction was exported as `112` explicit samples.
+The human-readable CSV and exact binary fixtures are both retained:
 
 ```text
-fixture SHA-256 = 2d7d6c64c5215be4766ab88d8631d089e31d5ca31751ea8ed2151708d8214bc3
-time range       = 0–0.9 s
+CSV SHA-256    = 2d7d6c64c5215be4766ab88d8631d089e31d5ca31751ea8ed2151708d8214bc3
+MAT SHA-256    = dedfef26974203fb6e506ba719b4dd214c23e995d9c1a141d380918c83d09a3b
+time range     = 0–0.9 s
 ```
 
-Candidate B's short and full cases use byte-identical time, power, and sigma
-vectors from that fixture. Static qualification is `7/7` tests plus a passed
-zero-time compile. The candidate controller/chart SHA-256 is
+S2 had already executed from the CSV before the binary fixture was added.
+CSV decimal round-trip therefore means its runtime vector is not bit-exact
+to F1. The maximum differences are only `4.7184e-16 s`, `4.6566e-9 W`, and
+`2.7649e-10 W` in time, power, and sigma. Exhaustive replay over every `1 us`
+query point through `0.341 s` gives identical lookup intervals and a maximum
+interpolated-power difference of `1.4668e-8 W`. Repeating a `4.4 h` switching
+run for this numerical roundoff is not justified. The F2 full run instead
+loads the MAT fixture, which is bit-exact to F1's runtime arrays.
+
+Static qualification is `7/7` tests plus a passed zero-time compile. The
+candidate controller/chart SHA-256 is
 `747e9a04a3d32ece555e996a4c064b6b270b52df03875bbf0f6fea2339c8d767`;
 the candidate model SHA-256 is
 `20a3e4454a941b77bc1797b632c3a72ca7c0150d3119191f0ccd49dcf53b2db4`.
-Only `S2_ac2_fbsm_slew_200kW_0p32s_fixed_forecast` is authorized next.
+
+## Candidate S2 Short-Run Result
+
+The independent `200 kW` candidate completed one continuous `0–0.32 s`
+switching run in `15837 s`, with raw current retained from `t=0`. The isolated
+reserve-charging peak around `0.30 s` is absent; the run-wide maximum is the
+bounded startup event `316.63 A @ 0.054946 s`.
+
+| Quantity | `ac2be24` golden | S2 `200 kW` |
+| --- | ---: | ---: |
+| Raw arm-current peak | `1222.86 A` | `316.63 A` |
+| LVdc | `797.917–802.124 V` | `798.413–801.456 V` |
+| MVDC | `19.618–20.510 kV` | `20.071–20.361 kV` |
+| FBSM | `997.24–1161.44 V` | `1067.35–1109.12 V` |
+| Vpri | `768.37–886.89 V` | `791.57–884.72 V` |
+| Worst 20 ms phase-RMS mismatch | `10.50%` | `9.93%` |
+| Worst 20 ms negative sequence | `6.39%` | `5.60%` |
+| Minimum transient PF | `0.9744` | `0.9751` |
+| Worst current tracking RMS | `0.893 A` | `0.797 A` |
+
+All short-window P0/P1 paths, independent AC power checks, DAB health, and
+the fair four-window AC non-regression checks pass. No production controller
+path other than the one-sided FBSM reserve-charge limit changed. Stage B is
+therefore complete and exactly one `F2` continuous `0–0.9 s` validation is
+authorized with the bit-exact MAT forecast fixture. No parameter search or
+additional control modification is authorized before F2 completes.

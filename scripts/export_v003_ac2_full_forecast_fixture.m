@@ -21,6 +21,19 @@ fixtureFile = fullfile(repoRoot,'configs', ...
     'v003_ac2_full_horizon_forecast.csv');
 writetable(table(time,power,sigma,'VariableNames', ...
     {'time_s','power_W','sigma_W'}),fixtureFile);
+binaryFixtureFile = fullfile(repoRoot,'configs', ...
+    'v003_ac2_full_horizon_forecast.mat');
+predTime_s = reshape(values.FF_PredTime(1:n),1,[]);
+predPower_W = reshape(values.FF_PredPower(1:n),1,[]);
+predSigma_W = reshape(values.FF_PredSigma(1:n),1,[]);
+predN = n;
+predValid = values.FF_PredValid;
+predTimestamp_s = values.FF_PredTimestamp;
+taskCancel = values.FF_TaskCancel;
+taskCancelTime_s = values.FF_TaskCancelTime;
+save(binaryFixtureFile,'predTime_s','predPower_W','predSigma_W', ...
+    'predN','predValid','predTimestamp_s','taskCancel', ...
+    'taskCancelTime_s','-v7');
 
 manifest = struct();
 manifest.schema = 'v003_ac2_full_horizon_forecast_fixture_v1';
@@ -31,7 +44,8 @@ manifest.source_checkpoint = strrep(checkpointFile,'\','/');
 manifest.sample_count = n;
 manifest.first_time_s = time(1);
 manifest.last_time_s = time(end);
-manifest.fixture_sha256 = v003_sha256_file(fixtureFile);
+manifest.csv_fixture_sha256 = v003_sha256_file(fixtureFile);
+manifest.binary_fixture_sha256 = v003_sha256_file(binaryFixtureFile);
 manifest.pred_valid = values.FF_PredValid;
 manifest.pred_timestamp_s = values.FF_PredTimestamp;
 manifest.task_cancel = values.FF_TaskCancel;

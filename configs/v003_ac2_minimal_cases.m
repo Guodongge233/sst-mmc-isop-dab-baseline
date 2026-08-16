@@ -27,21 +27,21 @@ function cfg = base_case()
 trace = full_task_trace();
 repoRoot = fileparts(fileparts(mfilename('fullpath')));
 fixtureFile = fullfile(repoRoot,'configs', ...
-    'v003_ac2_full_horizon_forecast.csv');
+    'v003_ac2_full_horizon_forecast.mat');
 fixtureManifestFile = fullfile(repoRoot,'configs', ...
     'v003_ac2_full_horizon_forecast_manifest.json');
-fixture = readtable(fixtureFile);
+fixture = load(fixtureFile);
 fixtureManifest = jsondecode(fileread(fixtureManifestFile));
 assert(strcmp(v003_sha256_file(fixtureFile), ...
-    fixtureManifest.fixture_sha256), ...
+    fixtureManifest.binary_fixture_sha256), ...
     'V003:Ac2Minimal:ForecastFixtureHash', ...
     'Full-horizon forecast fixture hash mismatch.');
 forecast = trace;
-forecast.predTime_s = reshape(fixture.time_s,1,[]);
-forecast.predPower_W = reshape(fixture.power_W,1,[]);
-forecast.predSigma_W = reshape(fixture.sigma_W,1,[]);
-forecast.predValid = fixtureManifest.pred_valid;
-forecast.predTimestamp_s = fixtureManifest.pred_timestamp_s;
+forecast.predTime_s = fixture.predTime_s;
+forecast.predPower_W = fixture.predPower_W;
+forecast.predSigma_W = fixture.predSigma_W;
+forecast.predValid = fixture.predValid;
+forecast.predTimestamp_s = fixture.predTimestamp_s;
 
 cfg = struct();
 cfg.id = '';
@@ -57,7 +57,7 @@ cfg.finalEnergyWindow_s = 0.02;
 cfg.shortArmTarget_A = 1180.0;
 cfg.C2_F = 720.0e-6;
 cfg.forecastFixtureFile = strrep(fixtureFile,'\','/');
-cfg.forecastFixtureSha256 = fixtureManifest.fixture_sha256;
+cfg.forecastFixtureSha256 = fixtureManifest.binary_fixture_sha256;
 cfg.actual = trace;
 cfg.forecast = forecast;
 end
