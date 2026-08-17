@@ -73,6 +73,36 @@ classdef test_v003_ac2_minimal_case_configuration < matlab.unittest.TestCase
                 'AbsTol',eps);
         end
 
+        function testF5CaseConfiguration(testCase)
+            cfg = v003_ac2_minimal_cases( ...
+                'F5_ac2_energy_trajectory_full_620uF_fixed_forecast');
+            reference = v003_ac2_minimal_cases( ...
+                'F4_ac2_energy_trajectory_full_720uF_fixed_forecast');
+
+            testCase.verifyEqual(cfg.stopTime_s,0.90,'AbsTol',eps);
+            testCase.verifyEqual(cfg.C2_F,620.0e-6,'AbsTol',eps);
+            testCase.verifyEqual(cfg.finalEnergyWindow_s,0.10, ...
+                'AbsTol',eps);
+            testCase.verifyEqual(cfg.candidateVariant,'energy_trajectory');
+            testCase.verifyEqual(cfg.previewEnable,1.0,'AbsTol',eps);
+            testCase.verifyEqual(cfg.parameterOverrides.FF_MvdcBufferCap, ...
+                0.0,'AbsTol',eps);
+            testCase.verifyEqual(cfg.forecastFixtureSha256, ...
+                reference.forecastFixtureSha256);
+            testCase.verifyEqual(cfg.forecast.predTime_s, ...
+                reference.forecast.predTime_s);
+            testCase.verifyEqual(cfg.forecast.predPower_W, ...
+                reference.forecast.predPower_W);
+        end
+
+        function testEnergyDriftFailureUsesActualWindow(testCase)
+            shortFailure = v003_final_energy_drift_failure(0.52,0.50);
+            fullFailure = v003_final_energy_drift_failure(0.90,0.80);
+
+            testCase.verifyEqual(shortFailure,"final 20 ms energy drift");
+            testCase.verifyEqual(fullFailure,"final 100 ms energy drift");
+        end
+
         function testRunnerUsesSharedConfigurationPath(testCase)
             runner = fileread(fullfile(testCase.RepoRoot, ...
                 'scripts','run_v003_ac2_minimal_case.m'));
@@ -81,6 +111,22 @@ classdef test_v003_ac2_minimal_case_configuration < matlab.unittest.TestCase
                 'configure_v003_ac2_minimal_case('),1);
             testCase.verifyEqual(count(runner, ...
                 'manifest.single_mechanism = singleMechanism;'),1);
+        end
+
+        function testReportRunnersUseDynamicWindowText(testCase)
+            minimalRunner = fileread(fullfile(testCase.RepoRoot, ...
+                'scripts','run_v003_ac2_minimal_case.m'));
+            repairedRunner = fileread(fullfile(testCase.RepoRoot, ...
+                'scripts','run_v003_repaired_case.m'));
+
+            testCase.verifyEqual(count(minimalRunner, ...
+                'v003_final_energy_drift_failure('),1);
+            testCase.verifyEqual(count(repairedRunner, ...
+                'v003_final_energy_drift_failure('),1);
+            testCase.verifyFalse(contains(minimalRunner, ...
+                '"final 100 ms energy drift"'));
+            testCase.verifyFalse(contains(repairedRunner, ...
+                '"final 100 ms energy drift"'));
         end
     end
 end

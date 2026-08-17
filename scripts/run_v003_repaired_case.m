@@ -739,7 +739,8 @@ elseif ~metrics.task_vpri_constraint_pass
 elseif ~metrics.task_mvdc_constraint_pass
     metrics.task_failure_class = "MVDC selected-range constraint";
 elseif ~metrics.task_energy_drift_pass
-    metrics.task_failure_class = "final 100 ms energy drift";
+    metrics.task_failure_class = v003_final_energy_drift_failure( ...
+        cfg.stopTime_s,metrics.task_final_window_start_s);
 else
     metrics.task_failure_class = "persistent saturation";
 end
