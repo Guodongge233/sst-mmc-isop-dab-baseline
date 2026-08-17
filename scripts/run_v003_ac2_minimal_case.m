@@ -32,16 +32,8 @@ values = apply_trace(values,caseConfig.actual,caseConfig.forecast, ...
     caseConfig.stopTime_s);
 values = apply_overrides(values,caseConfig.parameterOverrides);
 values.FF_MvdcBufferCap = 0.0;
-
-if isfield(caseConfig,'C2_F')
-    c2 = double(caseConfig.C2_F);
-    assert(isscalar(c2) && isfinite(c2) && c2 > 0.0, ...
-        'V003:Ac2Minimal:InvalidC2', ...
-        'C2_F must be a positive finite scalar.');
-    plant.C2_F = c2;
-    plant.Clv_eq_F = plant.Ndab*c2;
-end
-values.FF_LvCapEstimate = plant.Clv_eq_F;
+[plant,values,singleMechanism] = ...
+    configure_v003_ac2_minimal_case(plant,values,caseConfig);
 
 in = Simulink.SimulationInput(plant.modelName);
 in = set_struct_variables(in,values);
@@ -123,7 +115,7 @@ manifest.generated_utc = char(datetime('now','TimeZone','UTC', ...
     'Format','yyyy-MM-dd''T''HH:mm:ss.SSSXXX'));
 manifest.case_config = caseConfig;
 manifest.parent_commit = 'ac2be24';
-manifest.single_mechanism = 'FBSM reserve positive charge slew limit';
+manifest.single_mechanism = singleMechanism;
 manifest.plant_capacitance = struct('C0_F',plant.C0_F, ...
     'C1_per_module_F',plant.C1_F,'C2_per_module_F',plant.C2_F, ...
     'Clv_equivalent_F',plant.Clv_eq_F, ...
