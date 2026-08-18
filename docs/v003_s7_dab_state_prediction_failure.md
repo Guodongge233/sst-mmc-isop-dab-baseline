@@ -69,7 +69,10 @@ Module 14 then enters the positive-feedback region:
 
 At 0.426869 s, changing module 14 from level 0 to level 1 adds approximately
 `458.7` to the unchanged scalar overcurrent cost, while holding level 0 adds no
-over-limit term. The candidate that could discharge the high C1 voltage is
+over-limit term. Both actions still charge C1 at this instant: level 0 gives
+`Pin-Pout=96.45 kW` and `dV/dt=+123.56 kV/s`; level 1 reduces these to
+`Pin-Pout=34.46 kW` and `dV/dt=+44.15 kV/s`. The necessary
+recovery/increased-extraction action toward a later discharging level is
 therefore rejected.
 
 At 0.426518 s, the existing series-path energy equation gives approximately:
@@ -85,8 +88,9 @@ measured slope   = approximately +92.5 kV/s
 ```
 
 Thus the Vpri model has the correct sign and explicitly predicts that `phi=0`
-charges module 14. The current term nevertheless makes the discharge action
-more expensive. This is the exact algorithmic contradiction.
+charges module 14. The current term nevertheless makes the necessary
+recovery/increased-extraction action toward a later discharging level more
+expensive. This is the exact algorithmic contradiction.
 
 ## Static Root Cause
 
@@ -144,9 +148,14 @@ thermal/SOA study.
 
 ## Decision
 
-- Freeze 620 uF/module as the minimum fully validated baseline across the
-  current voltage, current, energy, and module-health checks.
-- Classify 520 uF/module as an LVdc-only near-pass from S6, not a safe baseline.
+- Among the tested 720/620/520 uF cases, freeze 620 uF/module as the smallest
+  case with a complete 0 to 0.9 s all-constraint PASS. This is not proof of a
+  global physical minimum.
+- Classify 520 uF/module as a voltage-path near-pass, not a fully validated
+  baseline. In S6 the LVdc, MVDC, FBSM, Vpri, AC, and module-health paths
+  remained healthy, but primary current exceeded the engineering screening
+  threshold by 2.572251 A and the 20 ms endpoint cannot establish final energy
+  drift.
 - Stop lower-capacitance switching runs. S7 provides no basis for another
   expensive run.
 - Do not create a follow-on candidate from S7. A future state-aware current
