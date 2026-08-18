@@ -42,6 +42,15 @@ switch char(string(caseId))
         cfg.finalEnergyWindow_s = 0.02;
         cfg.C2_F = 620.0e-6;
         cfg.candidateVariant = 'energy_trajectory';
+    case 'S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast'
+        cfg.id = char(string(caseId));
+        cfg.label = ['ac2 existing MPC energy-trajectory route, 520 uF ' ...
+            'LVdc capacitance, fixed-forecast continuous validation'];
+        cfg.stopTime_s = 0.52;
+        cfg.shortArmTarget_A = 1200.0;
+        cfg.finalEnergyWindow_s = 0.02;
+        cfg.C2_F = 520.0e-6;
+        cfg.candidateVariant = 'energy_trajectory';
     case 'F5_ac2_energy_trajectory_full_620uF_fixed_forecast'
         cfg.id = char(string(caseId));
         cfg.label = ['ac2 existing MPC energy-trajectory route, 620 uF ' ...

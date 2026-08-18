@@ -73,6 +73,39 @@ classdef test_v003_ac2_minimal_case_configuration < matlab.unittest.TestCase
                 'AbsTol',eps);
         end
 
+        function testS6DiffersOnlyByIdentityAndCapacitance(testCase)
+            s5 = v003_ac2_minimal_cases( ...
+                'S5_ac2_energy_trajectory_0p52s_620uF_fixed_forecast');
+            s6 = v003_ac2_minimal_cases( ...
+                'S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast');
+            plant = v003_ac2_energy_trajectory_plant();
+
+            comparableS6 = s6;
+            comparableS6.id = s5.id;
+            comparableS6.label = s5.label;
+            comparableS6.C2_F = s5.C2_F;
+            [configuredPlant,values] = configure_v003_ac2_minimal_case( ...
+                plant,struct(),s6);
+
+            expectedClv = 24.0*520.0e-6;
+            testCase.verifyEqual(comparableS6,s5);
+            testCase.verifyEqual(s6.id, ...
+                'S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast');
+            testCase.verifyEqual(s6.label, ...
+                ['ac2 existing MPC energy-trajectory route, 520 uF ' ...
+                'LVdc capacitance, fixed-forecast continuous validation']);
+            testCase.verifyEqual(s6.stopTime_s,0.52,'AbsTol',eps);
+            testCase.verifyEqual(s6.finalEnergyWindow_s,0.02, ...
+                'AbsTol',eps);
+            testCase.verifyEqual(s6.candidateVariant,'energy_trajectory');
+            testCase.verifyEqual(s6.C2_F,520.0e-6,'AbsTol',eps);
+            testCase.verifyEqual(configuredPlant.Clv_eq_F,expectedClv, ...
+                'AbsTol',eps);
+            testCase.verifyEqual(values.FF_LvCapEstimate,expectedClv, ...
+                'AbsTol',eps);
+            testCase.verifyEqual(expectedClv,12.48e-3,'AbsTol',eps);
+        end
+
         function testF5CaseConfiguration(testCase)
             cfg = v003_ac2_minimal_cases( ...
                 'F5_ac2_energy_trajectory_full_620uF_fixed_forecast');
