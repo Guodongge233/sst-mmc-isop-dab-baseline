@@ -15,6 +15,10 @@ values.FF_LvCapEstimate = plant.Clv_eq_F;
 if strcmp(caseConfig.candidateVariant,'energy_trajectory')
     singleMechanism = ['Route the existing symmetric MPC executable ' ...
         'energy state eHold to reserve allocation and plant output.'];
+elseif strcmp(caseConfig.candidateVariant,'dab_state_prediction')
+    singleMechanism = ['Predict each DAB candidate current from measured ' ...
+        'primary and secondary inductor states through its interleaved ' ...
+        'latch delay and one switching period.'];
 else
     singleMechanism = 'FBSM reserve positive charge slew limit';
 end
