@@ -13,10 +13,6 @@ else
     caseConfig = v003_ac2_minimal_cases(caseInput);
 end
 if isfield(caseConfig,'candidateVariant') && ...
-        strcmp(caseConfig.candidateVariant,'dab_state_prediction')
-    plant = v003_ac2_dab_state_prediction_plant();
-    syncInfo = sync_v003_ac2_minimal_readonly(plant);
-elseif isfield(caseConfig,'candidateVariant') && ...
         strcmp(caseConfig.candidateVariant,'energy_trajectory')
     plant = v003_ac2_energy_trajectory_plant();
     syncInfo = sync_v003_ac2_minimal_readonly(plant);
