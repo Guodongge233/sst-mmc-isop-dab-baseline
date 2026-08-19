@@ -1,0 +1,51 @@
+{
+  "schema": "v003_dab_coupled_checkpoint_fixture_v1",
+  "generated_from_checkpoint_logs_only": true,
+  "dynamic_simulation_run": false,
+  "coupled_propagator_called": false,
+  "sample_interval_s": 1E-6,
+  "turns_ratio_primary_secondary": 1.04125,
+  "gate_to_network_convention": "At a latch timestamp phi_logged is the post-event command while the same-timestamp bridge voltage is the pre-event electrical state. The selected command first appears in the bridge-voltage sample at t+1 us.",
+  "replay_peak_tolerance_primary_A": 0.75,
+  "replay_peak_tolerance_secondary_A": 0.75,
+  "tolerance_basis": "The committed electrical voltage and current logs are sampled at 1 us. Using those measured bridge voltages, the largest coupled-model peak residual across the two fixtures is about 0.51 A; 0.75 A covers the remaining sub-sample switching instant without masking an L/R or turns-ratio error.",
+  "events": [
+    {
+      "fixture_id": "s8_module14_level0",
+      "source_case": "S8_ac2_sps_state_current_0p52s_520uF",
+      "source_checkpoint": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/S8_ac2_sps_state_current_0p52s_520uF/S8_ac2_sps_state_current_0p52s_520uF_raw_checkpoint.mat",
+      "module": 14,
+      "decision_s": 0.42615,
+      "latch_s": 0.426173,
+      "cycle_end_s": 0.426223,
+      "held_level": 1,
+      "selected_level": 0,
+      "boundary_IdcL_A": -247.93536282641708,
+      "boundary_Isec_referred_A": -228.35116513465005,
+      "boundary_Isec_A": -237.77065069645437,
+      "boundary_ImagDab_A": -19.584197656012744,
+      "cycle_Ipk_primary_A": 250.6672538756782,
+      "cycle_Ipk_secondary_A": 240.55657398012994,
+      "max_identity_error_A": 3.8662602008798785E-8
+    },
+    {
+      "fixture_id": "s6_module4_level3",
+      "source_case": "S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast",
+      "source_checkpoint": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast/S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast_raw_checkpoint.mat",
+      "module": 4,
+      "decision_s": 0.4567,
+      "latch_s": 0.456744,
+      "cycle_end_s": 0.456794,
+      "held_level": 2,
+      "selected_level": 3,
+      "boundary_IdcL_A": -130.3171847365752,
+      "boundary_Isec_referred_A": -113.16710209678186,
+      "boundary_Isec_A": -117.83524505827411,
+      "boundary_ImagDab_A": -17.150082624431569,
+      "cycle_Ipk_primary_A": 287.79179318606441,
+      "cycle_Ipk_secondary_A": 285.17645936014884,
+      "max_identity_error_A": 5.7847845624792171E-8
+    }
+  ],
+  "csv": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/tests/fixtures/v003_dab_coupled_checkpoint_fixture.csv"
+}

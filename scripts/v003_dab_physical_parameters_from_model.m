@@ -47,13 +47,14 @@ Rsecondary = numeric_mask_value(get_param(sst,'TR2'));
 Lprimary = numeric_mask_value(get_param(sst,'TL1'));
 Lsecondary = numeric_mask_value(get_param(sst,'TL2'));
 Lmagnetizing = numeric_mask_value(get_param(sst,'TML'));
+Rmagnetizing = numeric_mask_value(get_param(sst,'TMR'));
 moduleRated = numeric_mask_value(get_param(sst,'TPn'));
 C1 = numeric_mask_value(get_param(sst,'C1'));
 C2 = numeric_mask_value(get_param(sst,'C2'));
 n = VprimaryRated/VsecondaryRated;
 
 parameters = struct();
-parameters.schema = 'v003_dab_physical_parameters_get_param_v1';
+parameters.schema = 'v003_dab_physical_parameters_get_param_v2';
 parameters.model_file = normalize_path(modelFile);
 parameters.model_name = modelName;
 parameters.sst_path = sst;
@@ -68,6 +69,8 @@ parameters.n_primary_secondary = n;
 parameters.L_external_H = Lexternal;
 parameters.L_primary_leakage_H = Lprimary;
 parameters.L_secondary_leakage_H = Lsecondary;
+parameters.L_primary_series_H = Lexternal+Lprimary;
+parameters.L_secondary_referred_H = n^2*Lsecondary;
 parameters.L_primary_referred_H = Lexternal+Lprimary+n^2*Lsecondary;
 parameters.R_primary_winding_Ohm = Rprimary;
 parameters.R_secondary_winding_Ohm = Rsecondary;
@@ -77,6 +80,7 @@ parameters.R_secondary_referred_Ohm = n^2*(Rsecondary+2.0*ron(1));
 parameters.R_primary_referred_Ohm = parameters.R_primary_path_Ohm+ ...
     parameters.R_secondary_referred_Ohm;
 parameters.L_magnetizing_H = Lmagnetizing;
+parameters.R_magnetizing_Ohm = Rmagnetizing;
 parameters.primary_rated_V = VprimaryRated;
 parameters.secondary_rated_V = VsecondaryRated;
 parameters.module_rated_VA = moduleRated;
@@ -89,17 +93,28 @@ parameters.C2_model_default_per_module_F = C2;
 parameters.external_branch_type = externalBranchType;
 parameters.external_inductance_expression = externalInductanceExpression;
 parameters.transformer_units = get_param(transformer,'UNITS');
+operatingVoltageBound = 1.30*VprimaryRated;
+parameters.Rm_parallel_omitted = true;
+parameters.Rm_voltage_bound_V = operatingVoltageBound;
+parameters.Rm_identity_error_upper_A = operatingVoltageBound/Rmagnetizing;
+parameters.Rm_loss_upper_W = operatingVoltageBound^2/Rmagnetizing;
+coupled = v003_dab_coupled_matrices(parameters);
+parameters.coupled_state_definition = coupled.state_definition;
+parameters.coupled_equation = coupled.equation;
+parameters.coupled_M_H = coupled.M_H;
+parameters.coupled_A_per_s = coupled.A_per_s;
+parameters.coupled_B_A_per_Vs = coupled.B_A_per_Vs;
 parameters.get_param_evidence = parameter_evidence(sst,externalBranch, ...
     transformer,switches{1});
 clear cleanup
 end
 
 function evidence = parameter_evidence(sst,externalBranch,transformer,switchBlock)
-block = [repmat(string(sst),11,1); string(externalBranch); ...
+block = [repmat(string(sst),12,1); string(externalBranch); ...
     string(externalBranch); repmat(string(transformer),5,1); ...
     string(switchBlock)];
 parameter = ["L1";"Tf";"TV1";"TR1";"TL1";"TV2";"TR2";"TL2"; ...
-    "TML";"TPn";"C1";"BranchType";"Inductance";"UNITS"; ...
+    "TML";"TMR";"TPn";"C1";"BranchType";"Inductance";"UNITS"; ...
     "winding1";"winding2";"RmLm";"NominalPower";"Ron"];
 rawValue = strings(numel(parameter),1);
 for index = 1:numel(parameter)

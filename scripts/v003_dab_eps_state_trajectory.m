@@ -1,30 +1,25 @@
 function result = v003_dab_eps_state_trajectory(initial,candidate,parameters)
-%V003_DAB_EPS_STATE_TRAJECTORY Offline state-aware SPS/EPS propagation.
-% The forced reduced-order state is the measured primary transfer current.
-% The transformer identity
-%
-%   Imag = IdcL - Isec/n
-%
-% supplies one residual state; Isec is reconstructed from IdcL and Imag and
-% is never propagated as a second independently forced leakage state.
+%V003_DAB_EPS_STATE_TRAJECTORY Coupled checkpoint-state SPS/EPS trajectory.
+% State x=[IdcL; Isec/n] follows the physical transformer T-equivalent.
 
 initial = validate_initial(initial,parameters);
 [phiLevel,deltaLevel] = validate_candidate(candidate);
-cycleCount = numel(phiLevel);
-
-state = struct('i_primary_A',initial.i_primary_A, ...
-    'i_magnetizing_A',initial.i_magnetizing_A, ...
+matrices = v003_dab_coupled_matrices(parameters);
+n = parameters.n_primary_secondary;
+identityInitial = initial.i_primary_A-initial.i_secondary_A/n- ...
+    initial.i_magnetizing_A;
+state = struct('x_A',[initial.i_primary_A;initial.i_secondary_A/n], ...
     'v_primary_V',initial.v_primary_V);
-identityInitial = initial.i_primary_A-initial.i_secondary_A/ ...
-    parameters.n_primary_secondary-initial.i_magnetizing_A;
+[state,boundary,prefix] = propagate_to_boundary( ...
+    state,initial,parameters,matrices);
 
-[state,boundary,prefix] = propagate_to_boundary(state,initial,parameters);
+cycleCount = numel(phiLevel);
 cycleRows = repmat(empty_cycle_row(),cycleCount,1);
 firstEdges = struct();
 for cycleIndex = 1:cycleCount
     [state,cycle,edges] = propagate_cycle(state,initial.v_lv_V, ...
         initial.input_power_W,phiLevel(cycleIndex), ...
-        deltaLevel(cycleIndex),initial.C1_F,parameters);
+        deltaLevel(cycleIndex),initial.C1_F,parameters,matrices);
     cycle.cycle_index = cycleIndex;
     cycleRows(cycleIndex) = cycle;
     if cycleIndex == 1
@@ -35,14 +30,17 @@ end
 result = struct();
 result.initial_identity_error_A = identityInitial;
 result.identity_equation = 'ImagDab = IdcL - Isec/n';
-result.secondary_mapping = 'Isec = n*(IdcL-ImagDab)';
-result.reduced_state_equation = ...
-    'di_p/dt=(Vp*sp-n*Vlv*ss-R*i_p)/L; i_m,next=a*i_m';
+result.state_definition = 'x=[IdcL; Isec/n]';
+result.coupled_equation = matrices.equation;
 result.prefix = prefix;
 result.boundary = boundary;
 result.cycles = struct2table(cycleRows);
 result.first_cycle_edges = firstEdges;
-result.final_state = state;
+result.final_state = struct('i_primary_A',state.x_A(1), ...
+    'i_secondary_referred_A',state.x_A(2), ...
+    'i_secondary_A',n*state.x_A(2), ...
+    'i_magnetizing_A',state.x_A(1)-state.x_A(2), ...
+    'v_primary_V',state.v_primary_V);
 result.max_primary_peak_A = max(result.cycles.Ipk_primary_A);
 result.max_secondary_peak_A = max(result.cycles.Ipk_secondary_A);
 result.primary_peak_pass = result.max_primary_peak_A <= ...
@@ -64,6 +62,9 @@ if ~isfield(initial,'C1_F')
 end
 if ~isfield(initial,'at_cycle_boundary')
     initial.at_cycle_boundary = false;
+end
+if ~isfield(initial,'boundary_source')
+    initial.boundary_source = 'propagated_from_decision';
 end
 validateattributes(initial.module_index,{'numeric'}, ...
     {'scalar','integer','positive','<=',initial.module_count});
@@ -92,8 +93,8 @@ assert(all(deltaLevel == round(deltaLevel)) && ...
     'Realizable symmetric delta levels are 0,2,...,24.');
 end
 
-function [state,boundary,prefix] = ...
-    propagate_to_boundary(state,initial,parameters)
+function [state,boundary,prefix] = propagate_to_boundary( ...
+    state,initial,parameters,matrices)
 sampleCount = parameters.samples_per_period;
 if initial.at_cycle_boundary
     steps = 0;
@@ -104,92 +105,76 @@ else
     carrierOffset = round((initial.module_index-1)*sampleCount/ ...
         initial.module_count);
     localSlot = sampleIndex+carrierOffset;
-    slotInCycle = mod(localSlot,sampleCount);
-    if slotInCycle == 0
-        steps = 0;
-    else
-        steps = sampleCount-slotInCycle;
-    end
+    steps = mod(-localSlot,sampleCount);
 end
 
-primaryPeak = abs(state.i_primary_A);
-secondaryPeak = abs(secondary_current(state,parameters));
+n = parameters.n_primary_secondary;
+primaryPeak = abs(state.x_A(1));
+secondaryPeak = n*abs(state.x_A(2));
 for step = 0:(steps-1)
     slot = localSlot+step;
     primaryState = square_bridge_state(slot,sampleCount);
     secondaryState = square_bridge_state( ...
         slot-initial.phi_active_level,sampleCount);
-    [state,segment] = propagate_segment(state,primaryState, ...
-        secondaryState,initial.v_lv_V,parameters);
-    primaryPeak = max(primaryPeak,abs(state.i_primary_A));
-    secondaryPeak = max(secondaryPeak, ...
-        abs(secondary_current(state,parameters)));
+    [state.x_A,~] = v003_dab_coupled_segment(state.x_A, ...
+        state.v_primary_V,initial.v_lv_V,primaryState,secondaryState, ...
+        parameters,matrices);
+    primaryPeak = max(primaryPeak,abs(state.x_A(1)));
+    secondaryPeak = max(secondaryPeak,n*abs(state.x_A(2)));
 end
 
-boundary = struct();
-boundary.primary_A = state.i_primary_A;
-boundary.magnetizing_residual_A = state.i_magnetizing_A;
-boundary.secondary_referred_A = state.i_primary_A- ...
-    state.i_magnetizing_A;
-boundary.secondary_A = parameters.n_primary_secondary* ...
-    boundary.secondary_referred_A;
-boundary.identity_error_A = boundary.primary_A- ...
-    boundary.secondary_A/parameters.n_primary_secondary- ...
-    boundary.magnetizing_residual_A;
+boundary = state_to_boundary(state,parameters);
 prefix = struct('steps',steps,'delay_s',steps*parameters.time_step_s, ...
     'local_slot_at_decision',mod(localSlot,sampleCount), ...
+    'boundary_source',initial.boundary_source, ...
     'Ipk_primary_A',primaryPeak,'Ipk_secondary_A',secondaryPeak);
-if steps == 0
-    prefix.last_segment = struct();
-else
-    prefix.last_segment = segment;
-end
 end
 
 function [state,cycle,edges] = propagate_cycle( ...
-    state,vLv,inputPower,phiLevel,deltaLevel,C1,parameters)
+    state,vLv,inputPower,phiLevel,deltaLevel,C1,parameters,matrices)
 sampleCount = parameters.samples_per_period;
 period = sampleCount*parameters.time_step_s;
+n = parameters.n_primary_secondary;
 vPrimary = state.v_primary_V;
 primaryEdge = zeros(sampleCount+1,1);
-secondaryEdge = zeros(sampleCount+1,1);
-magnetizingEdge = zeros(sampleCount+1,1);
-primaryEdge(1) = state.i_primary_A;
-secondaryEdge(1) = secondary_current(state,parameters);
-magnetizingEdge(1) = state.i_magnetizing_A;
-primarySquaredIntegral = 0.0;
-secondarySquaredIntegral = 0.0;
+secondaryReferredEdge = zeros(sampleCount+1,1);
+primaryEdge(1) = state.x_A(1);
+secondaryReferredEdge(1) = state.x_A(2);
+primarySquared = 0.0;
+secondaryReferredSquared = 0.0;
 primaryEnergy = 0.0;
 secondaryEnergy = 0.0;
+magneticStart = 0.5*state.x_A.'*matrices.M_H*state.x_A;
 for slot = 0:(sampleCount-1)
     primaryState = eps_primary_state(slot,deltaLevel,sampleCount);
     secondaryState = square_bridge_state(slot-phiLevel,sampleCount);
-    [state,segment] = propagate_segment(state,primaryState, ...
-        secondaryState,vLv,parameters);
-    primarySquaredIntegral = primarySquaredIntegral+ ...
+    [state.x_A,segment] = v003_dab_coupled_segment(state.x_A, ...
+        vPrimary,vLv,primaryState,secondaryState,parameters,matrices);
+    primarySquared = primarySquared+ ...
         segment.primary_squared_integral_A2s;
-    secondarySquaredIntegral = secondarySquaredIntegral+ ...
-        segment.secondary_squared_integral_A2s;
+    secondaryReferredSquared = secondaryReferredSquared+ ...
+        segment.secondary_referred_squared_integral_A2s;
     primaryEnergy = primaryEnergy+vPrimary*primaryState* ...
         segment.primary_integral_As;
     secondaryEnergy = secondaryEnergy+vLv*secondaryState* ...
         segment.secondary_integral_As;
-    primaryEdge(slot+2) = state.i_primary_A;
-    secondaryEdge(slot+2) = secondary_current(state,parameters);
-    magnetizingEdge(slot+2) = state.i_magnetizing_A;
+    primaryEdge(slot+2) = state.x_A(1);
+    secondaryReferredEdge(slot+2) = state.x_A(2);
 end
 
 Pprimary = primaryEnergy/period;
 Psecondary = secondaryEnergy/period;
-IrmsPrimary = sqrt(max(primarySquaredIntegral/period,0.0));
-IrmsSecondary = sqrt(max(secondarySquaredIntegral/period,0.0));
-conductionLoss = parameters.R_primary_path_Ohm*IrmsPrimary^2+ ...
-    parameters.R_secondary_referred_Ohm* ...
-    (IrmsSecondary/parameters.n_primary_secondary)^2;
+IrmsPrimary = sqrt(max(primarySquared/period,0.0));
+IrmsSecondaryReferred = sqrt(max(secondaryReferredSquared/period,0.0));
+IrmsSecondary = n*IrmsSecondaryReferred;
+conductionLoss = matrices.R_primary_series_Ohm*IrmsPrimary^2+ ...
+    matrices.R_secondary_referred_Ohm*IrmsSecondaryReferred^2;
+magneticEnd = 0.5*state.x_A.'*matrices.M_H*state.x_A;
 dVdt = (inputPower-Pprimary)/(C1*max(abs(vPrimary),10.0));
 storedEnergy = max(0.5*C1*vPrimary^2+period*(inputPower-Pprimary),0.0);
 state.v_primary_V = sqrt(2.0*storedEnergy/C1);
 
+secondaryEdge = n*secondaryReferredEdge;
 cycle = empty_cycle_row();
 cycle.phi_level = phiLevel;
 cycle.delta_level = deltaLevel;
@@ -203,61 +188,36 @@ cycle.Pinput_W = inputPower;
 cycle.Pprimary_W = Pprimary;
 cycle.Psecondary_W = Psecondary;
 cycle.Pconduction_loss_W = conductionLoss;
-cycle.Pbridge_difference_W = Pprimary-Psecondary;
+cycle.magnetic_energy_change_J = magneticEnd-magneticStart;
+cycle.power_balance_error_W = Pprimary-Psecondary-conductionLoss- ...
+    cycle.magnetic_energy_change_J/period;
 cycle.dVpri_dt_V_per_s = dVdt;
 cycle.Ipk_primary_A = max(abs(primaryEdge));
 cycle.Irms_primary_A = IrmsPrimary;
 cycle.Ipk_secondary_A = max(abs(secondaryEdge));
 cycle.Irms_secondary_A = IrmsSecondary;
 cycle.end_primary_A = primaryEdge(end);
+cycle.end_secondary_referred_A = secondaryReferredEdge(end);
 cycle.end_secondary_A = secondaryEdge(end);
-cycle.end_magnetizing_residual_A = magnetizingEdge(end);
-cycle.identity_error_A = primaryEdge(end)- ...
-    secondaryEdge(end)/parameters.n_primary_secondary- ...
-    magnetizingEdge(end);
+cycle.end_magnetizing_A = primaryEdge(end)-secondaryReferredEdge(end);
+cycle.identity_error_A = 0.0;
 cycle.primary_peak_pass = cycle.Ipk_primary_A <= ...
     parameters.primary_peak_screen_A;
 cycle.secondary_peak_pass = cycle.Ipk_secondary_A <= ...
     parameters.secondary_peak_screen_A;
-edges = struct('primary_A',primaryEdge,'secondary_A',secondaryEdge, ...
-    'magnetizing_residual_A',magnetizingEdge);
+edges = struct('primary_A',primaryEdge, ...
+    'secondary_referred_A',secondaryReferredEdge, ...
+    'secondary_A',secondaryEdge, ...
+    'magnetizing_A',primaryEdge-secondaryReferredEdge);
 end
 
-function [state,segment] = propagate_segment( ...
-    state,primaryBridgeState,secondaryBridgeState,vLv,parameters)
-R = parameters.R_primary_referred_Ohm;
-L = parameters.L_primary_referred_H;
-dt = parameters.time_step_s;
-rate = R/L;
-decay = exp(-rate*dt);
-voltage = state.v_primary_V*primaryBridgeState- ...
-    parameters.n_primary_secondary*vLv*secondaryBridgeState;
-equilibrium = voltage/R;
-primaryTransient = state.i_primary_A-equilibrium;
-secondaryTransient = primaryTransient-state.i_magnetizing_A;
-
-segment.primary_integral_As = equilibrium*dt+ ...
-    primaryTransient*(1.0-decay)/rate;
-secondaryReferredIntegral = equilibrium*dt+ ...
-    secondaryTransient*(1.0-decay)/rate;
-segment.secondary_integral_As = parameters.n_primary_secondary* ...
-    secondaryReferredIntegral;
-segment.primary_squared_integral_A2s = equilibrium^2*dt+ ...
-    2.0*equilibrium*primaryTransient*(1.0-decay)/rate+ ...
-    primaryTransient^2*(1.0-decay^2)/(2.0*rate);
-secondaryReferredSquared = equilibrium^2*dt+ ...
-    2.0*equilibrium*secondaryTransient*(1.0-decay)/rate+ ...
-    secondaryTransient^2*(1.0-decay^2)/(2.0*rate);
-segment.secondary_squared_integral_A2s = ...
-    parameters.n_primary_secondary^2*secondaryReferredSquared;
-
-state.i_primary_A = equilibrium+primaryTransient*decay;
-state.i_magnetizing_A = state.i_magnetizing_A*decay;
-end
-
-function current = secondary_current(state,parameters)
-current = parameters.n_primary_secondary* ...
-    (state.i_primary_A-state.i_magnetizing_A);
+function boundary = state_to_boundary(state,parameters)
+n = parameters.n_primary_secondary;
+boundary = struct('primary_A',state.x_A(1), ...
+    'secondary_referred_A',state.x_A(2), ...
+    'secondary_A',n*state.x_A(2), ...
+    'magnetizing_A',state.x_A(1)-state.x_A(2), ...
+    'identity_error_A',0.0);
 end
 
 function state = square_bridge_state(slot,sampleCount)
@@ -284,10 +244,11 @@ row = struct('cycle_index',0,'phi_level',0,'delta_level',0, ...
     'phi_rad',0.0,'delta_rad',0.0,'Vpri_start_V',0.0, ...
     'Vpri_end_V',0.0,'Pinput_W',0.0,'Pprimary_W',0.0, ...
     'Psecondary_W',0.0,'Pconduction_loss_W',0.0, ...
-    'Pbridge_difference_W',0.0,'dVpri_dt_V_per_s',0.0, ...
-    'Ipk_primary_A',0.0,'Irms_primary_A',0.0, ...
-    'Ipk_secondary_A',0.0,'Irms_secondary_A',0.0, ...
-    'end_primary_A',0.0,'end_secondary_A',0.0, ...
-    'end_magnetizing_residual_A',0.0,'identity_error_A',0.0, ...
+    'magnetic_energy_change_J',0.0,'power_balance_error_W',0.0, ...
+    'dVpri_dt_V_per_s',0.0,'Ipk_primary_A',0.0, ...
+    'Irms_primary_A',0.0,'Ipk_secondary_A',0.0, ...
+    'Irms_secondary_A',0.0,'end_primary_A',0.0, ...
+    'end_secondary_referred_A',0.0,'end_secondary_A',0.0, ...
+    'end_magnetizing_A',0.0,'identity_error_A',0.0, ...
     'primary_peak_pass',false,'secondary_peak_pass',false);
 end

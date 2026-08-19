@@ -1,5 +1,5 @@
 {
-  "schema": "v003_dab_physical_parameters_get_param_v1",
+  "schema": "v003_dab_physical_parameters_get_param_v2",
   "model_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/models/TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc.slx",
   "model_name": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc",
   "sst_path": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
@@ -23,6 +23,8 @@
   "L_external_H": 2.5E-6,
   "L_primary_leakage_H": 5.3E-6,
   "L_secondary_leakage_H": 5E-6,
+  "L_primary_series_H": 7.8E-6,
+  "L_secondary_referred_H": 5.4210078125000012E-6,
   "L_primary_referred_H": 1.32210078125E-5,
   "R_primary_winding_Ohm": 0.005,
   "R_secondary_winding_Ohm": 0.0048,
@@ -31,6 +33,7 @@
   "R_secondary_referred_Ohm": 0.0073725706250000007,
   "R_primary_referred_Ohm": 0.014372570625,
   "L_magnetizing_H": 0.0005,
+  "R_magnetizing_Ohm": 1.0E+9,
   "primary_rated_V": 833,
   "secondary_rated_V": 800,
   "module_rated_VA": 140000,
@@ -41,6 +44,42 @@
   "external_branch_type": "L",
   "external_inductance_expression": "L1",
   "transformer_units": "SI",
+  "Rm_parallel_omitted": true,
+  "Rm_voltage_bound_V": 1082.9,
+  "Rm_identity_error_upper_A": 1.0829E-6,
+  "Rm_loss_upper_W": 0.0011726724100000001,
+  "coupled_state_definition": "x=[IdcL; Isec/n]",
+  "coupled_equation": "M*dx/dt=-R*x+diag([1,-1])*u",
+  "coupled_M_H": [
+    [
+      0.0005078,
+      -0.0005
+    ],
+    [
+      -0.0005,
+      0.0005054210078125
+    ]
+  ],
+  "coupled_A_per_s": [
+    [
+      -531.79917629977035,
+      -554.09633397314838
+    ],
+    [
+      -526.09524345004672,
+      -562.74023678312949
+    ]
+  ],
+  "coupled_B_A_per_Vs": [
+    [
+      75971.3108999672,
+      -75156.463350006685
+    ],
+    [
+      75156.463350006685,
+      -76328.904178266777
+    ]
+  ],
   "get_param_evidence": [
     {
       "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
@@ -86,6 +125,11 @@
       "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
       "parameter": "TML",
       "rawValue": "0.5e-3"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "TMR",
+      "rawValue": "1e9"
     },
     {
       "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",

@@ -17,10 +17,8 @@ sampleCount = parameters.samples_per_period;
 theta = 2.0*pi*((0:sampleCount-1).'+0.5)/double(sampleCount);
 primaryState = symmetric_primary_state(theta,delta_rad);
 secondaryState = square_state(theta-phi_rad);
-cycle = v003_dab_rl_periodic_cycle(primaryState,secondaryState, ...
-    abs(vPrimary),parameters.n_primary_secondary*abs(vLv), ...
-    parameters.L_primary_referred_H,parameters.R_primary_referred_Ohm, ...
-    parameters.time_step_s);
+cycle = v003_dab_coupled_periodic_cycle(primaryState,secondaryState, ...
+    abs(vPrimary),abs(vLv),parameters);
 
 result = cycle;
 result.modulation = 'symmetric_primary_eps';
@@ -29,10 +27,6 @@ result.delta_rad = delta_rad;
 result.delta_level = deltaLevel;
 result.primary_zero_volt_seconds = sum(primaryState);
 result.secondary_zero_volt_seconds = sum(secondaryState);
-result.Ipk_secondary_A = parameters.n_primary_secondary* ...
-    result.Ipk_primary_A;
-result.Irms_secondary_A = parameters.n_primary_secondary* ...
-    result.Irms_primary_A;
 end
 
 function state = symmetric_primary_state(theta,delta)
