@@ -1,0 +1,57 @@
+{
+  "schema": "v003_s8_failure_rootcause_v1",
+  "case_id": "S8_ac2_sps_state_current_0p52s_520uF",
+  "dynamic_simulation_run_this_analysis": false,
+  "source_checkpoint": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/S8_ac2_sps_state_current_0p52s_520uF/S8_ac2_sps_state_current_0p52s_520uF_raw_checkpoint.mat",
+  "candidate_evidence_csv": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/S8_ac2_sps_state_current_0p52s_520uF/S8_failure_module14_candidates.csv",
+  "module14_lock_start_s": 0.42617299999999997,
+  "module14_lock_end_s": 0.52,
+  "module14_vpri_hard_high_crossing_s": 0.426484,
+  "module14_vpri_max_V": 8826.8289074481836,
+  "module14_vpri_max_time_s": 0.51928699999999994,
+  "module18_vpri_min_V": -1.8911317915109596,
+  "module18_vpri_min_time_s": 0.519566,
+  "primary_limit_A": 285.21954199121245,
+  "secondary_limit_A": 296.98484809834991,
+  "events": [
+    {
+      "decision_time_s": 0.4261,
+      "selected_module": 14,
+      "selected_action": "increase",
+      "selected_level": 1,
+      "selected_phi_rad": 0.12566370614359174,
+      "latch_time_s": 0.426123,
+      "observed_phi_at_latch_rad": 0.12566370614359174,
+      "actual_next_cycle_primary_peak_A": 264.99156484385037,
+      "actual_next_cycle_secondary_peak_A": 252.94014369833957,
+      "actual_next_cycle_Vpri_slope_V_per_s": 39498.450601477089
+    },
+    {
+      "decision_time_s": 0.42615,
+      "selected_module": 14,
+      "selected_action": "decrease",
+      "selected_level": 0,
+      "selected_phi_rad": 0,
+      "latch_time_s": 0.42617299999999997,
+      "observed_phi_at_latch_rad": 0,
+      "actual_next_cycle_primary_peak_A": 250.6672538756782,
+      "actual_next_cycle_secondary_peak_A": 240.55657398012994,
+      "actual_next_cycle_Vpri_slope_V_per_s": 117596.37319103604
+    }
+  ],
+  "s6_s8_phi_comparison": {
+    "first_global_divergence_time_s": 0.08081,
+    "first_global_divergence_module": 1,
+    "s6_phi_rad_at_first_global": 0,
+    "s8_phi_rad_at_first_global": 0.125663706143592,
+    "first_module14_divergence_time_s": 0.169235,
+    "s6_phi14_rad_at_first_module14": 0,
+    "s8_phi14_rad_at_first_module14": 0.125663706143592,
+    "critical_compare_time_s": 0.426173,
+    "s6_phi14_rad_at_critical": 0.251327412287183,
+    "s8_phi14_rad_at_critical": 0.125663706143592,
+    "s6_Vpri14_V_at_critical": 862.646539571632,
+    "s8_Vpri14_V_at_critical": 1035.63662398354
+  },
+  "root_cause": "At 0.42615 s the state envelope rejects level 1 although the preceding executed level-1 cycle stayed below both screening limits; level 1, however, still charges C1 because Pin exceeds Pmodule. Level 2 is the only candidate that reverses dVpri/dt, and its steady SPS estimate already exceeds both current limits. Thus no SPS candidate is both a recovery action and current-feasible at this state. Feasible-first selects level 0 ahead of the lower original-cost level 1, removes all extraction, and makes the infeasible recovery region self-reinforcing."
+}
