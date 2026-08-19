@@ -191,11 +191,10 @@ pDabVoltagePred = VlvRef;
 pDabCostMean = 0.0;
 pDabShortPreview = 0.0;
 pDabBaseLoad = pLoadMeasured;
-s8CandidateDebug = zeros(1,24);
 [DABPWM1,DABPWM2,DABPWM3,DABPWM4,pDabTotalRef,pDabModel,phiMin,phiMaxNow,phiSatRatio,pCmdSatRatio,dabEnabled,pDabVoltagePred,pDabCostMean, ...
     phiHoldDbg,dabControlTime,lvFilterState,lvFilterTime, ...
     pDabMeasuredFilt,pDabSecondaryMeasuredFilt,pDabModelError, ...
-    phiLatchFraction,s8CandidateDebug] = ...
+    phiLatchFraction] = ...
     dab_lv_voltage_fcs_mpc(tAbs,vpri,vlv,iDabPrimary,iDabSecondary, ...
     iDabPrimaryDc,iDabSecondaryDc,ILoad, ...
     DabCarrierStartTime,DabStartTime,DabRampTime, ...
@@ -625,32 +624,6 @@ DBG(253) = circMpcCost;
 DBG(254) = circVoltageMargin;
 DBG(255) = pMmcLossEstimate;
 DBG(256) = 7.0; % direct absolute six-arm energy FCS marker
-% Isolated S8 candidate hold. These diagnostics replace duplicated or
-% non-gating channels only in the S8 model; PWM and plant outputs are intact.
-DBG(20) = s8CandidateDebug(1);  % changed module
-DBG(24) = s8CandidateDebug(2);  % action: -1/0/+1
-DBG(25) = s8CandidateDebug(3);  % current level
-DBG(26) = s8CandidateDebug(4);  % candidate level
-DBG(27) = s8CandidateDebug(5);  % primary steady peak
-DBG(28) = s8CandidateDebug(6);  % primary state peak
-DBG(29) = s8CandidateDebug(7);  % primary fused peak
-DBG(30) = s8CandidateDebug(8);  % primary state RMS
-DBG(31) = s8CandidateDebug(9);  % secondary steady peak
-DBG(32) = s8CandidateDebug(10); % secondary state peak
-DBG(33) = s8CandidateDebug(11); % secondary fused peak
-DBG(38) = s8CandidateDebug(12); % secondary state RMS
-DBG(40) = s8CandidateDebug(13); % current feasible
-DBG(41) = s8CandidateDebug(14); % normalized current violation
-DBG(42) = s8CandidateDebug(15); % LVdc voltage cost
-DBG(43) = s8CandidateDebug(16); % power mismatch cost
-DBG(44) = s8CandidateDebug(17); % move cost
-DBG(46) = s8CandidateDebug(18); % total-power over-limit cost
-DBG(50) = s8CandidateDebug(19); % Vpri cost
-DBG(59) = s8CandidateDebug(20); % Vpri balance cost
-DBG(60) = s8CandidateDebug(21); % primary current-center cost
-DBG(61) = s8CandidateDebug(22); % secondary current-center cost
-DBG(62) = s8CandidateDebug(23); % current hard-over cost
-DBG(63) = s8CandidateDebug(24); % total candidate cost
 end
 
 function y = dot_vec(a,b,n)
@@ -735,7 +708,7 @@ end
 function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow, ...
     phiSatRatio,pCmdSatRatio,enabled,vPredBest,costBest,phiHoldDbg, ...
     tControlLastDbg,lvFilterState,lvFilterTime,pMeasuredDbg, ...
-    pMeasuredSecDbg,modelErrorDbg,phiLatchFraction,candidateDebug] = ...
+    pMeasuredSecDbg,modelErrorDbg,phiLatchFraction] = ...
     dab_lv_voltage_fcs_mpc(t,vpri,vlv,iL,iSec,iPriDc,iSecDc, ...
     ILoad,tCarrierStart,tPowerStart, ...
     tRamp,fs,Lsigma,nps,VlvRef,PmaxTotal,Kbal,pBalLim,phiLim, ...
@@ -745,7 +718,7 @@ function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow, ...
 persistent phiNext phiActive carrierCycleLast carrierGateEnabled ...
     pMeasuredPriFilt pMeasuredSecFilt pPriAccum pSecAccum ...
     pPriRawLast pSecRawLast tCycleStart powerCycleLast ...
-    tControlLast tPowerLast candidateDebugHold initialized
+    tControlLast tPowerLast initialized
 N = numel(vpri);
 gateTimeStep = powerStep;
 samplesPerPeriod = max(round(1.0/(fs*gateTimeStep)),4.0);
@@ -764,7 +737,6 @@ if isempty(initialized)
     powerCycleLast = floor(floor(t/gateTimeStep+0.25)/samplesPerPeriod);
     tControlLast = t-Ts;
     tPowerLast = t;
-    candidateDebugHold = zeros(1,24);
     initialized = 1.0;
 elseif t < 1.0e-12 || t < tPowerLast
     phiNext = zeros(1,24);
@@ -781,7 +753,6 @@ elseif t < 1.0e-12 || t < tPowerLast
     powerCycleLast = floor(floor(t/gateTimeStep+0.25)/samplesPerPeriod);
     tControlLast = t-Ts;
     tPowerLast = t;
-    candidateDebugHold = zeros(1,24);
 end
 
 g1 = zeros(1,N); g2 = zeros(1,N);
@@ -798,7 +769,6 @@ pMeasuredDbg = pMeasuredPriFilt;
 pMeasuredSecDbg = pMeasuredSecFilt;
 modelErrorDbg = 0.0;
 phiLatchFraction = 0.0;
-candidateDebug = candidateDebugHold;
 
 vp = vec_fixed(vpri,N,833.0);
 vLvRaw = mean_abs(vlv,VlvRef);
@@ -827,8 +797,6 @@ if t < tCarrierStart
     powerCycleLast = floor(floor(t/gateTimeStep+0.25)/samplesPerPeriod);
     tControlLast = t-Ts;
     tPowerLast = t;
-    candidateDebugHold = zeros(1,24);
-    candidateDebug = candidateDebugHold;
     return;
 end
 
@@ -884,14 +852,8 @@ else
         pBal = pBal-mean(pBal);
 
         levelStep = 1.0+0.0*dphiBase;
-        steadyPrimaryByMove = zeros(3,24);
-        statePrimaryByMove = zeros(3,24);
         fusedPrimaryByMove = zeros(3,24);
-        rmsPrimaryByMove = zeros(3,24);
-        steadySecondaryByMove = zeros(3,24);
-        stateSecondaryByMove = zeros(3,24);
         fusedSecondaryByMove = zeros(3,24);
-        rmsSecondaryByMove = zeros(3,24);
         movePredictionValid = zeros(3,24);
         for j = 1:N
             for moveIndex = 1:3
@@ -904,14 +866,8 @@ else
                 end
                 if predictionLevel >= 0.0 && predictionLevel <= levelLimit
                     predictionPhi = predictionLevel*phiQuantum;
-                    [steadyPrimaryByMove(moveIndex,j), ...
-                        statePrimaryByMove(moveIndex,j), ...
-                        fusedPrimaryByMove(moveIndex,j), ...
-                        rmsPrimaryByMove(moveIndex,j), ...
-                        steadySecondaryByMove(moveIndex,j), ...
-                        stateSecondaryByMove(moveIndex,j), ...
-                        fusedSecondaryByMove(moveIndex,j), ...
-                        rmsSecondaryByMove(moveIndex,j)] = ...
+                    [~,~,fusedPrimaryByMove(moveIndex,j),~,~,~, ...
+                        fusedSecondaryByMove(moveIndex,j),~] = ...
                         v003_dab_sps_state_current_predict( ...
                         t,j,N,iLv(j),iSecLv(j),vp(j),vLv, ...
                         phiActive(j),predictionPhi,phaseSign,phiBias, ...
@@ -927,13 +883,11 @@ else
         bestInitialized = 0.0;
         bestFeasible = 0.0;
         bestViolation = 1.0e30;
-        debugBest = candidateDebugHold;
         primaryFeasibleLimit = 1.20*sqrt(2.0)*140.0e3/833.0;
         secondaryFeasibleLimit = 1.20*sqrt(2.0)*140.0e3/800.0;
         for action = 0:(2*N)
             levelCand = levelCurrent;
             changedModule = 0.0;
-            deltaLevel = 0.0;
             moveIndexChanged = 1.0;
             candidateValid = 1.0;
             if action > 0
@@ -967,8 +921,7 @@ else
                 pPredPrimary = pCand+modelBiasPrimary;
                 pPredSecondary = pCand+modelBiasSecondary;
                 moveMetric = sum(abs(levelCand-levelCurrent));
-                [costBase,vPredCand,costLv,costPower,costMove, ...
-                    costPowerOver] = dab_lv_energy_candidate_cost( ...
+                [costBase,vPredCand] = dab_lv_energy_candidate_cost( ...
                     pPredSecondary,pPredPrimary,pMeasuredSecFilt,pLoad, ...
                     measuredLoss,vLv,VlvRef,moveMetric,PmaxTotal, ...
                     lvCapEstimate,Ts,wV,wP,wPhi);
@@ -997,14 +950,8 @@ else
                 currentPeakOver = 0.0;
                 secondaryCurrentCenterCost = 0.0;
                 secondaryCurrentPeakOver = 0.0;
-                steadyPrimaryMax = 0.0;
-                statePrimaryMax = 0.0;
                 fusedPrimaryMax = 0.0;
-                rmsPrimaryMax = 0.0;
-                steadySecondaryMax = 0.0;
-                stateSecondaryMax = 0.0;
                 fusedSecondaryMax = 0.0;
-                rmsSecondaryMax = 0.0;
                 for j = 1:N
                     predictionMoveIndex = 1.0;
                     if double(j) == changedModule
@@ -1026,21 +973,9 @@ else
                     secondaryCurrentPeakOver = max( ...
                         secondaryCurrentPeakOver,max( ...
                         (predictedSecondaryPeak-297.0)/29.7,0.0));
-                    steadyPrimaryMax = max(steadyPrimaryMax, ...
-                        steadyPrimaryByMove(predictionMoveIndex,j));
-                    statePrimaryMax = max(statePrimaryMax, ...
-                        statePrimaryByMove(predictionMoveIndex,j));
                     fusedPrimaryMax = max(fusedPrimaryMax,predictedPeak);
-                    rmsPrimaryMax = max(rmsPrimaryMax, ...
-                        rmsPrimaryByMove(predictionMoveIndex,j));
-                    steadySecondaryMax = max(steadySecondaryMax, ...
-                        steadySecondaryByMove(predictionMoveIndex,j));
-                    stateSecondaryMax = max(stateSecondaryMax, ...
-                        stateSecondaryByMove(predictionMoveIndex,j));
                     fusedSecondaryMax = max(fusedSecondaryMax, ...
                         predictedSecondaryPeak);
-                    rmsSecondaryMax = max(rmsSecondaryMax, ...
-                        rmsSecondaryByMove(predictionMoveIndex,j));
                 end
                 costVpri = 0.10*vpriCost*vpriCost;
                 costBalance = 0.50*balanceCost;
@@ -1068,28 +1003,10 @@ else
                     bestInitialized = 1.0;
                     bestFeasible = candidateFeasible;
                     bestViolation = candidateViolation;
-                    if changedModule > 0.5
-                        debugCurrentLevel = levelCurrent(changedModule);
-                        debugCandidateLevel = levelCand(changedModule);
-                    else
-                        debugCurrentLevel = -1.0;
-                        debugCandidateLevel = -1.0;
-                    end
-                    debugBest = [changedModule deltaLevel ...
-                        debugCurrentLevel debugCandidateLevel ...
-                        steadyPrimaryMax statePrimaryMax fusedPrimaryMax ...
-                        rmsPrimaryMax steadySecondaryMax stateSecondaryMax ...
-                        fusedSecondaryMax rmsSecondaryMax candidateFeasible ...
-                        candidateViolation costLv costPower costMove ...
-                        costPowerOver costVpri costBalance ...
-                        costPrimaryCenter costSecondaryCenter ...
-                        costHardOver costCand];
                 end
             end
         end
         phiNext = phiBest;
-        candidateDebugHold = debugBest;
-        candidateDebug = candidateDebugHold;
         tControlLast = t;
     end
 end

@@ -5,7 +5,7 @@
 S8 is an isolated 520 uF/module candidate. It does not replace or modify the
 F4/F5/S6 golden model/controller identities, does not use EPS, and has not run
 a dynamic switching simulation. The implementation changes only DAB candidate
-current prediction, current-candidate ordering, and isolated diagnostic output.
+current prediction and current-candidate ordering.
 
 ```text
 case       S8_ac2_sps_state_current_0p52s_520uF
@@ -201,25 +201,32 @@ This is a one-step counterfactual replay on S6 plant states. It proves that S8
 detects and redirects the documented false-safe decisions; only a separately
 approved dynamic S8 run can prove the closed-loop trajectory.
 
-## Debug Hold
+## Runtime Diagnostics
 
-The isolated S8 chart keeps `DBG` at `[256 1]`. A persistent 24-value candidate
-record updates only when a new 50 us decision is accepted, so repeated
-same-timestamp algebraic evaluations cannot overwrite it. The isolated map
-records changed module/action/levels, steady/state/fused primary and secondary
-peaks, RMS, feasibility/violation, every cost component, and total cost. It
-overlays diagnostic-only channels in the S8 copy; PWM, latch, SPS gating, and
-plant outputs are unchanged.
+The isolated S8 chart keeps `DBG` at `[256 1]` and preserves every DBG channel
+with exactly the same meaning as the golden energy-trajectory controller. S8
+does not overwrite `DBG(20)`, `DBG(24:33)`, `DBG(38)`, `DBG(40:44)`,
+`DBG(46)`, `DBG(50)`, or `DBG(59:63)`, and it does not add another output or
+logging line. In particular, `DBG(40)`, `DBG(43)`, and `DBG(44)` remain the DAB
+model, primary bridge-power, and secondary bridge-power diagnostics used by
+the runner's power ledger.
+
+Candidate-level S8 diagnostics are not separately exported at runtime. The
+submitted offline replay remains the source for steady/state/fused peak, RMS,
+feasibility, cost-component, and chosen-candidate evidence. After an approved
+dynamic run, the selected behavior can be reconstructed from actual phase,
+gate, current, and voltage traces and compared with the offline replay.
 
 ## Verification
 
 ```text
-MATLAB unit/config/get_param/chart tests  12 passed, 0 failed, 0 incomplete
+MATLAB unit/config/get_param/chart tests  13 passed, 0 failed, 0 incomplete
 chart source sync                        PASS
 DBG size                                 [256 1]
+DBG semantics vs golden controller       exact match
 dedicated 4 mF MVDC capacitor            absent
 runtime C2 / FF_LvCapEstimate            520 uF / 12.48 mF
-SimulationCommand=update compile         PASS, 37.659 s
+SimulationCommand=update compile         PASS, 35.608 s
 dynamic switching simulation             not run
 ```
 

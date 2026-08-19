@@ -100,17 +100,38 @@ classdef test_v003_s8_sps_state_current < matlab.unittest.TestCase
         function testCarrierPhaseInvariance(testCase)
             p = physical_parameters();
             dt = 1e-6;
-            offset4 = round(3*50/24);
-            t1 = 0.200007;
-            t4 = t1-offset4*dt;
-            args = {24,87.0,842.0,800.0,2*p.phiQuantum, ...
-                3*p.phiQuantum,p.nState,p.L,p.R,p.fs,dt,0.0};
-            [pk1,rms1,b1,e1,pre1,steps1] = ...
-                v003_dab_sps_boundary_propagator(t1,1,args{:});
-            [pk4,rms4,b4,e4,pre4,steps4] = ...
-                v003_dab_sps_boundary_propagator(t4,4,args{:});
-            testCase.verifyEqual([pk4 rms4 b4 e4 pre4 steps4], ...
-                [pk1 rms1 b1 e1 pre1 steps1],'AbsTol',1e-9);
+            periodSteps = round(1.0/(p.fs*dt));
+            activePhi = 2*p.phiQuantum;
+            candidatePhi = 3*p.phiQuantum;
+            vPri = 842.0;
+            vLv = 800.0;
+            boundaryCurrent = periodic_boundary_current( ...
+                vPri,vLv,activePhi,p,dt);
+            localSlot1 = 7;
+            localSlot4 = 23;
+            current1 = periodic_orbit_sample(boundaryCurrent,localSlot1, ...
+                vPri,vLv,activePhi,p,dt);
+            current4 = periodic_orbit_sample(boundaryCurrent,localSlot4, ...
+                vPri,vLv,activePhi,p,dt);
+            baseSample = 200000;
+            offset4 = round(3*periodSteps/24);
+            t1 = (baseSample+localSlot1)*dt;
+            t4 = (baseSample+localSlot4-offset4)*dt;
+            args1 = {1,24,current1,vPri,vLv,activePhi,candidatePhi, ...
+                p.nState,p.L,p.R,p.fs,dt,0.0};
+            args4 = {4,24,current4,vPri,vLv,activePhi,candidatePhi, ...
+                p.nState,p.L,p.R,p.fs,dt,0.0};
+            [pk1,rms1,b1,e1,~,steps1] = ...
+                v003_dab_sps_boundary_propagator(t1,args1{:});
+            [pk4,rms4,b4,e4,~,steps4] = ...
+                v003_dab_sps_boundary_propagator(t4,args4{:});
+            testCase.verifyGreaterThan(abs(current4-current1),1.0);
+            testCase.verifyEqual(steps1,periodSteps-localSlot1);
+            testCase.verifyEqual(steps4,periodSteps-localSlot4);
+            testCase.verifyEqual([b1 b4], ...
+                [boundaryCurrent boundaryCurrent],'AbsTol',1e-9);
+            testCase.verifyEqual([pk4 rms4 e4], ...
+                [pk1 rms1 e1],'AbsTol',1e-9);
         end
 
         function testExactRlUnitsAndRms(testCase)
@@ -240,9 +261,24 @@ classdef test_v003_s8_sps_state_current < matlab.unittest.TestCase
             testCase.verifyFalse(contains(source,'0.4567'));
             testCase.verifyTrue(contains(source, ...
                 'persistent phiNext phiActive carrierCycleLast'));
-            testCase.verifyTrue(contains(source,'candidateDebugHold'));
-            testCase.verifyTrue(contains(source, ...
-                'DBG(63) = s8CandidateDebug(24)'));
+            testCase.verifyFalse(contains(source,'candidateDebugHold'));
+            testCase.verifyFalse(contains(source,'s8CandidateDebug'));
+        end
+
+        function testDbgSemanticsMatchGolden(testCase)
+            s8Source = fileread(fullfile(testCase.RepoRoot,'controllers', ...
+                'SST_Controller_v003_s8_sps_state_current.m'));
+            goldenSource = fileread(fullfile(testCase.RepoRoot, ...
+                'controllers','SST_Controller_v003_ac2_energy_trajectory.m'));
+            testCase.verifyEqual(controller_dbg_block(s8Source), ...
+                controller_dbg_block(goldenSource));
+            testCase.verifyTrue(contains(s8Source,'DBG(40) = pDabModel;'));
+            testCase.verifyTrue(contains(s8Source, ...
+                'DBG(43) = pDabBridgePrimaryDiagnostic;'));
+            testCase.verifyTrue(contains(s8Source, ...
+                'DBG(44) = pDabBridgeSecondaryDiagnostic;'));
+            testCase.verifyTrue(contains(s8Source, ...
+                'DBG(63) = dabModeMarker;'));
         end
 
         function testS8ChartMatchesSource(testCase)
@@ -262,6 +298,45 @@ p.fs = 20.0e3;
 p.phiQuantum = 2.0*pi*p.fs*1.0e-6;
 p.L = 2.5e-6+5.3e-6+p.nState^2*5.0e-6;
 p.R = 5.0e-3+2.0e-3+p.nState^2*(4.8e-3+2.0e-3);
+end
+
+function current = periodic_boundary_current(vPri,vLv,phi,p,dt)
+periodSteps = round(1.0/(p.fs*dt));
+decay = exp(-p.R*dt/p.L);
+zeroEnd = periodic_orbit_sample(0.0,periodSteps,vPri,vLv,phi,p,dt);
+current = zeroEnd/(1.0-decay^periodSteps);
+end
+
+function current = periodic_orbit_sample( ...
+    initialCurrent,stepCount,vPri,vLv,phi,p,dt)
+periodSteps = round(1.0/(p.fs*dt));
+shiftSamples = round(phi/p.phiQuantum);
+decay = exp(-p.R*dt/p.L);
+current = initialCurrent;
+for step = 0:(stepCount-1)
+    primaryState = test_bridge_state(step,periodSteps);
+    secondaryState = test_bridge_state(step-shiftSamples,periodSteps);
+    appliedVoltage = primaryState*vPri-secondaryState*p.nState*vLv;
+    equilibrium = appliedVoltage/p.R;
+    current = equilibrium+(current-equilibrium)*decay;
+end
+end
+
+function state = test_bridge_state(sampleIndex,periodSteps)
+slot = sampleIndex-periodSteps*floor(sampleIndex/periodSteps);
+if slot < ceil(0.5*periodSteps)
+    state = 1.0;
+else
+    state = -1.0;
+end
+end
+
+function block = controller_dbg_block(source)
+firstIndex = strfind(source,'DBG(1)');
+lastIndex = strfind(source,'DBG(256) =');
+assert(isscalar(firstIndex) && isscalar(lastIndex));
+lineEnd = regexp(source(lastIndex:end),'\r?\n','once');
+block = source(firstIndex:lastIndex+lineEnd-2);
 end
 
 function [snapshot,parameters] = event_fixture(repoRoot)
