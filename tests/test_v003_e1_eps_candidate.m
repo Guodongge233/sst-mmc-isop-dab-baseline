@@ -138,6 +138,51 @@ classdef test_v003_e1_eps_candidate < matlab.unittest.TestCase
             testCase.verifyNotEqual(selected.phiLevel,0);
         end
 
+        function testOnlineSelectorSeparatesElectricalAndControlVoltage(testCase)
+            s6 = s6_selector(testCase.Fixture,800.0);
+            s8 = s8_selector(testCase.Fixture,false,800.0056);
+            source = fileread(fullfile(testCase.RepoRoot,'controllers', ...
+                'SST_Controller_v003_e1_eps.m'));
+
+            testCase.verifyEqual(s6.IpkPrimary_A, ...
+                234.587341109,AbsTol=1.0e-9);
+            testCase.verifyEqual(s6.IpkSecondary_A, ...
+                227.101340946,AbsTol=1.0e-9);
+            testCase.verifyEqual(s8.IpkPrimary_A, ...
+                279.327241807,AbsTol=1.0e-9);
+            testCase.verifyEqual(s8.IpkSecondary_A, ...
+                265.988266691,AbsTol=1.0e-9);
+            testCase.verifyNotEqual(s8.vLvElectrical,s8.vLvControl);
+            testCase.verifyTrue(contains(source, ...
+                'vLvElectrical = vLvRaw;'));
+            testCase.verifyTrue(contains(source, ...
+                'pLoad = max(real(ILoad),0.0)*max(vLvControl,10.0);'));
+            testCase.verifyTrue(contains(source, ...
+                'iLv(updateModule),iSecLv(updateModule),vp,vLvElectrical'));
+        end
+
+        function testPredictionBiasUsesMatchingPowerChannels(testCase)
+            pPrimary = 100.0e3*ones(1,24);
+            pSecondary = 95.0e3*ones(1,24);
+            [biasPrimary,biasSecondary,pPrimaryTotal,pSecondaryTotal] = ...
+                v003_dab_eps_prediction_bias_codegen(2.42e6,2.30e6, ...
+                pPrimary,pSecondary,2.8e6);
+            legacyWrongSecondary = 2.30e6-pPrimaryTotal;
+            source = fileread(fullfile(testCase.RepoRoot,'controllers', ...
+                'SST_Controller_v003_e1_eps.m'));
+
+            testCase.verifyEqual(pPrimaryTotal,2.40e6,AbsTol=1.0e-9);
+            testCase.verifyEqual(pSecondaryTotal,2.28e6,AbsTol=1.0e-9);
+            testCase.verifyEqual(biasPrimary,20.0e3,AbsTol=1.0e-9);
+            testCase.verifyEqual(biasSecondary,20.0e3,AbsTol=1.0e-9);
+            testCase.verifyEqual(legacyWrongSecondary,-100.0e3, ...
+                AbsTol=1.0e-9);
+            testCase.verifyTrue(contains(source, ...
+                'pPredPrimaryActive,pPredSecondaryActive,PmaxTotal'));
+            testCase.verifyTrue(contains(source, ...
+                'pPredSecondaryNext(updateModule) = selectedSecondaryPower;'));
+        end
+
         function testAllInfeasibleFallbackStillTransfersPower(testCase)
             selected = s8_selector(testCase.Fixture,true);
 
@@ -235,6 +280,8 @@ classdef test_v003_e1_eps_candidate < matlab.unittest.TestCase
             testCase.verifyTrue(isolation.first256DbgEqual);
             testCase.verifyEqual(isolation.productionDbgSize,256);
             testCase.verifyEqual(isolation.e1DbgSize,286);
+            testCase.verifyTrue(isolation.primaryPowerDbgMapped);
+            testCase.verifyTrue(isolation.secondaryPowerDbgMapped);
         end
 
         function testChartSourceSyncAndNoMvdc(testCase)
@@ -290,8 +337,11 @@ result = struct('pPrimary',pPrimary,'pSecondary',pSecondary, ...
     'feasible',feasible,'violation',violation);
 end
 
-function result = s6_selector(fixture)
+function result = s6_selector(fixture,vLvControl)
 row = fixture_latch(fixture,"s6_module4_level3");
+if nargin < 2
+    vLvControl = row.Vlv_V;
+end
 vp = 833.0*ones(1,24); vp(4) = row.Vpri_V;
 phi = 2.0*ones(1,24); phi(4) = 3.0;
 delta = zeros(1,24);
@@ -301,11 +351,14 @@ peakPrimary = 200.0*ones(1,24);
 peakSecondary = 205.0*ones(1,24);
 pBal = (-41.0e3/23.0)*ones(1,24); pBal(4) = 41.0e3;
 result = call_selector(row,4,vp,phi,delta,pPrimary,pSecondary, ...
-    peakPrimary,peakSecondary,pBal,2.4e6,100.0e3,false);
+    peakPrimary,peakSecondary,pBal,2.4e6,100.0e3,vLvControl,0.0);
 end
 
-function result = s8_selector(fixture,forceAllInfeasible)
+function result = s8_selector(fixture,forceAllInfeasible,vLvControl)
 row = fixture_latch(fixture,"s8_module14_level0");
+if nargin < 3
+    vLvControl = row.Vlv_V;
+end
 vp = 833.0*ones(1,24); vp(14) = row.Vpri_V;
 phi = ones(1,24); phi(14) = 0.0;
 delta = zeros(1,24);
@@ -322,25 +375,23 @@ end
 pBal = (-7.0e3/23.0)*ones(1,24); pBal(14) = 7.0e3;
 result = call_selector(row,14,vp,phi,delta,pPrimary,pSecondary, ...
     peakPrimary,peakSecondary,pBal,1.98e6,80.0e3, ...
-    forceAllInfeasible,iShift);
+    vLvControl,iShift);
 end
 
 function result = call_selector(row,module,vp,phi,delta,pPrimary, ...
-    pSecondary,peakPrimary,peakSecondary,pBal,pLoad,pDelayed,~,iShift)
-if nargin < 14
-    iShift = 0.0;
-end
+    pSecondary,peakPrimary,peakSecondary,pBal,pLoad,pDelayed, ...
+    vLvControl,iShift)
 [phiBest,deltaBest,pk1,pk2,p1,p2,feasible,violation,fallback,cost] = ...
     v003_dab_eps_select_codegen(row.time_s,module,row.IdcL_A+iShift, ...
-    row.Isec_A+iShift,vp,row.Vlv_V,phi(module),delta(module),phi,delta, ...
-    pPrimary,pSecondary,peakPrimary,peakSecondary,pBal,7,1,0,0,20e3, ...
-    pLoad,pLoad,pDelayed,800.0,2.8e6,12.48e-3,50e-6,1,2,0.002, ...
-    0,0,60.0e3);
+    row.Isec_A+iShift,vp,row.Vlv_V,vLvControl,phi(module),delta(module), ...
+    phi,delta,pPrimary,pSecondary,peakPrimary,peakSecondary,pBal,7,1, ...
+    0,0,20e3,pLoad,pLoad,pDelayed,800.0,2.8e6,12.48e-3,50e-6, ...
+    1,2,0.002,0,0,60.0e3);
 result = struct('phiLevel',phiBest,'deltaLevel',deltaBest, ...
     'IpkPrimary_A',pk1,'IpkSecondary_A',pk2, ...
     'Pprimary_W',p1,'Psecondary_W',p2,'feasible',logical(feasible), ...
     'currentViolation',violation,'fallbackResidual',fallback, ...
-    'cost',cost);
+    'cost',cost,'vLvElectrical',row.Vlv_V,'vLvControl',vLvControl);
 end
 
 function snapshot = gate_snapshot(t)
@@ -402,7 +453,11 @@ e1Text = fileread(e1Controller);
 result = struct('gitClean',status == 0, ...
     'first256DbgEqual',isequal(dbg_lines(productionText),dbg_lines(e1Text)), ...
     'productionDbgSize',dbg_size(productionText), ...
-    'e1DbgSize',dbg_size(e1Text));
+    'e1DbgSize',dbg_size(e1Text), ...
+    'primaryPowerDbgMapped',contains(e1Text, ...
+    'DBG(285) = epsPpredPrimaryDbg;'), ...
+    'secondaryPowerDbgMapped',contains(e1Text, ...
+    'DBG(286) = epsPpredSecondaryDbg;'));
 end
 
 function lines = dbg_lines(source)

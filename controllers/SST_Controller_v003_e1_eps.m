@@ -191,7 +191,7 @@ pDabBaseLoad = pLoadMeasured;
     pDabMeasuredFilt,pDabSecondaryMeasuredFilt,pDabModelError, ...
     phiLatchFraction,epsDeltaHoldDbg,epsPredPrimaryPeakDbg, ...
     epsPredSecondaryPeakDbg,epsFeasibleFractionDbg, ...
-    epsViolationDbg,epsPpredDbg] = ...
+    epsViolationDbg,epsPpredPrimaryDbg,epsPpredSecondaryDbg] = ...
     dab_lv_voltage_fcs_mpc_e1_eps(tAbs,vpri,vlv,iDabPrimary,iDabSecondary, ...
     iDabPrimaryDc,iDabSecondaryDc,ILoad, ...
     DabCarrierStartTime,DabStartTime,DabRampTime, ...
@@ -628,8 +628,8 @@ DBG(281) = epsPredPrimaryPeakDbg;
 DBG(282) = epsPredSecondaryPeakDbg;
 DBG(283) = epsFeasibleFractionDbg;
 DBG(284) = epsViolationDbg;
-DBG(285) = epsPpredDbg;
-DBG(286) = 1.0; % isolated E1 symmetric primary-bridge EPS marker
+DBG(285) = epsPpredPrimaryDbg;
+DBG(286) = epsPpredSecondaryDbg;
 end
 
 function y = dot_vec(a,b,n)
@@ -716,7 +716,8 @@ function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow, ...
     tControlLastDbg,lvFilterState,lvFilterTime,pMeasuredDbg, ...
     pMeasuredSecDbg,modelErrorDbg,phiLatchFraction,deltaHoldDbg, ...
     epsPredPrimaryPeakDbg,epsPredSecondaryPeakDbg, ...
-    epsFeasibleFractionDbg,epsViolationDbg,epsPpredDbg] = ...
+    epsFeasibleFractionDbg,epsViolationDbg,epsPpredPrimaryDbg, ...
+    epsPpredSecondaryDbg] = ...
     dab_lv_voltage_fcs_mpc_e1_eps(t,vpri,vlv,iL,iSec,iPriDc,iSecDc, ...
     ILoad,tCarrierStart,tPowerStart, ...
     tRamp,fs,Lsigma,nps,VlvRef,PmaxTotal,Kbal,pBalLim,phiLim, ...
@@ -725,6 +726,7 @@ function [g1,g2,g3,g4,pTotal,pModel,phiMin,phiMaxNow, ...
 % Production LVdc/Vpri FCS target with isolated symmetric EPS realization.
 persistent phiNext phiActive deltaNext deltaActive ...
     pPredPrimaryNext pPredPrimaryActive ...
+    pPredSecondaryNext pPredSecondaryActive ...
     epsPrimaryPeakNext epsPrimaryPeakActive ...
     epsSecondaryPeakNext epsSecondaryPeakActive ...
     epsFeasibleNext epsFeasibleActive ...
@@ -743,6 +745,8 @@ if isempty(initialized)
     deltaActive = zeros(1,24);
     pPredPrimaryNext = zeros(1,24);
     pPredPrimaryActive = zeros(1,24);
+    pPredSecondaryNext = zeros(1,24);
+    pPredSecondaryActive = zeros(1,24);
     epsPrimaryPeakNext = zeros(1,24);
     epsPrimaryPeakActive = zeros(1,24);
     epsSecondaryPeakNext = zeros(1,24);
@@ -772,6 +776,8 @@ elseif t < 1.0e-12 || t < tPowerLast
     deltaActive = zeros(1,24);
     pPredPrimaryNext = zeros(1,24);
     pPredPrimaryActive = zeros(1,24);
+    pPredSecondaryNext = zeros(1,24);
+    pPredSecondaryActive = zeros(1,24);
     epsPrimaryPeakNext = zeros(1,24);
     epsPrimaryPeakActive = zeros(1,24);
     epsSecondaryPeakNext = zeros(1,24);
@@ -814,7 +820,8 @@ epsPredPrimaryPeakDbg = max_abs(epsPrimaryPeakActive);
 epsPredSecondaryPeakDbg = max_abs(epsSecondaryPeakActive);
 epsFeasibleFractionDbg = mean(epsFeasibleActive);
 epsViolationDbg = max_abs(epsViolationActive);
-epsPpredDbg = sum(pPredPrimaryActive);
+epsPpredPrimaryDbg = sum(pPredPrimaryActive);
+epsPpredSecondaryDbg = sum(pPredSecondaryActive);
 
 vp = vec_fixed(vpri,N,833.0);
 vLvRaw = mean_abs(vlv,VlvRef);
@@ -822,8 +829,10 @@ iLv = vec_fixed(iL,N,0.0);
 iSecLv = vec_fixed(iSec,N,0.0);
 iPriDcLv = vec_fixed(iPriDc,N,0.0);
 iSecDcLv = vec_fixed(iSecDc,N,0.0);
-[vLv,lvFilterState,lvFilterTime] = lvdc_control_voltage(t,vLvRaw);
-pLoad = max(real(ILoad),0.0)*max(vLv,10.0);
+vLvElectrical = vLvRaw;
+[vLvControl,lvFilterState,lvFilterTime] = ...
+    lvdc_control_voltage(t,vLvRaw);
+pLoad = max(real(ILoad),0.0)*max(vLvControl,10.0);
 
 if t < tCarrierStart
     for j = 1:N
@@ -837,6 +846,8 @@ if t < tCarrierStart
     deltaActive = zeros(1,24);
     pPredPrimaryNext = zeros(1,24);
     pPredPrimaryActive = zeros(1,24);
+    pPredSecondaryNext = zeros(1,24);
+    pPredSecondaryActive = zeros(1,24);
     epsPrimaryPeakNext = zeros(1,24);
     epsPrimaryPeakActive = zeros(1,24);
     epsSecondaryPeakNext = zeros(1,24);
@@ -864,14 +875,9 @@ phiQuantum = 2.0*pi*fs*gateTimeStep;
 maxLevelPhysical = max(floor(abs(phiLim)/phiQuantum+1.0e-9),1.0);
 phiStageLim = 0.0;
 
-pActiveModelBefore = 0.0;
-for j = 1:N
-    pActiveModelBefore = pActiveModelBefore+pPredPrimaryActive(j);
-end
-modelBiasPrimary = limit_scalar(pMeasuredPriFilt-pActiveModelBefore, ...
-    -0.25*PmaxTotal,0.25*PmaxTotal);
-modelBiasSecondary = limit_scalar(pMeasuredSecFilt-pActiveModelBefore, ...
-    -0.25*PmaxTotal,0.25*PmaxTotal);
+[modelBiasPrimary,modelBiasSecondary,~,~] = ...
+    v003_dab_eps_prediction_bias_codegen(pMeasuredPriFilt, ...
+    pMeasuredSecFilt,pPredPrimaryActive,pPredSecondaryActive,PmaxTotal);
 measuredLoss = limit_scalar(pMeasuredPriFilt-pMeasuredSecFilt, ...
     0.0,0.10*PmaxTotal);
 
@@ -879,6 +885,7 @@ if pwmStage <= 0.0
     phiNext = zeros(1,24);
     deltaNext = zeros(1,24);
     pPredPrimaryNext = zeros(1,24);
+    pPredSecondaryNext = zeros(1,24);
     epsPrimaryPeakNext = zeros(1,24);
     epsSecondaryPeakNext = zeros(1,24);
     epsFeasibleNext = zeros(1,24);
@@ -895,11 +902,11 @@ else
     pCommandNow = 0.0;
     for j = 1:N
         pCommandNow = pCommandNow+ ...
-            dab_power_sps(phiNext(j),vp(j),vLv,nps,Lsigma,fs);
+            dab_power_sps(phiNext(j),vp(j),vLvElectrical,nps,Lsigma,fs);
     end
     [costBest,vPredBest] = dab_lv_energy_candidate_cost( ...
         pCommandNow+modelBiasSecondary,pCommandNow+modelBiasPrimary, ...
-        pMeasuredSecFilt,pLoad,measuredLoss,vLv,VlvRef,0.0, ...
+        pMeasuredSecFilt,pLoad,measuredLoss,vLvControl,VlvRef,0.0, ...
         PmaxTotal,lvCapEstimate,Ts,wV,wP,wPhi);
     if t+1.0e-12 >= tControlLast+0.99*Ts
         wPriAvg = 0.0;
@@ -946,7 +953,7 @@ else
                 for j = 1:N
                     phiCand(j) = levelCand(j)*phiQuantum;
                     pCandModule(j) = dab_power_sps(phiCand(j), ...
-                        vp(j),vLv,nps,Lsigma,fs);
+                        vp(j),vLvElectrical,nps,Lsigma,fs);
                     pCand = pCand+pCandModule(j);
                 end
                 pPredPrimary = pCand+modelBiasPrimary;
@@ -954,7 +961,7 @@ else
                 moveMetric = sum(abs(levelCand-levelCurrent));
                 [costCand,vPredCand] = dab_lv_energy_candidate_cost( ...
                     pPredSecondary,pPredPrimary,pMeasuredSecFilt,pLoad, ...
-                    measuredLoss,vLv,VlvRef,moveMetric,PmaxTotal, ...
+                    measuredLoss,vLvControl,VlvRef,moveMetric,PmaxTotal, ...
                     lvCapEstimate,Ts,wV,wP,wPhi);
                 wPriPred = zeros(1,24);
                 pInputModule = zeros(1,24);
@@ -968,7 +975,7 @@ else
                 vpriCost = std_fixed(wPriPred)/ ...
                     max(0.02*wPriAvg,1.0);
                 balanceScale = max(abs(dab_power_sps(phiQuantum, ...
-                    mean_abs(vp,833.0),vLv,nps,Lsigma,fs)),1.0e3);
+                    mean_abs(vp,833.0),vLvElectrical,nps,Lsigma,fs)),1.0e3);
                 balanceCost = 0.0;
                 for j = 1:N
                     balanceError = (pCandModule(j)- ...
@@ -983,9 +990,10 @@ else
                 secondaryCurrentPeakOver = 0.0;
                 for j = 1:N
                     predictedPeak = dab_sps_current_peak(phiCand(j), ...
-                        vp(j),vLv,nps,Lsigma,fs);
+                        vp(j),vLvElectrical,nps,Lsigma,fs);
                     if levelCand(j) > 0.5
-                        edgeStepPeak = (abs(vp(j))+abs(nps*vLv))* ...
+                        edgeStepPeak = (abs(vp(j))+ ...
+                            abs(nps*vLvElectrical))* ...
                             gateTimeStep/max(Lsigma,1.0e-9);
                         predictedPeak = max(predictedPeak,edgeStepPeak);
                     end
@@ -1027,23 +1035,25 @@ else
         end
         [pPrimaryPlan,pSecondaryPlan,peakPrimaryPlan, ...
             peakSecondaryPlan,feasiblePlan,violationPlan] = ...
-            v003_dab_eps_plan_codegen(t,iLv,iSecLv,vp,vLv, ...
+            v003_dab_eps_plan_codegen(t,iLv,iSecLv,vp,vLvElectrical, ...
             phiActiveLevelPlan,deltaActive,phiPlanLevel,deltaNext, ...
             phaseSign,secondaryShift,phiBias,fs);
         pPredPrimaryNext = pPrimaryPlan;
+        pPredSecondaryNext = pSecondaryPlan;
         epsPrimaryPeakNext = peakPrimaryPlan;
         epsSecondaryPeakNext = peakSecondaryPlan;
         epsFeasibleNext = feasiblePlan;
         epsViolationNext = violationPlan;
         balanceScaleEps = max(abs(dab_power_sps(phiQuantum, ...
-            mean_abs(vp,833.0),vLv,nps,Lsigma,fs)),1.0e3);
+            mean_abs(vp,833.0),vLvElectrical,nps,Lsigma,fs)),1.0e3);
         phiActiveLevel = round(phiActive(updateModule)/phiQuantum);
         [phiSelectedLevel,deltaSelectedLevel,selectedPrimaryPeak, ...
             selectedSecondaryPeak,selectedPrimaryPower, ...
-            ~,selectedFeasible, ...
+            selectedSecondaryPower,selectedFeasible, ...
             selectedCurrentViolation,~,~,selectedVpred] = ...
             v003_dab_eps_select_codegen(t,updateModule, ...
-            iLv(updateModule),iSecLv(updateModule),vp,vLv, ...
+            iLv(updateModule),iSecLv(updateModule),vp,vLvElectrical, ...
+            vLvControl, ...
             phiActiveLevel,deltaActive(updateModule),phiPlanLevel, ...
             deltaNext,pPrimaryPlan,pSecondaryPlan,peakPrimaryPlan, ...
             peakSecondaryPlan,pBal,levelLimit, ...
@@ -1053,6 +1063,7 @@ else
         phiBest(updateModule) = phiSelectedLevel*phiQuantum;
         deltaNext(updateModule) = deltaSelectedLevel;
         pPredPrimaryNext(updateModule) = selectedPrimaryPower;
+        pPredSecondaryNext(updateModule) = selectedSecondaryPower;
         epsPrimaryPeakNext(updateModule) = selectedPrimaryPeak;
         epsSecondaryPeakNext(updateModule) = selectedSecondaryPeak;
         epsFeasibleNext(updateModule) = selectedFeasible;
@@ -1071,6 +1082,7 @@ for j = 1:N
         phiActive(j) = phiNext(j);
         deltaActive(j) = deltaNext(j);
         pPredPrimaryActive(j) = pPredPrimaryNext(j);
+        pPredSecondaryActive(j) = pPredSecondaryNext(j);
         epsPrimaryPeakActive(j) = epsPrimaryPeakNext(j);
         epsSecondaryPeakActive(j) = epsSecondaryPeakNext(j);
         epsFeasibleActive(j) = epsFeasibleNext(j);
@@ -1152,17 +1164,19 @@ epsPredPrimaryPeakDbg = max_abs(epsPrimaryPeakActive);
 epsPredSecondaryPeakDbg = max_abs(epsSecondaryPeakActive);
 epsFeasibleFractionDbg = mean(epsFeasibleActive);
 epsViolationDbg = max_abs(epsViolationActive);
-epsPpredDbg = sum(pPredPrimaryActive);
+epsPpredPrimaryDbg = sum(pPredPrimaryActive);
+epsPpredSecondaryDbg = sum(pPredSecondaryActive);
 if abs(pTotal) > PmaxTotal+1.0
     pCmdSatRatio = 1.0;
 end
 end
 
 function [cost,vPred] = dab_lv_energy_candidate_cost( ...
-    pPredSecondary,pPredPrimary,pDelayed,pLoad,pLoss,Vlv,VlvRef,move, ...
+    pPredSecondary,pPredPrimary,pDelayed,pLoad,pLoss,vLvControl, ...
+    VlvRef,move, ...
     PmaxTotal,lvCapEstimate,Ts,wV,wP,wPhi)
 ceq = max(abs(lvCapEstimate),1.0e-6);
-eNow = 0.5*ceq*max(abs(Vlv),10.0)^2;
+eNow = 0.5*ceq*max(abs(vLvControl),10.0)^2;
 predictionStepsAfterDelay = 3.0;
 ePred = max(eNow+Ts*(pDelayed-pLoad)+ ...
     predictionStepsAfterDelay*Ts*(pPredSecondary-pLoad),0.0);

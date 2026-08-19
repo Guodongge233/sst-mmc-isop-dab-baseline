@@ -82,7 +82,7 @@ The approved T-equivalent is retained:
 x = [IdcL; Isec/n]
 M = [Lext+Lp+Lm, -Lm; -Lm, n^2*Ls+Lm]
 R = diag(Rp+2*Ron, n^2*(Rs+2*Ron))
-M*dx/dt = -R*x + diag(1,-1)*[Vpri*sp; n*Vlv*ss].
+M*dx/dt = -R*x + diag(1,-1)*[Vpri*sp; n*VlvElectrical*ss].
 ```
 
 Model values obtained with `get_param` are `Lext=2.5 uH`, `Lp=5.3 uH`,
@@ -100,6 +100,13 @@ measured decision state, the held waveform is propagated to that module's
 next boundary. The candidate then propagates exactly 50 slots. The latch
 command affects the electrical network over the following 1 us interval,
 matching the approved checkpoint convention.
+
+LVdc now has two explicit, non-interchangeable uses. `vLvElectrical` is the
+unfiltered `vLvRaw` measurement and is used only for bridge voltage, coupled
+state propagation, and predicted primary/secondary current and power.
+`vLvControl` retains the production 1 ms filter and is used only by the LVdc
+energy/control cost, including the existing filtered `Pload=ILoad*vLvControl`
+term.
 
 ## Candidate Ranking
 
@@ -126,6 +133,16 @@ Ipk_secondary = 1.20*sqrt(2)*140 kVA/800 V = 296.984848098 A.
 The movement term remains in the production phase-slot unit:
 `|phi-phi_plan| + |delta-delta_plan|/2`. The factor one-half is not a new
 tuning weight; symmetric EPS moves each primary leg edge by `delta/2` slots.
+
+Primary and secondary model corrections are also side-specific:
+
+```text
+biasPrimary   = PmeasuredPrimary   - sum(PpredPrimaryActive)
+biasSecondary = PmeasuredSecondary - sum(PpredSecondaryActive).
+```
+
+The predicted secondary loss is therefore not subtracted a second time by
+referencing the primary model.
 
 If no candidate passes both screens, E1 uses one continuous normalized
 residual rather than another guard or a large penalty:
@@ -162,7 +179,7 @@ chart:
 | 283 | selected current-feasible module fraction |
 | 284 | maximum normalized selected current violation |
 | 285 | held predicted primary power total, W |
-| 286 | E1 marker (=1) |
+| 286 | held predicted secondary power total, W |
 
 ## Offline Evidence
 
@@ -187,6 +204,19 @@ the 92.895 kW lock-state target is fully feasible; approved evidence says it
 is not. The test only proves that E1 ranking does not recreate the structural
 zero-phase self-lock.
 
+The voltage-split online regression deliberately keeps the control voltage
+different from the electrical voltage. For S8, the pre-fix mixed-voltage path
+used approximately 800.0056 V and produced 274.470/260.851 A. The repaired
+selector uses the raw 797.273040 V electrical measurement while retaining the
+same filtered control value and reproduces the approved 279.327242/265.988267
+A replay exactly. S6 likewise reproduces 234.587341/227.101341 A with raw
+799.637981 V and control 800 V. Both online-versus-replay errors are 0 A in
+`E1_online_selector_regression.csv`.
+
+The nonzero-loss bias fixture uses predicted primary/secondary totals of
+2.40/2.28 MW and measured totals of 2.42/2.30 MW. The repaired biases are
++20/+20 kW; the old secondary-to-primary subtraction would produce -100 kW.
+
 In the deliberately all-infeasible ordering fixture, the continuous fallback
 selects nonzero `(phi,delta)=(4,14)`, transfers 113.399 kW primary power, and
 reports normalized current violation 0.577513. It therefore reduces physical
@@ -194,10 +224,11 @@ violation without obtaining a false advantage by refusing transfer power.
 
 ## Verification Status
 
-- 16 MATLAB unit tests pass: gates, SPS degeneration, exact coupled step,
+- 18 MATLAB unit tests pass: gates, SPS degeneration, exact coupled step,
   checkpoint prediction, 24-module real-time plan refresh, S6 selection, S8
-  recovery, all-infeasible fallback, interleave/latch semantics, phase sign,
-  ports, isolation, and chart sync.
+  recovery, online electrical/control voltage separation, side-specific
+  prediction bias, all-infeasible fallback, interleave/latch semantics,
+  phase sign, ports, isolation, and chart sync.
 - `checkcode` reports no findings in the new standalone EPS helpers/build and
   replay scripts; the copied monolithic controller retains its existing
   analyzer warnings.

@@ -1,5 +1,5 @@
 {
-  "schema": "v003_e1_eps_offline_replay_v1",
+  "schema": "v003_e1_eps_offline_replay_v2",
   "dynamic_switching_simulation_run": false,
   "fixture": "tests/fixtures/v003_dab_coupled_checkpoint_fixture.csv",
   "state": "x=[IdcL; Isec/n]",
@@ -36,6 +36,54 @@
     "recovery_Ipk_secondary_A": 265.98826669082746,
     "recovery_current_feasible": true
   },
+  "online_selector_voltage_split": {
+    "s6": {
+      "case_id": "S6",
+      "module": 4,
+      "time_s": 0.456744,
+      "vLv_electrical_V": 799.637980785577,
+      "vLv_control_V": 800,
+      "phi_level": 3,
+      "delta_level": 2,
+      "Ipk_primary_A": 234.5873411086917,
+      "Ipk_secondary_A": 227.10134094596162,
+      "Pprimary_W": 139807.85286878326,
+      "Psecondary_W": 139289.10683266693,
+      "replay_Ipk_primary_A": 234.5873411086917,
+      "replay_Ipk_secondary_A": 227.10134094596162,
+      "primary_error_A": 0,
+      "secondary_error_A": 0
+    },
+    "s8": {
+      "case_id": "S8_lock",
+      "module": 14,
+      "time_s": 0.426173,
+      "vLv_electrical_V": 797.273040237702,
+      "vLv_control_V": 800.0056,
+      "phi_level": 1,
+      "delta_level": 0,
+      "Ipk_primary_A": 279.32724180659284,
+      "Ipk_secondary_A": 265.98826669082746,
+      "Pprimary_W": 63072.650376036705,
+      "Psecondary_W": 62776.416262751263,
+      "replay_Ipk_primary_A": 279.32724180659284,
+      "replay_Ipk_secondary_A": 265.98826669082746,
+      "primary_error_A": 0,
+      "secondary_error_A": 0
+    },
+    "reviewer_pre_fix_s8_Ipk_primary_A": 274.47,
+    "reviewer_pre_fix_s8_Ipk_secondary_A": 260.851
+  },
+  "prediction_bias_regression": {
+    "predicted_primary_total_W": 2.4E+6,
+    "predicted_secondary_total_W": 2.28E+6,
+    "measured_primary_W": 2.42E+6,
+    "measured_secondary_W": 2.3E+6,
+    "primary_bias_W": 20000,
+    "secondary_bias_W": 20000,
+    "legacy_wrong_secondary_bias_W": -100000
+  },
   "output_csv": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E1_ac2_eps_offline/E1_checkpoint_candidate_replay.csv",
+  "online_selector_output_csv": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E1_ac2_eps_offline/E1_online_selector_regression.csv",
   "output_json": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E1_ac2_eps_offline/E1_offline_replay_report.json"
 }
