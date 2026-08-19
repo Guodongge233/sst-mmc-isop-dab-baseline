@@ -1,0 +1,139 @@
+{
+  "schema": "v003_dab_physical_parameters_get_param_v1",
+  "model_file": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/models/TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc.slx",
+  "model_name": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc",
+  "sst_path": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+  "module_path": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1",
+  "external_branch_path": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/Series RLC Branch",
+  "transformer_path": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/Linear Transformer",
+  "switch_paths": [
+    "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/IGBT//Diode",
+    "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/IGBT//Diode1",
+    "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/IGBT//Diode2",
+    "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/IGBT//Diode3",
+    "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/IGBT//Diode4",
+    "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/IGBT//Diode5",
+    "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/IGBT//Diode6",
+    "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/IGBT//Diode7"
+  ],
+  "fs_Hz": 20000,
+  "time_step_s": 1E-6,
+  "samples_per_period": 50,
+  "n_primary_secondary": 1.04125,
+  "L_external_H": 2.5E-6,
+  "L_primary_leakage_H": 5.3E-6,
+  "L_secondary_leakage_H": 5E-6,
+  "L_primary_referred_H": 1.32210078125E-5,
+  "R_primary_winding_Ohm": 0.005,
+  "R_secondary_winding_Ohm": 0.0048,
+  "switch_Ron_Ohm": 0.001,
+  "R_primary_referred_Ohm": 0.014372570625,
+  "L_magnetizing_H": 0.0005,
+  "primary_rated_V": 833,
+  "secondary_rated_V": 800,
+  "module_rated_VA": 140000,
+  "primary_peak_screen_A": 285.21954199121245,
+  "secondary_peak_screen_A": 296.98484809834991,
+  "C1_per_module_F": 0.00072,
+  "C2_model_default_per_module_F": 0.00072,
+  "external_branch_type": "L",
+  "external_inductance_expression": "L1",
+  "transformer_units": "SI",
+  "get_param_evidence": [
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "L1",
+      "rawValue": "2.5e-6"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "Tf",
+      "rawValue": "20e3"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "TV1",
+      "rawValue": "833"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "TR1",
+      "rawValue": "5e-3"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "TL1",
+      "rawValue": "5.3e-6"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "TV2",
+      "rawValue": "800"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "TR2",
+      "rawValue": "4.8e-3"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "TL2",
+      "rawValue": "5e-6"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "TML",
+      "rawValue": "0.5e-3"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "TPn",
+      "rawValue": "140e3"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer",
+      "parameter": "C1",
+      "rawValue": "720e-6"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/Series RLC Branch",
+      "parameter": "BranchType",
+      "rawValue": "L"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/Series RLC Branch",
+      "parameter": "Inductance",
+      "rawValue": "L1"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/Linear Transformer",
+      "parameter": "UNITS",
+      "rawValue": "SI"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/Linear Transformer",
+      "parameter": "winding1",
+      "rawValue": "[TV1 TR1 TL1]"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/Linear Transformer",
+      "parameter": "winding2",
+      "rawValue": "[TV2 TR2 TL2]"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/Linear Transformer",
+      "parameter": "RmLm",
+      "rawValue": "[TMR TML]"
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/Linear Transformer",
+      "parameter": "NominalPower",
+      "rawValue": "[TPn Tf] "
+    },
+    {
+      "block": "TFFMMC_fullMMC_ISOPDAB_v003_ac2_energy_trajectory_no_mvdc/Solid-state Transformer/DAB1/DAB1/IGBT//Diode",
+      "parameter": "Ron",
+      "rawValue": "1e-3"
+    }
+  ]
+}
