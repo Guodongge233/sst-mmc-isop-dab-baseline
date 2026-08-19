@@ -72,8 +72,10 @@ parameters.L_primary_referred_H = Lexternal+Lprimary+n^2*Lsecondary;
 parameters.R_primary_winding_Ohm = Rprimary;
 parameters.R_secondary_winding_Ohm = Rsecondary;
 parameters.switch_Ron_Ohm = ron(1);
-parameters.R_primary_referred_Ohm = Rprimary+2.0*ron(1)+ ...
-    n^2*(Rsecondary+2.0*ron(1));
+parameters.R_primary_path_Ohm = Rprimary+2.0*ron(1);
+parameters.R_secondary_referred_Ohm = n^2*(Rsecondary+2.0*ron(1));
+parameters.R_primary_referred_Ohm = parameters.R_primary_path_Ohm+ ...
+    parameters.R_secondary_referred_Ohm;
 parameters.L_magnetizing_H = Lmagnetizing;
 parameters.primary_rated_V = VprimaryRated;
 parameters.secondary_rated_V = VsecondaryRated;

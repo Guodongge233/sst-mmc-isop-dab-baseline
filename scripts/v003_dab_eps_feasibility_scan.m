@@ -7,9 +7,11 @@ if nargin < 6
 end
 options = apply_defaults(options);
 quantum = 2.0*pi*parameters.fs_Hz*parameters.time_step_s;
-phiLevels = (-floor(options.phi_limit_rad/quantum)): ...
-    floor(options.phi_limit_rad/quantum);
-deltaLevels = 0:2:floor(options.delta_limit_rad/quantum);
+phiLevels = -options.phi_level_limit:options.phi_level_limit;
+% Symmetric +/-delta/2 bridge edges require integer half-shifts. At the
+% physical 1 us gate grid this makes the realizable set the even members of
+% the requested delta_level=0..24 range.
+deltaLevels = 0:2:options.delta_level_limit;
 candidateCount = numel(phiLevels)*numel(deltaLevels);
 
 point = strings(candidateCount,1);
@@ -51,7 +53,7 @@ for deltaIndex = 1:numel(deltaLevels)
         Pprimary(row) = cycle.Pprimary_W;
         Psecondary(row) = cycle.Psecondary_W;
         Pcopper(row) = cycle.Pcopper_W;
-        powerError(row) = cycle.Psecondary_W-pRequired_W;
+        powerError(row) = cycle.Pprimary_W-pRequired_W;
         IpkPrimary(row) = cycle.Ipk_primary_A;
         IrmsPrimary(row) = cycle.Irms_primary_A;
         IpkSecondary(row) = cycle.Ipk_secondary_A;
@@ -148,11 +150,11 @@ rows = sortrows(eligible(~dominated,:), ...
 end
 
 function options = apply_defaults(options)
-if ~isfield(options,'phi_limit_rad')
-    options.phi_limit_rad = 0.30*pi;
+if ~isfield(options,'phi_level_limit')
+    options.phi_level_limit = 7;
 end
-if ~isfield(options,'delta_limit_rad')
-    options.delta_limit_rad = 0.50*pi;
+if ~isfield(options,'delta_level_limit')
+    options.delta_level_limit = 24;
 end
 if ~isfield(options,'power_tolerance_ratio')
     options.power_tolerance_ratio = 0.03;
@@ -160,4 +162,8 @@ end
 if ~isfield(options,'power_tolerance_floor_W')
     options.power_tolerance_floor_W = 2.0e3;
 end
+validateattributes(options.phi_level_limit,{'numeric'}, ...
+    {'scalar','integer','nonnegative'});
+validateattributes(options.delta_level_limit,{'numeric'}, ...
+    {'scalar','integer','nonnegative','<=',24});
 end

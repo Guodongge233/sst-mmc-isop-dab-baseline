@@ -46,11 +46,15 @@ The causal lock sequence is reconstructed from the full S8 checkpoint:
    limits, but Vpri still rises at 39.498451 kV/s.
 2. At decision 0.426150 s, Vpri14 is 1033.918 V and the balance request asks
    module 14 to extract 7.054260 kW more than its series input share.
-3. S8 selects level 0; it latches at 0.426173 s and remains there. The first
-   zero-phase cycle raises Vpri at 117.596373 kV/s. The resulting higher Vpri
-   makes the unavailable recovery action progressively more stressful.
-4. At 0.426173 s, S6 still commands module 14 at level 2 while S8 enters level
-   0. This is the decisive S6/S8 action divergence at the runaway onset.
+3. S8 selects level 0. At the shared 0.426173 s timestamp, the pre-latch
+   observation still has the previously held level 1; the latch event then
+   changes the held command to level 0. The post-event command remains at
+   level 0. The first zero-phase cycle raises Vpri at 117.596373 kV/s, making
+   the unavailable recovery action progressively more stressful.
+4. Immediately before that latch event S8 is therefore still at level 1;
+   immediately after it S8 is at level 0 while S6 remains at level 2. This
+   event-ordered level-1-to-level-0 transition is the decisive S6/S8 action
+   divergence at the runaway onset.
 
 ## Candidate Contradiction
 
@@ -92,8 +96,9 @@ This is not a module-14 defect or a time-window defect, and adding a second
 controller on top would only mask the contradiction.
 
 S8 is therefore rejected and rolled back. S6 remains a voltage-path near-pass,
-not an all-constraint baseline. F5 at 620 uF/module remains the smallest full
-0.9 s all-constraint pass among the tested 720/620/520 uF values.
+not an all-constraint baseline. This rollback does not decide whether an
+isolated EPS candidate is worthwhile; that decision requires the separate
+state-aware reachability evidence in `v003_dab_eps_offline_feasibility.md`.
 
 ## Evidence Retention
 

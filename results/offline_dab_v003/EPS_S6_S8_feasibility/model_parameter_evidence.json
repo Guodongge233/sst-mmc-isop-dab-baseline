@@ -27,6 +27,8 @@
   "R_primary_winding_Ohm": 0.005,
   "R_secondary_winding_Ohm": 0.0048,
   "switch_Ron_Ohm": 0.001,
+  "R_primary_path_Ohm": 0.007,
+  "R_secondary_referred_Ohm": 0.0073725706250000007,
   "R_primary_referred_Ohm": 0.014372570625,
   "L_magnetizing_H": 0.0005,
   "primary_rated_V": 833,
