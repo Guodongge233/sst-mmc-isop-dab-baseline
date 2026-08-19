@@ -1,0 +1,182 @@
+function [phiBestLevel,deltaBestLevel,iPeakPrimaryBest, ...
+    iPeakSecondaryBest,pPrimaryBest,pSecondaryBest,feasibleBest, ...
+    currentViolationBest,fallbackResidualBest,costBest,vPredBest] = ...
+    v003_dab_eps_select_codegen(t,moduleIndex,iPrimaryMeasured, ...
+    iSecondaryMeasured,vPrimary,vLv,phiActiveLevel,deltaActiveLevel, ...
+    phiPlanLevel,deltaPlanLevel,pPrimaryPlan,pSecondaryPlan, ...
+    iPeakPrimaryPlan,iPeakSecondaryPlan,pBal,levelLimit,phaseSign, ...
+    secondaryShift,phiBias,fs,pMeasuredSecondary,pLoad,measuredLoss, ...
+    VlvRef,PmaxTotal,lvCapEstimate,Ts,wV,wP,wPhi,biasPrimary, ...
+    biasSecondary,balanceScale)
+%V003_DAB_EPS_SELECT_CODEGEN Exhaustive 15-by-13 symmetric EPS search.
+% Every current-feasible u=(phi,delta) candidate is ranked with the same
+% LVdc-energy, input/output-power, Vpri-spread, zero-sum balance, movement,
+% and current-centering objective used by the production SPS controller.
+% If no current-feasible candidate exists, the comparison changes only to
+% a normalized physical residual; it does not insert an arbitrary penalty.
+
+%#codegen
+N = 24;
+sampleCount = 50.0;
+dt = 1.0e-6;
+phiQuantum = 2.0*pi*fs*dt;
+secondaryOffset = round(secondaryShift*sampleCount);
+phiActiveGate = phiBias+phaseSign*phiActiveLevel*phiQuantum;
+phiActiveElectrical = round(phiActiveGate/phiQuantum)-secondaryOffset;
+primaryLimit = 1.20*sqrt(2.0)*140.0e3/833.0;
+secondaryLimit = 1.20*sqrt(2.0)*140.0e3/800.0;
+modulePowerScale = max(abs(PmaxTotal)/double(N),1.0);
+
+phiBestLevel = 0.0;
+deltaBestLevel = 0.0;
+iPeakPrimaryBest = 0.0;
+iPeakSecondaryBest = 0.0;
+pPrimaryBest = 0.0;
+pSecondaryBest = 0.0;
+feasibleBest = 0.0;
+currentViolationBest = 0.0;
+fallbackResidualBest = 0.0;
+costBest = 0.0;
+vPredBest = VlvRef;
+bestInitialized = 0.0;
+
+[boundaryPrimary,boundarySecondaryRef,prefixPeakPrimary, ...
+    prefixPeakSecondary] = v003_dab_eps_to_boundary_codegen( ...
+    t,moduleIndex,iPrimaryMeasured,iSecondaryMeasured, ...
+    vPrimary(moduleIndex),vLv,phiActiveElectrical,deltaActiveLevel);
+
+wPriAvg = 0.0;
+for j = 1:N
+    wPriAvg = wPriAvg+0.5*720e-6*vPrimary(j)*vPrimary(j);
+end
+wPriAvg = wPriAvg/double(N);
+
+for deltaLevel = 0:2:24
+    for phiLevel = -7:7
+        if abs(phiLevel) <= levelLimit
+            phiGate = phiBias+phaseSign*double(phiLevel)*phiQuantum;
+            phiElectrical = round(phiGate/phiQuantum)-secondaryOffset;
+            [iPeakPrimary,iPeakSecondary,pPrimary,pSecondary] = ...
+                v003_dab_eps_cycle_codegen(boundaryPrimary, ...
+                boundarySecondaryRef,prefixPeakPrimary, ...
+                prefixPeakSecondary,vPrimary(moduleIndex),vLv, ...
+                phiElectrical,double(deltaLevel));
+
+            pPrimaryCandidate = pPrimaryPlan;
+            pSecondaryCandidate = pSecondaryPlan;
+            peakPrimaryCandidate = iPeakPrimaryPlan;
+            peakSecondaryCandidate = iPeakSecondaryPlan;
+            pPrimaryCandidate(moduleIndex) = pPrimary;
+            pSecondaryCandidate(moduleIndex) = pSecondary;
+            peakPrimaryCandidate(moduleIndex) = iPeakPrimary;
+            peakSecondaryCandidate(moduleIndex) = iPeakSecondary;
+            pPrimaryTotal = sum(pPrimaryCandidate);
+            pSecondaryTotal = sum(pSecondaryCandidate);
+
+            moveMetric = abs(double(phiLevel)-phiPlanLevel(moduleIndex))+ ...
+                0.5*abs(double(deltaLevel)-deltaPlanLevel(moduleIndex));
+            [candidateCost,vPred] = eps_lv_energy_cost( ...
+                pSecondaryTotal+biasSecondary, ...
+                pPrimaryTotal+biasPrimary,pMeasuredSecondary,pLoad, ...
+                measuredLoss,vLv,VlvRef,moveMetric,PmaxTotal, ...
+                lvCapEstimate,Ts,wV,wP,wPhi);
+
+            vpriSum = max(sum_abs_codegen(vPrimary),100.0);
+            iSeriesPred = pPrimaryTotal/vpriSum;
+            wPriPred = zeros(1,N);
+            pInputModule = zeros(1,N);
+            balanceCost = 0.0;
+            currentCenterPrimary = 0.0;
+            currentCenterSecondary = 0.0;
+            maxPrimaryViolation = 0.0;
+            maxSecondaryViolation = 0.0;
+            for j = 1:N
+                pInputModule(j) = vPrimary(j)*iSeriesPred;
+                wPriPred(j) = 0.5*720e-6*vPrimary(j)*vPrimary(j)+ ...
+                    Ts*(pInputModule(j)-pPrimaryCandidate(j));
+                balanceError = (pPrimaryCandidate(j)- ...
+                    pInputModule(j)-pBal(j))/max(balanceScale,1.0);
+                balanceCost = balanceCost+balanceError*balanceError;
+                currentCenterPrimary = currentCenterPrimary+ ...
+                    (peakPrimaryCandidate(j)/primaryLimit)^2/double(N);
+                currentCenterSecondary = currentCenterSecondary+ ...
+                    (peakSecondaryCandidate(j)/secondaryLimit)^2/double(N);
+                maxPrimaryViolation = max(maxPrimaryViolation, ...
+                    max(peakPrimaryCandidate(j)/primaryLimit-1.0,0.0));
+                maxSecondaryViolation = max(maxSecondaryViolation, ...
+                    max(peakSecondaryCandidate(j)/secondaryLimit-1.0,0.0));
+            end
+            balanceCost = balanceCost/double(N);
+            vpriCost = std_codegen(wPriPred)/max(0.02*wPriAvg,1.0);
+            candidateCost = candidateCost+0.10*vpriCost*vpriCost+ ...
+                0.50*balanceCost+0.02*(currentCenterPrimary+ ...
+                currentCenterSecondary);
+
+            currentViolation = sqrt(maxPrimaryViolation^2+ ...
+                maxSecondaryViolation^2);
+            feasible = double(currentViolation <= 1.0e-12);
+            primaryTarget = pInputModule(moduleIndex)+pBal(moduleIndex);
+            secondaryTarget = primaryTarget-measuredLoss/double(N);
+            primaryResidual = (pPrimary-primaryTarget)/modulePowerScale;
+            secondaryResidual = (pSecondary-secondaryTarget)/modulePowerScale;
+            powerResidual = sqrt(0.5*(primaryResidual^2+ ...
+                secondaryResidual^2));
+            fallbackResidual = sqrt(currentViolation^2+powerResidual^2);
+
+            better = v003_dab_eps_candidate_better(feasible, ...
+                candidateCost,fallbackResidual,bestInitialized, ...
+                feasibleBest,costBest,fallbackResidualBest);
+            if better
+                phiBestLevel = double(phiLevel);
+                deltaBestLevel = double(deltaLevel);
+                iPeakPrimaryBest = iPeakPrimary;
+                iPeakSecondaryBest = iPeakSecondary;
+                pPrimaryBest = pPrimary;
+                pSecondaryBest = pSecondary;
+                feasibleBest = feasible;
+                currentViolationBest = currentViolation;
+                fallbackResidualBest = fallbackResidual;
+                costBest = candidateCost;
+                vPredBest = vPred;
+                bestInitialized = 1.0;
+            end
+        end
+    end
+end
+end
+
+function [cost,vPred] = eps_lv_energy_cost( ...
+    pPredSecondary,pPredPrimary,pDelayed,pLoad,pLoss,Vlv,VlvRef,move, ...
+    PmaxTotal,lvCapEstimate,Ts,wV,wP,wPhi)
+ceq = max(abs(lvCapEstimate),1.0e-6);
+eNow = 0.5*ceq*max(abs(Vlv),10.0)^2;
+predictionStepsAfterDelay = 3.0;
+ePred = max(eNow+Ts*(pDelayed-pLoad)+ ...
+    predictionStepsAfterDelay*Ts*(pPredSecondary-pLoad),0.0);
+vPred = sqrt(2.0*ePred/ceq);
+vErr = (vPred-VlvRef)/max(0.005*abs(VlvRef),1.0);
+pMismatchOut = (pPredSecondary-pLoad)/max(abs(PmaxTotal),1.0);
+pMismatchIn = (pPredPrimary-pLoad-pLoss)/max(abs(PmaxTotal),1.0);
+pOver = max((max(abs(pPredPrimary),abs(pPredSecondary))-PmaxTotal)/ ...
+    max(abs(PmaxTotal),1.0),0.0);
+cost = max(wV,0.0)*vErr*vErr+max(wP,0.0)*0.5* ...
+    (pMismatchOut*pMismatchOut+pMismatchIn*pMismatchIn)+ ...
+    max(wPhi,0.0)*move*move+100.0*pOver*pOver;
+end
+
+function value = sum_abs_codegen(x)
+value = 0.0;
+for k = 1:24
+    value = value+abs(x(k));
+end
+end
+
+function value = std_codegen(x)
+average = sum(x)/24.0;
+variance = 0.0;
+for k = 1:24
+    difference = x(k)-average;
+    variance = variance+difference*difference;
+end
+value = sqrt(variance/24.0);
+end

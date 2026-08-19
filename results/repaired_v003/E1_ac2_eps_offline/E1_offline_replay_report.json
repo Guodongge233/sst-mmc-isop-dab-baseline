@@ -1,0 +1,41 @@
+{
+  "schema": "v003_e1_eps_offline_replay_v1",
+  "dynamic_switching_simulation_run": false,
+  "fixture": "tests/fixtures/v003_dab_coupled_checkpoint_fixture.csv",
+  "state": "x=[IdcL; Isec/n]",
+  "candidate_grid": {
+    "phi_level": [
+      -7,
+      7
+    ],
+    "delta_level": [
+      0,
+      2,
+      24
+    ],
+    "candidate_count": 195
+  },
+  "primary_peak_limit_A": 285.21954199121245,
+  "secondary_peak_limit_A": 296.98484809834991,
+  "s6": {
+    "production_SPS_Ipk_primary_A": 300.16726037176312,
+    "production_SPS_Ipk_secondary_A": 292.91173894615287,
+    "E1_EPS_phi_level": 3,
+    "E1_EPS_delta_level": 2,
+    "E1_EPS_Ipk_primary_A": 234.5873411086917,
+    "E1_EPS_Ipk_secondary_A": 227.10134094596162,
+    "E1_EPS_Pprimary_W": 139807.85286878326,
+    "E1_EPS_Psecondary_W": 139289.10683266693,
+    "primary_peak_reduction_A": 65.579919263071417
+  },
+  "s8": {
+    "zero_phase_Pprimary_W": 246.43498753623373,
+    "recovery_phi_level": 1,
+    "recovery_Pprimary_W": 63072.650376036705,
+    "recovery_Ipk_primary_A": 279.32724180659284,
+    "recovery_Ipk_secondary_A": 265.98826669082746,
+    "recovery_current_feasible": true
+  },
+  "output_csv": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E1_ac2_eps_offline/E1_checkpoint_candidate_replay.csv",
+  "output_json": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E1_ac2_eps_offline/E1_offline_replay_report.json"
+}
