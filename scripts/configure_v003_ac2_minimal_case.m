@@ -12,7 +12,10 @@ if isfield(caseConfig,'C2_F')
 end
 values.FF_LvCapEstimate = plant.Clv_eq_F;
 
-if strcmp(caseConfig.candidateVariant,'energy_trajectory')
+if strcmp(caseConfig.candidateVariant,'s8_sps_state_current')
+    singleMechanism = ['Boundary-normalized SPS candidate-current ' ...
+        'prediction with feasible-first overcurrent handling.'];
+elseif strcmp(caseConfig.candidateVariant,'energy_trajectory')
     singleMechanism = ['Route the existing symmetric MPC executable ' ...
         'energy state eHold to reserve allocation and plant output.'];
 else
