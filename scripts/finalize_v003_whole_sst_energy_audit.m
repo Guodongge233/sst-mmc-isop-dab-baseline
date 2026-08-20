@@ -20,8 +20,11 @@ targetAuditWindow = 1.0e-3;
 windowCycles = min(max(round(targetAuditWindow/dt),1), ...
     max(floor(height(trace)/2),1));
 auditWindow = windowCycles*dt;
+% P_loss_total_est_W is the measured MMC input-to-DAB-primary loss estimate.
+% DAB copper is downstream of that boundary and is therefore deducted once.
+pDabCopper = trace.P_DAB_copper_W;
 pNet = trace.P_ac_true_W-trace.P_load_W- ...
-    trace.P_loss_total_est_W-pNumerical;
+    trace.P_loss_total_est_W-pDabCopper-pNumerical;
 rAudit = nan(height(trace),1);
 for k = windowCycles+1:height(trace)
     elapsed = t(k)-t(k-windowCycles);
@@ -47,6 +50,7 @@ result.whole_sst_residual_switch_cycle_rms_W = ...
 result.whole_sst_residual_switch_cycle_mean_W = ...
     result.whole_sst_residual_mean_W;
 result.whole_sst_numerical_loss_mean_W = mean(pNumerical(normal));
+result.whole_sst_dab_copper_loss_mean_W = mean(pDabCopper(normal));
 result.whole_sst_energy_audit_window_s = auditWindow;
 result.whole_sst_residual_rms_W = sqrt(mean(rAudit(normal).^2));
 result.whole_sst_residual_mean_W = mean(rAudit(normal));

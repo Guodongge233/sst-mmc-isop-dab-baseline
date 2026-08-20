@@ -1173,6 +1173,48 @@ metrics.P_DAB_primary_secondary_corrected_residual_rms_W = ...
 metrics.P_DAB_primary_secondary_corrected_residual_ratio = ...
     rms_value(bridgeResidualCorrected)/powerScale;
 
+[~,closurePower,closureCycle] = complete_cycle_average(tDbg, ...
+    dbg(:,[233 234 238]),plant.fs_DAB_Hz);
+pNumericalClosure = interp1(cycleTimeNumerical,cycleNumerical(:,3), ...
+    closureCycle.cycle_time_s,'previous','extrap');
+wMagStart = interpolate_unique(tDbg,dbg(:,229), ...
+    closureCycle.cycle_start_s);
+wMagEnd = interpolate_unique(tDbg,dbg(:,229), ...
+    closureCycle.cycle_end_s);
+closureCycles = table(closureCycle.cycle_start_s, ...
+    closureCycle.cycle_end_s,closureCycle.complete, ...
+    closurePower(:,1),closurePower(:,2),closurePower(:,3), ...
+    double(isTbe)*pNumericalClosure,wMagStart,wMagEnd, ...
+    'VariableNames',{'cycle_start_s','cycle_end_s','complete', ...
+    'Ppri_W','Psec_W','Pcu_W','Pnum_W','Wmag_start_J','Wmag_end_J'});
+loadedClosure = v003_dab_loaded_closure_metrics(closureCycles, ...
+    cfg.taskEvaluationStart_s,cfg.stopTime_s,cfg.taskMetricsEnable);
+metrics.dab_loaded_closure_applicable = loadedClosure.applicable;
+metrics.dab_loaded_closure_status = loadedClosure.status;
+metrics.dab_loaded_closure_window_start_s = loadedClosure.window_start_s;
+metrics.dab_loaded_closure_window_end_s = loadedClosure.window_end_s;
+metrics.dab_loaded_closure_window_duration_s = loadedClosure.window_duration_s;
+metrics.dab_loaded_closure_complete_cycle_count = ...
+    loadedClosure.complete_cycle_count;
+metrics.P_DAB_input = loadedClosure.P_DAB_input_W;
+metrics.P_DAB_actual = loadedClosure.P_DAB_actual_W;
+metrics.P_DAB_input_all_window_diagnostic_W = ...
+    mean(cyclePower(:,2),'omitnan');
+metrics.P_DAB_actual_all_window_diagnostic_W = ...
+    mean(cyclePower(:,3),'omitnan');
+metrics.P_DAB_loaded_E_primary_J = loadedClosure.E_primary_J;
+metrics.P_DAB_loaded_E_secondary_J = loadedClosure.E_secondary_J;
+metrics.P_DAB_loaded_E_copper_J = loadedClosure.E_copper_J;
+metrics.P_DAB_loaded_E_numerical_J = loadedClosure.E_numerical_J;
+metrics.P_DAB_loaded_delta_Wmag_J = loadedClosure.delta_Wmag_J;
+metrics.P_DAB_loaded_E_error_raw_J = loadedClosure.E_error_raw_J;
+metrics.P_DAB_loaded_E_error_corrected_J = ...
+    loadedClosure.E_error_corrected_J;
+metrics.P_DAB_loaded_E_through_J = loadedClosure.E_through_J;
+metrics.P_DAB_loaded_raw_closure_ratio = loadedClosure.raw_closure_ratio;
+metrics.P_DAB_loaded_closure_ratio = loadedClosure.closure_ratio;
+metrics.P_DAB_loaded_closure_limit = loadedClosure.closure_limit;
+
 vpriDbg = interp1(tVpri,vpri,tDbg,'previous','extrap');
 vlvDbg = interp1(tVlv,vlv,tDbg,'previous','extrap');
 idcDbg = interp1(tIdcL,idcL,tDbg,'previous','extrap');
@@ -1217,8 +1259,10 @@ else
     metrics.dab_power_model_pass = ...
         metrics.P_DAB_model_primary_error_rms_W < 0.05*plant.P_rated_W;
 end
-metrics.dab_bridge_power_pass = ...
-    metrics.P_DAB_primary_secondary_corrected_residual_ratio < 0.05;
+metrics.dab_bridge_power_applicable = loadedClosure.applicable;
+metrics.dab_bridge_power_status = loadedClosure.status;
+metrics.dab_bridge_power_pass = loadedClosure.pass;
+metrics.dab_bridge_power_required_pass = loadedClosure.required_pass;
 metrics.dab_cycle_sync_pass = boundaryViolationCount == 0;
 metrics.dab_zero_transfer_sync_pass = ...
     metrics.zero_transfer_gate_mismatch_count == 0;
@@ -1229,7 +1273,7 @@ metrics.dab_saturation_pass = ...
 metrics.dab_control_pass = metrics.dab_lv_normal_pass && ...
     metrics.dab_start_transient_pass && metrics.dab_vpri_pass && ...
     metrics.dab_current_pass && metrics.dab_power_model_pass && ...
-    metrics.dab_bridge_power_pass && metrics.dab_cycle_sync_pass && ...
+    metrics.dab_bridge_power_required_pass && metrics.dab_cycle_sync_pass && ...
     metrics.dab_zero_transfer_sync_pass && metrics.dab_saturation_pass;
 if ~metrics.dab_cycle_sync_pass
     metrics.dab_failure_class = "DAB mid-cycle phase update";
@@ -1245,7 +1289,7 @@ elseif ~metrics.dab_current_pass
     metrics.dab_failure_class = "DAB module current rating";
 elseif ~metrics.dab_power_model_pass
     metrics.dab_failure_class = "DAB model-to-primary power error";
-elseif ~metrics.dab_bridge_power_pass
+elseif metrics.dab_bridge_power_applicable && ~metrics.dab_bridge_power_pass
     metrics.dab_failure_class = "DAB primary-secondary power closure";
 elseif ~metrics.dab_saturation_pass
     metrics.dab_failure_class = "DAB persistent saturation";
@@ -1302,7 +1346,7 @@ pGlobal = pAll.*eventGlobal;
 pModule = sum(energyByModule.*double(eventByModule),2)./dt;
 end
 
-function [cycleTime,cycleData] = complete_cycle_average(t,x,fs)
+function [cycleTime,cycleData,cycleMeta] = complete_cycle_average(t,x,fs)
 dt = median(diff(t));
 samplesPerCycle = max(round(1.0/(fs*dt)),1);
 cycleNumber = floor((t+0.25*dt)*fs);
@@ -1315,11 +1359,24 @@ end
 cycleIds = cycleIds(keep);
 cycleTime = zeros(numel(cycleIds),1);
 cycleData = zeros(numel(cycleIds),size(x,2));
+cycleStart = double(cycleIds)/fs;
+cycleEnd = double(cycleIds+1)/fs;
+complete = false(numel(cycleIds),1);
 for k = 1:numel(cycleIds)
     use = cycleNumber == cycleIds(k);
     cycleTime(k) = mean(t(use));
     cycleData(k,:) = mean(x(use,:),1);
+    complete(k) = nnz(use) >= samplesPerCycle && ...
+        min(t(use)) <= cycleStart(k)+1.25*dt && ...
+        max(t(use)) >= cycleEnd(k)-1.25*dt;
 end
+cycleMeta = table(cycleTime,cycleStart,cycleEnd,complete, ...
+    'VariableNames',{'cycle_time_s','cycle_start_s','cycle_end_s','complete'});
+end
+
+function value = interpolate_unique(t,x,tQuery)
+[tUnique,index] = unique(t,'last');
+value = interp1(tUnique,x(index,:),tQuery,'linear','extrap');
 end
 
 function value = rms_value(x)
