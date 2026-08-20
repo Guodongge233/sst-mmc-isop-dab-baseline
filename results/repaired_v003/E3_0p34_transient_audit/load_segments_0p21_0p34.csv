@@ -1,0 +1,5 @@
+segment,start_s,end_s,power_start_W,power_end_W,profile_kind
+1,0.21,0.22,0,300000,smooth01_ramp
+2,0.22,0.3,300000,300000,plateau
+3,0.3,0.31,300000,1200000,smooth01_ramp
+4,0.31,0.34,1200000,1200000,plateau
