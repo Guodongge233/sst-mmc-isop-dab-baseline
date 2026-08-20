@@ -4,20 +4,23 @@ function metrics = v003_dab_loaded_closure_metrics( ...
 % Pnum is positive numerical dissipation reconstructed from module-local
 % Tustin/Backward Euler current jumps. It is subtracted from primary input.
 
-required = {'cycle_start_s','cycle_end_s','complete', ...
-    'Ppri_W','Psec_W','Pcu_W','Pnum_W','Wmag_start_J','Wmag_end_J'};
-assert(istable(cycles),'V003:DabClosure:Table', ...
-    'Cycle data must be supplied as a table.');
-assert(all(ismember(required,cycles.Properties.VariableNames)), ...
-    'V003:DabClosure:Schema','Cycle table is missing required variables.');
-
 metrics = empty_metrics(windowStart_s,windowEnd_s);
 if nargin < 4
     windowEnabled = true;
 end
-if ~logical(windowEnabled) || ...
-        ~(isfinite(windowStart_s) && isfinite(windowEnd_s) && ...
-        windowEnd_s > windowStart_s) || isempty(cycles)
+if ~logical(windowEnabled) || windowEnd_s <= windowStart_s
+    return;
+end
+metrics.applicable = true;
+metrics.status = "fail";
+metrics.required_pass = false;
+
+required = {'cycle_start_s','cycle_end_s','complete', ...
+    'Ppri_W','Psec_W','Pcu_W','Pnum_W','Wmag_start_J','Wmag_end_J'};
+if ~(isfinite(windowStart_s) && isfinite(windowEnd_s)) || ...
+        ~istable(cycles) || ...
+        ~all(ismember(required,cycles.Properties.VariableNames)) || ...
+        isempty(cycles)
     return;
 end
 

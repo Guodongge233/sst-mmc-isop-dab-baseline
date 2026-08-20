@@ -54,6 +54,21 @@ classdef test_v003_dab_metrics_applicability < matlab.unittest.TestCase
             testCase.verifyGreaterThan(metrics.closure_ratio,0.05);
         end
 
+        function testZeroThroughputLoadedWindowFailsOverall(testCase)
+            cycles = syntheticCycles(0.220,20,0.0,0.0,0.0,0.0,0.0);
+            metrics = v003_dab_loaded_closure_metrics(cycles,0.220,0.221);
+
+            testCase.verifyTrue(metrics.applicable);
+            testCase.verifyEqual(metrics.status,"fail");
+            testCase.verifyFalse(metrics.pass);
+            testCase.verifyFalse(metrics.required_pass);
+            testCase.verifyTrue(isnan(metrics.closure_ratio));
+
+            runnerDabControlPass = true && metrics.required_pass;
+            runnerOverallPass = true && runnerDabControlPass;
+            testCase.verifyFalse(runnerOverallPass);
+        end
+
         function testLoadedInputAndActualUseSelectedWindow(testCase)
             cycles = syntheticCycles(0.219,40,100e3,80e3,5e3,3e3,12e3);
             cycles.Ppri_W(21:end) = 120e3;
