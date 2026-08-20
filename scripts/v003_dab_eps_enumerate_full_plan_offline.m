@@ -1,4 +1,5 @@
-function candidates = v003_dab_eps_enumerate_full_plan_offline(s,moduleList)
+function candidates = v003_dab_eps_enumerate_full_plan_offline( ...
+    s,moduleList,activeModules)
 %V003_DAB_EPS_ENUMERATE_FULL_PLAN_OFFLINE Enumerate EPS post-action plans.
 % This is an offline evidence helper. It uses the approved coupled E2
 % predictor and the unchanged E2 cost, while exposing both the E2 local
@@ -7,7 +8,15 @@ function candidates = v003_dab_eps_enumerate_full_plan_offline(s,moduleList)
 if nargin < 2 || isempty(moduleList)
     moduleList = 1:24;
 end
+if nargin < 3
+    primaryLimit = s.primary_limit_A;
+    secondaryLimit = s.secondary_limit_A;
+    activeModules = find(max(s.future_primary_plan_A/primaryLimit- ...
+        1.0,0.0).^2+max(s.future_secondary_plan_A/secondaryLimit- ...
+        1.0,0.0).^2 > 0.0);
+end
 moduleList = reshape(double(moduleList),1,[]);
+activeModules = reshape(double(activeModules),1,[]);
 assert(all(moduleList >= 1 & moduleList <= 24 & ...
     moduleList == round(moduleList)), ...
     'V003:E3Replay:ModuleList','moduleList must contain modules 1:24.');
@@ -35,11 +44,17 @@ for module = moduleList
     candidates.e2_rank(order) = (1:numel(order)).';
     candidates.e2_chosen(best) = true;
 end
-[order,best] = rank_e3(candidates,find(candidates.grid_eligible));
 candidates.e3_rank = nan(height(candidates),1);
-candidates.e3_rank(order) = (1:numel(order)).';
 candidates.e3_chosen = false(height(candidates),1);
-candidates.e3_chosen(best) = true;
+candidates.recovery_active_module = ismember( ...
+    candidates.module,activeModules);
+recoveryRows = find(candidates.grid_eligible & ...
+    candidates.recovery_active_module);
+if ~isempty(recoveryRows)
+    [order,best] = rank_e3(candidates,recoveryRows);
+    candidates.e3_rank(order) = (1:numel(order)).';
+    candidates.e3_chosen(best) = true;
+end
 end
 
 function [boundaryPrimary,boundarySecondary,prefixPrimary, ...
@@ -256,5 +271,6 @@ row = struct('module',0,'phi_level',0,'delta_level',0, ...
     'full_plan_violation_max',0.0,'full_plan_feasible',false, ...
     'controllable_plan_violation',0.0,'terminal_plan_norm',0.0, ...
     'full_plan_recovery_residual',0.0,'e2_chosen',false, ...
-    'e2_rank',NaN,'e3_chosen',false,'e3_rank',NaN);
+    'e2_rank',NaN,'e3_chosen',false,'e3_rank',NaN, ...
+    'recovery_active_module',false);
 end

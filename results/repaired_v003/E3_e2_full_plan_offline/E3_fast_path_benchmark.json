@@ -1,0 +1,46 @@
+{
+  "schema": "v003_e3_fast_path_benchmark_v1",
+  "dynamic_switching_simulation_run": false,
+  "method": "MATLAB timeit after three explicit warm calls",
+  "matlab_version": "24.2.0.2712019 (R2024b)",
+  "candidate_cycle_slots": 50,
+  "boundary_propagation_note": "Segment count is candidate full-cycle propagation only; one module-boundary normalization per scanned module is not included.",
+  "cases": [
+    {
+      "name": "E2_warm",
+      "fixture_time_s": 0.318,
+      "active_module_count": 0,
+      "evaluated_candidate_count": 195,
+      "candidate_cycle_segment_updates": 9750,
+      "elapsed_ms": 0.56517665000000006,
+      "relative_to_warm_e2": 1
+    },
+    {
+      "name": "E3_healthy_fast_path",
+      "fixture_time_s": 0.318,
+      "active_module_count": 0,
+      "evaluated_candidate_count": 195,
+      "candidate_cycle_segment_updates": 9750,
+      "elapsed_ms": 0.55532665,
+      "relative_to_warm_e2": 0.98257182068650561
+    },
+    {
+      "name": "E3_one_module_recovery",
+      "fixture_time_s": 0.3198,
+      "active_module_count": 1,
+      "evaluated_candidate_count": 195,
+      "candidate_cycle_segment_updates": 9750,
+      "elapsed_ms": 0.61882664999999992,
+      "relative_to_warm_e2": 1.0949260731136008
+    },
+    {
+      "name": "E3_two_module_recovery",
+      "fixture_time_s": 0.4572,
+      "active_module_count": 2,
+      "evaluated_candidate_count": 390,
+      "candidate_cycle_segment_updates": 19500,
+      "elapsed_ms": 0.98694815000000014,
+      "relative_to_warm_e2": 1.7462649067331428
+    }
+  ]
+}

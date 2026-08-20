@@ -18,8 +18,10 @@ classdef test_v003_e3_eps_full_plan < matlab.unittest.TestCase
     methods (Test)
         function testFirstViolationIsForeignModuleAndE3RepairsPlan(testCase)
             s = failure_scenario(testCase.FailureFixture,0.319800);
-            selected = call_e3(s);
-            candidates = v003_dab_eps_enumerate_full_plan_offline(s,1:24);
+            selected = call_hybrid(s,s.outer_changed_module, ...
+                s.cursor_before);
+            candidates = v003_dab_eps_enumerate_full_plan_offline( ...
+                s,1:24,14);
             e2 = candidates(candidates.module == 12 & ...
                 candidates.e2_chosen,:);
 
@@ -32,13 +34,18 @@ classdef test_v003_e3_eps_full_plan < matlab.unittest.TestCase
             testCase.verifyEqual(selected.module,14);
             testCase.verifyEqual(selected.phi,2);
             testCase.verifyEqual(selected.delta,4);
+            testCase.verifyTrue(selected.recovery_active);
+            testCase.verifyEqual(selected.active_module_count,1);
+            testCase.verifyEqual(selected.candidate_count,195);
+            testCase.verifyEqual(selected.cursor_next,s.cursor_before);
             testCase.verifyTrue(selected.full_feasible);
             testCase.verifyEqual(selected.full_violation,0,AbsTol=1.0e-12);
         end
 
         function testAllInfeasibleUsesCandidateSpecificPlanRecovery(testCase)
             s = failure_scenario(testCase.FailureFixture,0.459700);
-            selected = call_e3(s);
+            selected = call_hybrid(s,s.outer_changed_module, ...
+                s.cursor_before);
             baseViolation = full_plan_violation(s.peak_primary_plan_A, ...
                 s.peak_secondary_plan_A,s);
 
@@ -47,6 +54,10 @@ classdef test_v003_e3_eps_full_plan < matlab.unittest.TestCase
             testCase.verifyEqual(selected.module,14);
             testCase.verifyEqual(selected.phi,2);
             testCase.verifyEqual(selected.delta,2);
+            testCase.verifyTrue(selected.recovery_active);
+            testCase.verifyEqual(selected.active_module_count,1);
+            testCase.verifyEqual(selected.candidate_count,195);
+            testCase.verifyEqual(future_active_modules(s),14);
             testCase.verifyFalse(selected.full_feasible);
             testCase.verifyEqual(baseViolation,0.090623731332542, ...
                 AbsTol=1.0e-12);
@@ -56,16 +67,42 @@ classdef test_v003_e3_eps_full_plan < matlab.unittest.TestCase
                 AbsTol=1.0e-12);
         end
 
-        function testEarlyE1WindowCounterfactualRemainsLowAction(testCase)
+        function testHealthyPathIsBitEquivalentToE2(testCase)
             s = failure_scenario(testCase.FailureFixture,0.083150);
-            selected = call_e3(s);
+            selected = call_hybrid(s,s.outer_changed_module, ...
+                s.cursor_before);
+            expected = call_e2(s,23);
+            expectedPhi = s.phi_plan_level;
+            expectedDelta = s.delta_plan_level;
+            expectedPhi(23) = expected.phi;
+            expectedDelta(23) = expected.delta;
 
-            testCase.verifyTrue(selected.full_feasible);
-            testCase.verifyEqual(selected.module,10);
+            testCase.verifyFalse(selected.recovery_active);
+            testCase.verifyEqual(selected.active_module_count,0);
+            testCase.verifyEqual(selected.candidate_count,117);
+            testCase.verifyEqual(selected.module,23);
             testCase.verifyEqual(selected.phi,0);
-            testCase.verifyEqual(selected.delta,0);
-            testCase.verifyLessThan(selected.primary_peak,30.0);
-            testCase.verifyLessThan(selected.secondary_peak,11.0);
+            testCase.verifyEqual(selected.delta,2);
+            testCase.verifyEqual(selected.cursor_next,23);
+            testCase.verifyEqual(selected.phi_vector,expectedPhi);
+            testCase.verifyEqual(selected.delta_vector,expectedDelta);
+            verify_selector_identity(testCase,selected,expected);
+            verify_plan_identity(testCase,s);
+        end
+
+        function testPrefixOnlyViolationUsesE2Path(testCase)
+            s = failure_scenario(testCase.FailureFixture,0.459650);
+            selected = call_hybrid(s,s.outer_changed_module, ...
+                s.cursor_before);
+            expected = call_e2(s,s.outer_changed_module);
+
+            testCase.verifyEmpty(future_active_modules(s));
+            testCase.verifyFalse(selected.recovery_active);
+            testCase.verifyEqual(selected.module,14);
+            testCase.verifyEqual(selected.phi,3);
+            testCase.verifyEqual(selected.delta,8);
+            testCase.verifyEqual(selected.cursor_next,s.cursor_before);
+            verify_selector_identity(testCase,selected,expected);
         end
 
         function testS6Module4StateUsesHealthyFullPlanCandidate(testCase)
@@ -75,7 +112,7 @@ classdef test_v003_e3_eps_full_plan < matlab.unittest.TestCase
             rows = sortrows(fixture(fixture.fixture_id == ...
                 "s6_module4_full_state",:),'module');
             s = s6_scenario(rows);
-            selected = call_e3(s);
+            selected = call_hybrid(s,4,0);
 
             testCase.verifyEqual(selected.module,4);
             testCase.verifyEqual(selected.phi,3);
@@ -86,6 +123,34 @@ classdef test_v003_e3_eps_full_plan < matlab.unittest.TestCase
                 226.964564916,AbsTol=1.0e-9);
             testCase.verifyEqual(selected.secondary_peak, ...
                 220.969111684,AbsTol=1.0e-9);
+        end
+
+        function testTwoActiveModulesAreBothScanned(testCase)
+            s = failure_scenario(testCase.FailureFixture,0.457200);
+            active = future_active_modules(s);
+            selected = call_hybrid(s,s.outer_changed_module, ...
+                s.cursor_before);
+            candidates = v003_dab_eps_enumerate_full_plan_offline( ...
+                s,1:24,active);
+            expected = candidates(candidates.e3_chosen,:);
+
+            testCase.verifyEqual(active,[2 14]);
+            testCase.verifyEqual(selected.active_module_count,2);
+            testCase.verifyEqual(selected.candidate_count,390);
+            testCase.verifyEqual(nnz( ...
+                candidates.recovery_active_module),390);
+            testCase.verifyEqual(selected.module,expected.module);
+            testCase.verifyEqual(selected.phi,expected.phi_level);
+            testCase.verifyEqual(selected.delta,expected.delta_level);
+            testCase.verifyEqual(selected.module,14);
+            testCase.verifyEqual(selected.phi,2);
+            testCase.verifyEqual(selected.delta,4);
+            testCase.verifyEqual(selected.full_violation, ...
+                0.029094768434542,AbsTol=1.0e-12);
+            testCase.verifyEqual(selected.controllable_violation, ...
+                0.000581318741331,AbsTol=1.0e-12);
+            testCase.verifyEqual(selected.full_violation, ...
+                expected.full_plan_violation,AbsTol=1.0e-12);
         end
 
         function testComparatorDiffersFromSharedGlobalBoolean(testCase)
@@ -118,10 +183,10 @@ classdef test_v003_e3_eps_full_plan < matlab.unittest.TestCase
             testCase.verifyEqual(e3Comparable,e2);
             testCase.verifyEqual(e3.candidateVariant,'e3_eps_full_plan');
             testCase.verifyEqual(e3.C2_F,520e-6,AbsTol=eps);
-            testCase.verifyEqual(dbg_lines(e3Source,256), ...
-                dbg_lines(e2Source,256));
+            testCase.verifyEqual(dbg_lines(e3Source,286), ...
+                dbg_lines(e2Source,286));
             testCase.verifyTrue(contains(e3Source, ...
-                'v003_dab_eps_select_e3_codegen'));
+                'v003_dab_eps_select_e3_hybrid_codegen'));
             testCase.verifyTrue(contains(selector, ...
                 'baseHardViolationSquared-'));
             testCase.verifyTrue(contains(selector, ...
@@ -129,6 +194,8 @@ classdef test_v003_e3_eps_full_plan < matlab.unittest.TestCase
             testCase.verifyFalse(contains(selector,'moduleIndex =='));
             testCase.verifyFalse(contains(selector,'t >'));
             testCase.verifyFalse(contains(selector,'1.0e30'));
+            testCase.verifyTrue(contains(selector, ...
+                'baseFutureContribution(moduleIndex) > 0.0'));
         end
 
         function testChartSyncNoMvdcAndDebugExtension(testCase)
@@ -165,6 +232,8 @@ s.future_secondary_plan_A = rows.plan_future_secondary_A.';
 s.terminal_primary_plan_A = rows.plan_terminal_primary_A.';
 s.terminal_secondary_plan_A = rows.plan_terminal_secondary_A.';
 s.p_balance_W = rows.p_balance_W.';
+s.outer_changed_module = rows.outer_changed_module(1);
+s.cursor_before = rows.e2_cursor_before(1);
 end
 
 function s = s6_scenario(rows)
@@ -214,11 +283,13 @@ s.primary_limit_A = 1.20*sqrt(2.0)*140.0e3/833.0;
 s.secondary_limit_A = 1.20*sqrt(2.0)*140.0e3/800.0;
 end
 
-function selected = call_e3(s)
-[module,phi,delta,primaryPeak,secondaryPeak,pPrimary,pSecondary, ...
-    localFeasible,localViolation,fullFeasible,fullFeasibleCount, ...
-    fullViolation,controllableViolation,recovery,cost,vPred] = ...
-    v003_dab_eps_select_e3_codegen(s.time_s,s.i_primary_A, ...
+function selected = call_hybrid(s,changedModule,cursor)
+[phiVector,deltaVector,cursorNext,module,primaryPeak,secondaryPeak, ...
+    pPrimary,pSecondary,localFeasible,localViolation,fullFeasible, ...
+    fullFeasibleCount,fullViolation,controllableViolation,recovery, ...
+    cost,vPred,recoveryActive,activeModuleCount,candidateCount] = ...
+    v003_dab_eps_select_e3_hybrid_codegen(s.time_s,changedModule,cursor, ...
+    s.i_primary_A, ...
     s.i_secondary_A,s.v_primary_V,s.v_lv_raw_V,s.v_lv_control_V, ...
     s.phi_active_level,s.delta_active_level,s.phi_plan_level, ...
     s.delta_plan_level,s.p_primary_plan_W,s.p_secondary_plan_W, ...
@@ -231,7 +302,11 @@ function selected = call_e3(s)
     s.control_period_s,s.weight_voltage,s.weight_power, ...
     s.weight_movement,s.bias_primary_W,s.bias_secondary_W, ...
     s.balance_scale_W);
+phi = phiVector(module);
+delta = deltaVector(module);
 selected = struct('module',module,'phi',phi,'delta',delta, ...
+    'phi_vector',phiVector,'delta_vector',deltaVector, ...
+    'cursor_next',cursorNext, ...
     'primary_peak',primaryPeak,'secondary_peak',secondaryPeak, ...
     'primary_power',pPrimary,'secondary_power',pSecondary, ...
     'local_feasible',logical(localFeasible), ...
@@ -239,7 +314,70 @@ selected = struct('module',module,'phi',phi,'delta',delta, ...
     logical(fullFeasible),'full_feasible_count',fullFeasibleCount, ...
     'full_violation',fullViolation,'controllable_violation', ...
     controllableViolation,'recovery',recovery,'cost',cost, ...
+    'predicted_vlv',vPred,'recovery_active',logical(recoveryActive), ...
+    'active_module_count',activeModuleCount, ...
+    'candidate_count',candidateCount);
+end
+
+function selected = call_e2(s,module)
+[phi,delta,primaryPeak,secondaryPeak,pPrimary,pSecondary,feasible, ...
+    violation,recovery,cost,vPred] = v003_dab_eps_select_e2_codegen( ...
+    s.time_s,module,s.i_primary_A(module),s.i_secondary_A(module), ...
+    s.v_primary_V,s.v_lv_raw_V,s.v_lv_control_V, ...
+    s.phi_active_level(module),s.delta_active_level(module), ...
+    s.phi_plan_level,s.delta_plan_level,s.p_primary_plan_W, ...
+    s.p_secondary_plan_W,s.peak_primary_plan_A, ...
+    s.peak_secondary_plan_A,s.p_balance_W,s.level_limit,s.phase_sign, ...
+    s.secondary_shift,s.phi_bias_rad,s.fs_Hz,s.p_measured_secondary_W, ...
+    s.p_load_W,s.measured_loss_W,800.0,s.p_max_total_W, ...
+    s.lv_cap_estimate_F,s.control_period_s,s.weight_voltage, ...
+    s.weight_power,s.weight_movement,s.bias_primary_W, ...
+    s.bias_secondary_W,s.balance_scale_W);
+selected = struct('phi',phi,'delta',delta,'primary_peak',primaryPeak, ...
+    'secondary_peak',secondaryPeak,'primary_power',pPrimary, ...
+    'secondary_power',pSecondary,'local_feasible',logical(feasible), ...
+    'local_violation',violation,'recovery',recovery,'cost',cost, ...
     'predicted_vlv',vPred);
+end
+
+function verify_selector_identity(testCase,actual,expected)
+testCase.verifyEqual(actual.phi,expected.phi);
+testCase.verifyEqual(actual.delta,expected.delta);
+testCase.verifyEqual(actual.primary_peak,expected.primary_peak);
+testCase.verifyEqual(actual.secondary_peak,expected.secondary_peak);
+testCase.verifyEqual(actual.primary_power,expected.primary_power);
+testCase.verifyEqual(actual.secondary_power,expected.secondary_power);
+testCase.verifyEqual(actual.local_feasible,expected.local_feasible);
+testCase.verifyEqual(actual.local_violation,expected.local_violation);
+testCase.verifyEqual(actual.recovery,expected.recovery);
+testCase.verifyEqual(actual.cost,expected.cost);
+testCase.verifyEqual(actual.predicted_vlv,expected.predicted_vlv);
+end
+
+function verify_plan_identity(testCase,s)
+[pPriE2,pSecE2,peakPriE2,peakSecE2,feasibleE2,violationE2] = ...
+    v003_dab_eps_plan_codegen(s.time_s,s.i_primary_A,s.i_secondary_A, ...
+    s.v_primary_V,s.v_lv_raw_V,s.phi_active_level, ...
+    s.delta_active_level,s.phi_plan_level,s.delta_plan_level, ...
+    s.phase_sign,s.secondary_shift,s.phi_bias_rad,s.fs_Hz);
+[pPriE3,pSecE3,peakPriE3,peakSecE3,~,~,~,~,feasibleE3,violationE3] = ...
+    v003_dab_eps_plan_e3_codegen(s.time_s,s.i_primary_A, ...
+    s.i_secondary_A,s.v_primary_V,s.v_lv_raw_V,s.phi_active_level, ...
+    s.delta_active_level,s.phi_plan_level,s.delta_plan_level, ...
+    s.phase_sign,s.secondary_shift,s.phi_bias_rad,s.fs_Hz);
+testCase.verifyEqual(pPriE3,pPriE2);
+testCase.verifyEqual(pSecE3,pSecE2);
+testCase.verifyEqual(peakPriE3,peakPriE2);
+testCase.verifyEqual(peakSecE3,peakSecE2);
+testCase.verifyEqual(feasibleE3,feasibleE2);
+testCase.verifyEqual(violationE3,violationE2);
+end
+
+function modules = future_active_modules(s)
+primary = max(s.future_primary_plan_A/s.primary_limit_A-1.0,0.0);
+secondary = max( ...
+    s.future_secondary_plan_A/s.secondary_limit_A-1.0,0.0);
+modules = find(primary.^2+secondary.^2 > 0.0);
 end
 
 function module = base_worst_module(s)
