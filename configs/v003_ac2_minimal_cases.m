@@ -78,6 +78,15 @@ switch char(string(caseId))
         cfg.finalEnergyWindow_s = 0.02;
         cfg.C2_F = 520.0e-6;
         cfg.candidateVariant = 'e2_eps_recovery';
+    case 'E3_ac2_eps_full_plan_0p52s_520uF_fixed_forecast'
+        cfg.id = char(string(caseId));
+        cfg.label = ['ac2 isolated full-plan constrained EPS ' ...
+            'candidate, 520 uF LVdc capacitance'];
+        cfg.stopTime_s = 0.52;
+        cfg.shortArmTarget_A = 1200.0;
+        cfg.finalEnergyWindow_s = 0.02;
+        cfg.C2_F = 520.0e-6;
+        cfg.candidateVariant = 'e3_eps_full_plan';
     otherwise
         error('V003:Ac2Minimal:UnknownCase', ...
             'Unknown isolated ac2 case: %s',char(string(caseId)));

@@ -12,7 +12,10 @@ if isfield(caseConfig,'C2_F')
 end
 values.FF_LvCapEstimate = plant.Clv_eq_F;
 
-if strcmp(caseConfig.candidateVariant,'e2_eps_recovery')
+if strcmp(caseConfig.candidateVariant,'e3_eps_full_plan')
+    singleMechanism = ['Evaluate each symmetric EPS action as a ' ...
+        'candidate-specific 24-module post-action current plan.'];
+elseif strcmp(caseConfig.candidateVariant,'e2_eps_recovery')
     singleMechanism = ['Preserve the outer SPS module power trajectory ' ...
         'while EPS minimizes local controllable current.'];
 elseif strcmp(caseConfig.candidateVariant,'e1_eps')
