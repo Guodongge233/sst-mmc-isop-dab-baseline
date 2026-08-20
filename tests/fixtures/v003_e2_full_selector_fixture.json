@@ -1,0 +1,42 @@
+{
+  "schema": "v003_e2_full_selector_fixture_v1",
+  "dynamic_switching_simulation_run": false,
+  "generated_from_existing_checkpoint_logs": true,
+  "module_rows_per_fixture": 24,
+  "outer_plan_evidence": "The source SPS controllers have no EPS layer. The outer phi plan is the pre-decision held 24-module vector with the update module replaced by its checkpoint-logged post-decision latch command.",
+  "delta_evidence": "Both source controllers are SPS-only, so deltaActive and deltaNext are physically zero for all 24 modules; no synthetic EPS state is added.",
+  "bias_evidence_boundary": "S6 and S8 predate E1 and do not log E1 persistent per-module active primary/secondary prediction arrays. Bias is therefore reconstructed as measured filtered side power minus same-snapshot coupled active-waveform prediction. It is physically consistent but is not claimed bit-exact to an unavailable E1/E2 persistent controller history.",
+  "events": [
+    {
+      "fixture_id": "s6_module4_full_state",
+      "source_case": "S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast",
+      "source_checkpoint": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast/S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast_raw_checkpoint.mat",
+      "decision_time_s": 0.4567,
+      "latch_time_s": 0.456744,
+      "update_module": 4,
+      "outer_phi_plan_level": 3,
+      "measured_primary_W": 2.22846979304328E+6,
+      "measured_secondary_W": 2.16919450355242E+6,
+      "instantaneous_active_prediction_primary_W": 2.3159934388273824E+6,
+      "instantaneous_active_prediction_secondary_W": 2.3105929307159479E+6,
+      "reconstructed_bias_primary_W": -87523.64578410238,
+      "reconstructed_bias_secondary_W": -141398.42716352781
+    },
+    {
+      "fixture_id": "s8_module14_full_state",
+      "source_case": "S8_ac2_sps_state_current_0p52s_520uF",
+      "source_checkpoint": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/S8_ac2_sps_state_current_0p52s_520uF/S8_ac2_sps_state_current_0p52s_520uF_raw_checkpoint.mat",
+      "decision_time_s": 0.42615,
+      "latch_time_s": 0.426173,
+      "update_module": 14,
+      "outer_phi_plan_level": 0,
+      "measured_primary_W": 1.65015163839878E+6,
+      "measured_secondary_W": 1.5988327199934982E+6,
+      "instantaneous_active_prediction_primary_W": 1.7088179186857652E+6,
+      "instantaneous_active_prediction_secondary_W": 1.7051086446618424E+6,
+      "reconstructed_bias_primary_W": -58666.280286985217,
+      "reconstructed_bias_secondary_W": -106275.9246683442
+    }
+  ],
+  "csv": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/tests/fixtures/v003_e2_full_selector_fixture.csv"
+}

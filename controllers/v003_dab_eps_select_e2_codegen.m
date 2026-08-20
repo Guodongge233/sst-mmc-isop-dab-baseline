@@ -53,8 +53,17 @@ for j = 1:N
     wPriAvg = wPriAvg+0.5*720e-6*vPrimary(j)*vPrimary(j);
 end
 wPriAvg = wPriAvg/double(N);
-planPrimaryTarget = pPrimaryPlan(moduleIndex);
-planSecondaryTarget = pSecondaryPlan(moduleIndex);
+% The EPS realization reference is the outer SPS action evaluated from the
+% same measured state and module boundary. deltaPlanLevel is the pending EPS
+% waveform state, so it must not feed back into the SPS power reference.
+phiReferenceGate = phiBias+ ...
+    phaseSign*phiPlanLevel(moduleIndex)*phiQuantum;
+phiReferenceElectrical = round(phiReferenceGate/phiQuantum)- ...
+    secondaryOffset;
+[~,~,planPrimaryTarget,planSecondaryTarget] = ...
+    v003_dab_eps_cycle_e2_codegen(boundaryPrimary, ...
+    boundarySecondaryRef,prefixPeakPrimary,prefixPeakSecondary, ...
+    vPrimary(moduleIndex),vLvElectrical,phiReferenceElectrical,0.0);
 
 for deltaLevel = 0:2:24
     for phiLevel = -7:7
