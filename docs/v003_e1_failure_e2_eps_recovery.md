@@ -17,9 +17,10 @@ Evidence sources:
 The replay now treats logged E1 commands only as independent validation. It
 never infers an outer plan from an observed command, changes that plan, or
 forces the observed candidate to be selected. The reconstructed E1 selector
-matches 400/516 complete 24-module command vectors. A mismatch marks all later
-rows as observed-command-conditioned one-step replays because the missing
-persistent outer state cannot then be recovered uniquely.
+matches 407/516 complete 24-module command vectors. A reconstructed-E1
+command mismatch marks all later rows as observed-command-conditioned
+one-step replays because the missing persistent outer state cannot then be
+recovered uniquely.
 
 ## SPS reference correction
 
@@ -33,6 +34,11 @@ phiRef = electrical_level(phiPlan(module))
 [Ppri_ref,Psec_ref] = coupled_cycle(xBoundary,Vpri,VlvRaw,phiRef,delta=0)
 ```
 
+The boundary and full-cycle calculation now calls the same online
+`v003_dab_eps_cycle_e2_codegen` helper and therefore uses the electrical turns
+ratio `833/800`. The independent outer SPS planner alone retains its original
+analytical power/current ratio `25/24`.
+
 For every other module, the aggregate LVdc/Vpri prediction continues to use
 its actual pending `phiNext,deltaNext`. The current module's actual
 `deltaNext` remains part of waveform movement cost, but it cannot enter the
@@ -43,26 +49,27 @@ self-reference:
 
 | Decision | Outer SPS | Old actual-EPS plan Ppri/Psec | Correct SPS reference Ppri/Psec |
 |---:|---:|---:|---:|
-| 0.083150 s | `phi=2`, `delta=0` | 84.709390 / 84.492702 kW | 94.195106 / 93.862512 kW |
-| 0.083850 s | `phi=1`, `delta=0` | 38.619206 / 38.444778 kW | 51.124094 / 50.921893 kW |
+| 0.083150 s | `phi=2`, `delta=0` | 84.709390 / 84.492702 kW | 94.161738 / 93.828602 kW |
+| 0.083850 s | `phi=1`, `delta=0` | 38.619206 / 38.444778 kW | 51.108580 / 50.905518 kW |
 
 The old values include the pending EPS `delta` and therefore move when E2
 moves. The corrected values represent the unchanged outer SPS action.
 
 ## Replay causality
 
-The first programmatically identified difference between the recorded E1
-command vector and the independent E2 counterfactual is:
+The first recorded-E1 versus reconstructed-E2 command mismatch is:
 
 | Event | Time | Recorded E1 action | Independent E2 replay |
 |---|---:|---|---|
-| Last common decision | 0.080350 s | module 4, `phi=1,delta=0` | same complete command vector |
-| First divergence | 0.080400 s | module 5, `phi=1,delta=0` | replay update module 24, `phi=1,delta=0` |
+| Last matching command | 0.080350 s | module 4, `phi=1,delta=0` | same complete command vector |
+| First recorded/reconstructed mismatch | 0.080400 s | module 5, `phi=1,delta=0` | replay update module 24, `phi=1,delta=0` |
 
 At 0.080400 s the complete command-vector Hamming distance is two because the
-recorded E1 update and replayed E2 update affect different modules. The input
-state at that decision is still on the common recorded prefix. From
-0.080450 s onward, rows are explicitly marked
+recorded E1 update and reconstructed outer replay update different modules.
+Consequently, 0.080400 s is not a proven first divergence of the inner E2
+recovery selector. The input state at that decision is still on the last
+recorded/reconstructed matching prefix. From 0.080450 s onward, rows are
+explicitly marked
 `observed_command_conditioned_one_step=true`: they evaluate E1 and E2 from the
 recorded failed-E1 state at that instant and do not establish E2 closed-loop
 stability.
@@ -142,7 +149,8 @@ same-snapshot coupled active-waveform prediction. This is a physically
 consistent complete selector input, but it is not claimed bit-exact to an
 unavailable E1/E2 persistent history.
 
-The same online E2 selector and an independent 195-candidate enumeration give:
+With the reconstructed checkpoint bias, the same online E2 selector and an
+independent 195-candidate enumeration give:
 
 | Fixture | Recorded outer SPS reference Ppri/Psec | Final E2 rank-1 action | Ppri/Psec | Ipk primary/secondary | Total cost |
 |---|---:|---:|---:|---:|---:|
@@ -153,11 +161,26 @@ For S6, the rank-1 cost components are: LVdc 0.000316773, power
 0.000000923, movement 0.002000000, Vpri 0.043971919, balance 0.012677955,
 current 0.010843439, and SPS-trajectory 0.001152522.
 
-For S8, the real outer SPS plan at the sampled decision is already zero, so a
-reference-preserving E2 selector also chooses zero. This fixture no longer
-supports the earlier synthetic claim that E2 necessarily avoids the S8
-zero-phase lock. It is retained as a truthful ranking/evidence boundary, not
-as a closed-loop recovery proof.
+The S6 bias is reconstructed from measured filtered side power minus the
+same-snapshot coupled active-waveform prediction:
+
+- Primary bias: -87.523646 kW.
+- Secondary bias: -141.398427 kW.
+
+Therefore `phi=3,delta=2` rank 1 is explicitly conditioned on that
+reconstructed bias and is not bit-exact evidence for unavailable persistent
+E1/E2 history. Setting both reconstructed biases to zero on the otherwise
+identical complete fixture changes rank 1 to `phi=3,delta=4`.
+
+For S8, `phi=0,delta=0` is the recorded plan from the rolled-back S8 outer
+controller, not an action shown to be reachable from the production/E2 outer
+planner. Re-evaluating the same snapshot with the unchanged production/E2 SPS
+outer-cost equation, while retaining the source S8 outer SPS bias and
+controller-voltage semantics, gives level-1 cost 5.183783 and level-0 cost
+5.694614, so level 1 is preferred. The reference-preserving E2 inner selector
+chooses zero only when conditioned on the rolled-back zero outer plan. This
+point therefore neither proves an E2-reachable zero-phase self-lock nor proves
+that E2 avoids such a self-lock.
 
 ## Predictor gap
 
@@ -186,8 +209,9 @@ prediction timing while Vpri/LVdc vary. No observer is added in this change.
 
 ## Evidence artifacts
 
-- `E1_decision_replay_0p080_0p106.csv`: all 516 one-step decisions, complete
-  logged/replayed command validation, clean SPS reference, and both selectors.
+- `E1_decision_replay_0p080_0p106.csv`: all 516 one-step decisions,
+  recorded-E1 versus reconstructed-E1/E2 command validation, clean SPS
+  reference, and both selectors.
 - `E1_key_candidate_replay.csv`: 195 candidates for each retained causal
   event with power, both current peaks, terminal current, every cost term,
   and E1/E2 rank.
@@ -198,4 +222,5 @@ prediction timing while Vpri/LVdc vary. No observer is added in this change.
   complete S6/S8 24-module selector inputs and evidence boundary.
 - `E2_checkpoint_fixture_replay.csv`, `.json`, and
   `E2_full_fixture_candidate_replay.csv`: online selection, all 195 candidates,
-  cost components, and final ranks for both complete fixtures.
+  reconstructed-bias/zero-bias conditioning, SPS outer-cost comparison, cost
+  components, and final ranks for both complete fixtures.
