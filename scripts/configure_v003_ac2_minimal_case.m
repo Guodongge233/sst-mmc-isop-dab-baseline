@@ -12,7 +12,10 @@ if isfield(caseConfig,'C2_F')
 end
 values.FF_LvCapEstimate = plant.Clv_eq_F;
 
-if strcmp(caseConfig.candidateVariant,'e1_eps')
+if strcmp(caseConfig.candidateVariant,'e2_eps_recovery')
+    singleMechanism = ['Preserve the outer SPS module power trajectory ' ...
+        'while EPS minimizes local controllable current.'];
+elseif strcmp(caseConfig.candidateVariant,'e1_eps')
     singleMechanism = ['Extend the existing DAB SPS phase candidate to ' ...
         'a symmetric primary-bridge EPS candidate u=(phi,delta).'];
 elseif strcmp(caseConfig.candidateVariant,'energy_trajectory')

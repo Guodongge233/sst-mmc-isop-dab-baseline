@@ -13,6 +13,10 @@ else
     caseConfig = v003_ac2_minimal_cases(caseInput);
 end
 if isfield(caseConfig,'candidateVariant') && ...
+        strcmp(caseConfig.candidateVariant,'e2_eps_recovery')
+    plant = v003_e2_eps_plant();
+    syncInfo = sync_v003_ac2_minimal_readonly(plant);
+elseif isfield(caseConfig,'candidateVariant') && ...
         strcmp(caseConfig.candidateVariant,'e1_eps')
     plant = v003_e1_eps_plant();
     syncInfo = sync_v003_ac2_minimal_readonly(plant);
