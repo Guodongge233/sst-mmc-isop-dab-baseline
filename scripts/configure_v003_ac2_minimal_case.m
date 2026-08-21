@@ -12,7 +12,13 @@ if isfield(caseConfig,'C2_F')
 end
 values.FF_LvCapEstimate = plant.Clv_eq_F;
 
-if strcmp(caseConfig.candidateVariant,'e3_eps_full_plan')
+if strcmp(caseConfig.candidateVariant,'e5_power_consistent_eps')
+    singleMechanism = ['Realize each existing S6 SPS module-power target ' ...
+        'with a power-consistent symmetric EPS waveform.'];
+elseif strcmp(caseConfig.candidateVariant,'e4_eps_allocator')
+    singleMechanism = ['Replace a predicted-overcurrent SPS waveform ' ...
+        'with a symmetric fixed-phi EPS waveform when one is feasible.'];
+elseif strcmp(caseConfig.candidateVariant,'e3_eps_full_plan')
     singleMechanism = ['Evaluate each symmetric EPS action as a ' ...
         'candidate-specific 24-module post-action current plan.'];
 elseif strcmp(caseConfig.candidateVariant,'e2_eps_recovery')

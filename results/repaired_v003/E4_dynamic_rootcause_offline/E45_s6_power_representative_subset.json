@@ -1,0 +1,35 @@
+{
+  "schema": "v003_e45_s6_power_representative_subset_v1",
+  "source_case": "S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast",
+  "source_checkpoint": "results/repaired_v003/S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast/S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast_raw_checkpoint.mat",
+  "window_start_s": 0.3,
+  "window_end_s": 0.485,
+  "cycle_period_s": 5E-5,
+  "cycle_count": 3700,
+  "required_failure_modules": [
+    4,
+    14
+  ],
+  "source_module_indices": [
+    4,
+    6,
+    14,
+    17
+  ],
+  "source_carrier_offset_samples": [
+    6,
+    10,
+    27,
+    33
+  ],
+  "secondary_target_mean_W": 249523.69734170398,
+  "primary_target_mean_W": 258352.84085770143,
+  "secondary_rms_error_W": 21789.566387973478,
+  "secondary_normalized_rms": 0.087324637379568415,
+  "secondary_mean_error_W": 44.589713953793471,
+  "secondary_max_abs_error_W": 106244.05575834136,
+  "primary_rms_error_W": 21943.02393067017,
+  "primary_normalized_rms": 0.084934324150730753,
+  "candidate_subset_count": 231,
+  "selection_rule": "Require modules 4 and 14; lexicographically minimize S6 cycle-average secondary normalized RMS error to all-24/6, then primary normalized RMS error, then secondary maximum absolute error."
+}

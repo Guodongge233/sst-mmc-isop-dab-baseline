@@ -1,0 +1,77 @@
+{
+  "schema": "v003_e45_4cell_switched_case_v1",
+  "generated_utc": "2026-08-21T22:13:04.499Z",
+  "case_id": "B11_S6_m4_m14_fixture",
+  "mode": 0,
+  "mode_name": "S6_SPS",
+  "common_s6_warmup_s": -1,
+  "electrical_warmup_s": 0.001,
+  "switching_model": true,
+  "full_sst": false,
+  "module_count": 4,
+  "model_file": "models/ISOP_DAB_4cell_v003_e45_switched.slx",
+  "controller_file": "controllers/ISOP_DAB_Controller_v003_e45_4cell.m",
+  "shared_algorithm_file": "controllers/v003_dab_e5_select_one_codegen.m",
+  "shared_gate_file": "controllers/v003_dab_eps_gates_n_codegen.m",
+  "model_sha256": "17f6f5588e6b970a0bb04233cd81d2662e699046a3adcc9b717be8d8d21c567e",
+  "controller_sha256": "2f76515903e7276d230c21a6a6b38733c4b656071a0363e0357716398f78cd60",
+  "shared_algorithm_sha256": "28a54e9fc95ab9c09855e46d7a8d3acb0c3ad539a29efe02bac0c7125f2479d8",
+  "physics": {
+    "C1_per_module_F": 0.00072,
+    "C2_per_module_F": 0.00052,
+    "Clv_equivalent_F": 0.00208,
+    "fs_Hz": 20000,
+    "gate_step_s": 1E-6,
+    "Vpri_nominal_V": 833,
+    "Vlv_nominal_V": 800,
+    "source_time_s": 0.3,
+    "Vmvdc_nominal_V": 3399.3997743056161,
+    "initial_Vpri_V": [
+      846.893901975637,
+      849.57006532624393,
+      868.54162874357155,
+      834.39417826016359
+    ],
+    "initial_IdcL_A": [
+      91.251825748029916,
+      -14.002092709640491,
+      62.422096263236654,
+      -20.48339940300599
+    ],
+    "initial_Isec_A": [
+      104.59742380799443,
+      -14.061525862878577,
+      41.608075531060216,
+      -34.389797176307717
+    ],
+    "initial_Imag_A": [
+      -9.2018826003955336,
+      -0.49762609130295066,
+      22.462359839939506,
+      12.544016854800564
+    ],
+    "initial_phi_level": [
+      1,
+      0,
+      1,
+      0
+    ],
+    "initial_delta_level": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "electrical_current_state_restore": "not_applied_dependent_SPS_state",
+    "source_module_indices": [
+      4,
+      6,
+      14,
+      17
+    ],
+    "rated_power_W": 400000
+  },
+  "metrics_file": "results/repaired_v003/E45_4cell_switched/B11_S6_m4_m14_fixture/B11_S6_m4_m14_fixture_metrics.csv",
+  "trace_file": "results/repaired_v003/E45_4cell_switched/B11_S6_m4_m14_fixture/B11_S6_m4_m14_fixture_trace.csv",
+  "plot_file": "results/repaired_v003/E45_4cell_switched/B11_S6_m4_m14_fixture/B11_S6_m4_m14_fixture_waveforms.png"
+}

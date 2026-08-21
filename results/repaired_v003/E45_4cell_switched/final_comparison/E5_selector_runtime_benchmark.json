@@ -1,0 +1,15 @@
+{
+  "schema": "v003_e5_selector_benchmark_v1",
+  "environment": "MATLAB interpreted desktop reference, not hardware WCET",
+  "module_count": 24,
+  "candidate_grid_per_violating_module": 195,
+  "safe_24module_ms": 0.21693975,
+  "one_violation_24module_ms": 0.89033975,
+  "one_violation_relative_to_safe": 4.1040876556739834,
+  "one_violation_candidate_count": 195,
+  "one_violation_substitution_count": 1,
+  "one_violation_unresolved_count": 0,
+  "max_segment_propagations_safe": 2376,
+  "max_segment_propagations_one_violation": 12126,
+  "max_segment_propagations_all_24_violating": 236376
+}

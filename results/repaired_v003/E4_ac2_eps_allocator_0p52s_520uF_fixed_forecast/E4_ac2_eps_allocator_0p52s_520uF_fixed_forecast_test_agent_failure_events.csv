@@ -1,0 +1,14 @@
+metric,kind,exists,time_s,actual_value,allowed_limit,excess,location
+LVdc first 792--808 V exit,first_violation,0,NaN,NaN,NaN,NaN,log_Vlv -> controller Vdc input
+IdcL first hard-limit exceed,first_violation,1,0.455977,291.313066673135,285.219541991,6.09352468213456,log_IdcL[14] -> controller input 20
+Isec first hard-limit exceed,first_violation,1,0.455977,322.681478848873,296.984848098,25.6966307508729,log_IdcSec[14] -> controller input 21
+raw arm first 1200 A exceed,first_violation,0,NaN,NaN,1200,NaN,log_i
+Vpri first bound violation,first_violation,0,NaN,NaN,NaN,NaN,log_Vpri[NaN] -> controller Vpri input
+FBSM first bound violation,first_violation,0,NaN,NaN,NaN,NaN,FBSM NaN capacitor measurement
+IdcL absolute maximum,maximum_or_minimum,1,0.481848,404.12134996841,285.219541991,118.90180797741,module 14 / log_IdcL
+Isec absolute maximum,maximum_or_minimum,1,0.481838,405.692445919334,296.984848098,108.707597821334,module 14 / log_IdcSec
+raw arm absolute maximum,maximum_or_minimum,1,0.340825,1123.74770893212,1200,-76.2522910678776,BP
+Vpri minimum,maximum_or_minimum,1,0.42108,789.819927158823,583.333333333333,206.486593825489,module 8
+Vpri maximum,maximum_or_minimum,1,0.42741,893.410563526391,1083.33333333333,-189.922769806942,module 17
+FBSM minimum,maximum_or_minimum,1,0.462738,1025.67527434416,987.3,38.3752743441572,CP2
+FBSM maximum,maximum_or_minimum,1,0.348482,1163.19411811437,1206.7,-43.5058818856348,BP15

@@ -1,0 +1,26 @@
+{
+  "schema": "v003_e45_reduced_comparison_v1",
+  "switching_bench": true,
+  "full_sst_simulation": false,
+  "source_modules": [
+    4,
+    6,
+    14,
+    17
+  ],
+  "S6_IdcL_peak_A": 280.342889613589,
+  "E4_IdcL_peak_A": 390.953297133634,
+  "E5_IdcL_peak_A": 275.235013017836,
+  "E5_IdcL_margin_below_S6_A": 5.1078765957529981,
+  "E5_primary_power_change_vs_S6_W": -0.82565024500945583,
+  "E5_secondary_power_change_vs_S6_W": -0.58183123500202782,
+  "E5_substitutions": 1,
+  "E5_unresolved": 0,
+  "E5_final_delta_level": 0,
+  "healthy_prefix_end_s": 0.157744,
+  "healthy_prefix_max_abs_difference": 0,
+  "comparison_csv": "E45_S6_E4_E5_comparison.csv",
+  "event_csv": "E45_E5_module4_event.csv",
+  "healthy_equivalence_csv": "E45_S6_E5_healthy_prefix_equivalence.csv",
+  "plot": "E45_S6_E4_E5_waveform_comparison.png"
+}

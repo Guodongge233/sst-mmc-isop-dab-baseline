@@ -1,0 +1,2 @@
+source_decision_time_s,module,phi_active_level,delta_active_level,sps_phi_plan_level,selected_phi_level,selected_delta_level,base_Ipk_primary_A,base_Ipk_secondary_A,selected_Ipk_primary_A,selected_Ipk_secondary_A,base_Pprimary_W,base_Psecondary_W,selected_Pprimary_W,selected_Psecondary_W,feasible_count,unresolved,candidate_count,selected_power_error_W
+0.4567,4,2,0,3,3,2,291.916721445512,286.133613343971,226.964564915591,220.969111684014,140985.523513789,140500.784696648,138819.732646181,138347.028602262,17,0,195,3054.39280321299

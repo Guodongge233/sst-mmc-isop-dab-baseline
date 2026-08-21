@@ -1,0 +1,77 @@
+{
+  "schema": "v003_e4_dynamic_rootcause_offline_v1",
+  "generated_utc": "2026-08-21T19:05:59.529Z",
+  "source_case": "E4_ac2_eps_allocator_0p52s_520uF_fixed_forecast",
+  "source_model_sha256": "07f6e535236294f635b5933853e2fc8413ec0d1bea952b5423e0c6ea868049b9",
+  "source_controller_sha256": "7a2a927c471959c3eb84b0f4334458b65baaefdfcc42370c723bc19e310100c2",
+  "switching_simulation_run": false,
+  "primary_limit_A": 285.21954199121245,
+  "secondary_limit_A": 296.98484809834991,
+  "phase_sign": 1,
+  "secondary_shift": 0,
+  "phi_bias": 0,
+  "module": 14,
+  "decision_count": 8997,
+  "substitution_count": 2020,
+  "unresolved_count": 1553,
+  "simultaneous_phi_delta_change_count": 99,
+  "events": {
+    "first_substitution_s": 0.31355,
+    "first_unresolved_s": 0.41545,
+    "first_actual_primary_exceed_s": 0.45597699999999997,
+    "first_actual_secondary_exceed_s": 0.45597699999999997,
+    "actual_primary_peak_s": 0.481848,
+    "pre_first_actual_exceed_decision_s": 0.45594999999999997,
+    "peak_cycle_decision_s": 0.48179999999999995
+  },
+  "max_actual_primary_A": 404.12134996840967,
+  "max_actual_secondary_A": 405.69244591933381,
+  "max_primary_underprediction_A": 157.59921605561215,
+  "max_secondary_underprediction_A": 161.11895384647778,
+  "final_delta_level": 2,
+  "predictor_error_by_transition": [
+    {
+      "transition": "held",
+      "count": 7140,
+      "primary_mean_error_A": -13.5938939632844,
+      "primary_max_error_A": 157.59921605561215,
+      "secondary_mean_error_A": -13.592788355848711,
+      "secondary_max_error_A": 161.11895384647778
+    },
+    {
+      "transition": "phi_only",
+      "count": 133,
+      "primary_mean_error_A": -9.2108956607443346,
+      "primary_max_error_A": 31.085491675890687,
+      "secondary_mean_error_A": -9.1081865240781248,
+      "secondary_max_error_A": 29.918869468763432
+    },
+    {
+      "transition": "delta_only",
+      "count": 1625,
+      "primary_mean_error_A": -71.527614349375312,
+      "primary_max_error_A": 145.77197849648218,
+      "secondary_mean_error_A": -75.571926999545639,
+      "secondary_max_error_A": 132.13914849883295
+    },
+    {
+      "transition": "phi_and_delta",
+      "count": 99,
+      "primary_mean_error_A": -17.523639531914739,
+      "primary_max_error_A": 150.18645206832963,
+      "secondary_mean_error_A": -22.73025531652263,
+      "secondary_max_error_A": 149.9857134522307
+    }
+  ],
+  "evidence_scope": {
+    "aggregate_action_counts": "exact final DBG281/DBG282 per decision",
+    "module14_candidate_replay": "final-recorded-sample-conditioned one-step replay; repeated chart calls at one timestamp overwrite the first-call DBG state",
+    "closed_loop_claim": false
+  },
+  "hypothesis": {
+    "outer_power_model": "dab_power_sps(phi) ignores active delta",
+    "actual_gate_model": "dab_eps_gates(phi,delta)",
+    "consequence": "measured bias corrects only the previous waveform; a new fixed-phi delta changes power after the outer SPS choice, so the next outer decision can increase phi while the allocator expands delta",
+    "classification": "model inconsistency followed by empty feasible sets"
+  }
+}

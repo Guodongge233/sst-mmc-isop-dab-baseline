@@ -13,6 +13,10 @@ else
     caseConfig = v003_ac2_minimal_cases(caseInput);
 end
 if isfield(caseConfig,'candidateVariant') && ...
+        strcmp(caseConfig.candidateVariant,'e5_power_consistent_eps')
+    plant = v003_e5_joint_eps_plant();
+    syncInfo = sync_v003_ac2_minimal_readonly(plant);
+elseif isfield(caseConfig,'candidateVariant') && ...
         strcmp(caseConfig.candidateVariant,'e4_eps_allocator')
     plant = v003_e4_eps_allocator_plant();
     syncInfo = sync_v003_ac2_minimal_readonly(plant);
