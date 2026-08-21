@@ -1,0 +1,26 @@
+{
+  "schema": "v003_e4_allocator_benchmark_v1",
+  "dynamic_switching_simulation_run": false,
+  "platform": {
+    "matlab_version": "24.2.0.2712019 (R2024b)",
+    "computer": "PCWIN64",
+    "timestamp_utc": "2026-08-21T08:17:16.927Z"
+  },
+  "healthy_24_modules": {
+    "elapsed_s": 0.0001024436,
+    "elapsed_ms": 0.1024436,
+    "candidate_cycles": 24,
+    "segment_propagations": 1774
+  },
+  "one_violation_24_modules": {
+    "elapsed_s": 0.0001302086,
+    "elapsed_ms": 0.1302086,
+    "candidate_cycles": 36,
+    "segment_propagations": 2374,
+    "relative_to_healthy": 1.2710271798335866
+  },
+  "benchmark_repetitions_per_block": 500,
+  "benchmark_blocks": 7,
+  "checksum": 7000,
+  "algorithmic_scale": "Healthy modules evaluate one SPS cycle each. A violating module adds the twelve nonzero fixed-phi delta cycles; work is linear in the number of predicted-unsafe modules."
+}
