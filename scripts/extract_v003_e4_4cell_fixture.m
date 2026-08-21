@@ -181,16 +181,38 @@ assert(isfile(rawFile),'V003:E4Fixture:RawCheckpoint', ...
     'Missing raw checkpoint for %s.',caseId);
 rawLoaded = load(rawFile,'out');
 rawOut = rawLoaded.out;
-[rawTime,rawDbgData] = ts_matrix(rawOut.log_DBG);
-mask = rawTime >= 0.300000 & rawTime <= 0.520000;
-commandTime = rawTime(mask);
-command = zeros(sum(mask),16);
+[rawTimeAll,rawDbgAll] = ts_matrix(rawOut.log_DBG);
+[~,finalRow] = unique(round(rawTimeAll/1.0e-6),'last');
+rawTime = rawTimeAll(finalRow);
+rawDbgData = rawDbgAll(finalRow,:);
+controlTime = rawDbgData(:,137);
+reconstructMask = rawTime >= 0.300000-0.25e-6 & ...
+    rawTime <= 0.500050+0.25e-6 & ...
+    controlTime >= 0.300000-0.25e-6 & ...
+    controlTime <= 0.500000+0.25e-6;
+rawTime = rawTime(reconstructMask);
+rawDbgData = rawDbgData(reconstructMask,:);
+controlTime = controlTime(reconstructMask);
+phiActive = rawDbgData(:,112+sourceModules);
+if size(rawDbgData,2) >= 256+max(sourceModules)
+    deltaActive = rawDbgData(:,256+sourceModules);
+else
+    deltaActive = zeros(size(phiActive));
+end
+carrierOffsets = round((sourceModules-1)*50.0/24.0);
+[futurePhi,futureDelta,stepsToBoundary] = ...
+    reconstruct_v003_future_latch_commands(rawTime,controlTime, ...
+    phiActive,deltaActive,carrierOffsets);
+controlSample = round(controlTime/1.0e-6);
+decision = [true;diff(controlSample) ~= 0];
+mask = decision & controlTime >= 0.300000-0.25e-6 & ...
+    controlTime <= 0.500000+0.25e-6;
+commandTime = controlTime(mask);
+command = zeros(sum(mask),24);
+command(:,1:4) = futurePhi(mask,:);
+command(:,5:8) = futureDelta(mask,:);
 for benchModule = 1:4
     module = sourceModules(benchModule);
-    command(:,benchModule) = rawDbgData(mask,112+module);
-    if size(rawDbgData,2) >= 256+module
-        command(:,4+benchModule) = rawDbgData(mask,256+module);
-    end
     command(:,8+benchModule) = interp1(sourceTime, ...
         dab{:,14+12*(module-1)},commandTime,'previous');
 end
@@ -202,10 +224,20 @@ command(:,15) = rawDbgData(mask,32);
 [rawVlvTime,rawVlvData] = ts_matrix(rawOut.log_Vlv);
 command(:,16) = interp1(rawVlvTime,rawVlvData(:,1), ...
     commandTime,'linear');
-names = {'phi_01_rad','phi_02_rad','phi_03_rad','phi_04_rad', ...
-    'delta_01_level','delta_02_level','delta_03_level','delta_04_level', ...
+% S6 has no EPS layer, so its recovered future waveform is exactly the
+% future outer SPS plan consumed by E5. E4 columns 17:20 are provenance only.
+command(:,17:20) = futurePhi(mask,:);
+command(:,21:24) = stepsToBoundary(mask,:);
+names = {'phi_next_01_rad','phi_next_02_rad', ...
+    'phi_next_03_rad','phi_next_04_rad', ...
+    'delta_next_01_level','delta_next_02_level', ...
+    'delta_next_03_level','delta_next_04_level', ...
     'Pmodel_01_W','Pmodel_02_W','Pmodel_03_W','Pmodel_04_W', ...
-    'substitution_count','unresolved_count','Pload_full_W','Vlv_V'};
+    'substitution_count','unresolved_count','Pload_full_W','Vlv_V', ...
+    'phi_sps_plan_next_01_rad','phi_sps_plan_next_02_rad', ...
+    'phi_sps_plan_next_03_rad','phi_sps_plan_next_04_rad', ...
+    'steps_to_boundary_01','steps_to_boundary_02', ...
+    'steps_to_boundary_03','steps_to_boundary_04'};
 commandReplay = array2table(command,'VariableNames',names);
 commandReplay = addvars(commandReplay,commandTime-0.300000,'Before',1, ...
     'NewVariableNames','time_local_s');

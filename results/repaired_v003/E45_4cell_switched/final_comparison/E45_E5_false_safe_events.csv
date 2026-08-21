@@ -1,0 +1,3 @@
+bench_decision_time_s,source_decision_time_s,bench_module,source_module,steps_to_boundary,phi_active_level,delta_active_level,phi_plan_level,phi_next_level,delta_next_level,predicted_primary_peak_A,predicted_secondary_peak_A,base_primary_peak_A,base_secondary_peak_A,actual_next_primary_peak_A,actual_next_secondary_peak_A,feasible_count,substitution,unresolved,false_safe,mode
+0.1878,0.4868,3,14,23,2,0,3,3,4,245.890717954474,234.115008783234,361.980756730375,362.780972739296,301.363481921465,292.894476494818,16,1,0,1,2
+0.19985,0.49885,3,14,23,2,0,3,3,4,249.654610673158,238.35039267835,366.144471785848,366.698955911257,305.167637935344,297.161308277877,17,1,0,1,2

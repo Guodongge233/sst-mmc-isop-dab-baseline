@@ -1,6 +1,6 @@
 {
   "schema": "v003_e45_4cell_switched_case_v1",
-  "generated_utc": "2026-08-21T22:13:16.125Z",
+  "generated_utc": "2026-08-21T23:06:12.615Z",
   "case_id": "B13_E5_m4_m14_fixture",
   "mode": 2,
   "mode_name": "E5_joint_candidate",
@@ -13,8 +13,9 @@
   "controller_file": "controllers/ISOP_DAB_Controller_v003_e45_4cell.m",
   "shared_algorithm_file": "controllers/v003_dab_e5_select_one_codegen.m",
   "shared_gate_file": "controllers/v003_dab_eps_gates_n_codegen.m",
-  "model_sha256": "17f6f5588e6b970a0bb04233cd81d2662e699046a3adcc9b717be8d8d21c567e",
-  "controller_sha256": "2f76515903e7276d230c21a6a6b38733c4b656071a0363e0357716398f78cd60",
+  "scheduler_file": "controllers/v003_dab_schedule_indices_codegen.m",
+  "model_sha256": "bd08aad7d2181241429f743553b18e98f8b35d3d04008bd3713bcc683582404a",
+  "controller_sha256": "999825ec9796d9395200c35ffeecf6bbe3c1386cee6a8135521b3886bb1bb2ec",
   "shared_algorithm_sha256": "28a54e9fc95ab9c09855e46d7a8d3acb0c3ad539a29efe02bac0c7125f2479d8",
   "physics": {
     "C1_per_module_F": 0.00072,
@@ -62,6 +63,7 @@
       0,
       0
     ],
+    "switch_Ron_Ohm": 0.001,
     "electrical_current_state_restore": "not_applied_dependent_SPS_state",
     "source_module_indices": [
       4,
@@ -73,5 +75,13 @@
   },
   "metrics_file": "results/repaired_v003/E45_4cell_switched/B13_E5_m4_m14_fixture/B13_E5_m4_m14_fixture_metrics.csv",
   "trace_file": "results/repaired_v003/E45_4cell_switched/B13_E5_m4_m14_fixture/B13_E5_m4_m14_fixture_trace.csv",
-  "plot_file": "results/repaired_v003/E45_4cell_switched/B13_E5_m4_m14_fixture/B13_E5_m4_m14_fixture_waveforms.png"
+  "plot_file": "results/repaired_v003/E45_4cell_switched/B13_E5_m4_m14_fixture/B13_E5_m4_m14_fixture_waveforms.png",
+  "m17_window_file": "results/repaired_v003/E45_4cell_switched/B13_E5_m4_m14_fixture/B13_E5_m4_m14_fixture_m17_window.csv",
+  "allocator_event_file": "results/repaired_v003/E45_4cell_switched/B13_E5_m4_m14_fixture/B13_E5_m4_m14_fixture_allocator_events.csv",
+  "scheduling": {
+    "common_fcs_period_s": 5E-5,
+    "module_latch": "next_local_carrier_boundary",
+    "selector_prefix": "held_waveform_to_future_module_boundary",
+    "future_plan_source": "checkpoint_reconstructed_next_S6_latch_command"
+  }
 }

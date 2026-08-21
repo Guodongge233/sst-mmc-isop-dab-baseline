@@ -1,0 +1,4 @@
+case_label,bench_decision_time_s,source_decision_time_s,bench_module,source_module,steps_to_boundary,phi_active_level,delta_active_level,phi_plan_level,phi_next_level,delta_next_level,predicted_primary_peak_A,predicted_secondary_peak_A,base_primary_peak_A,base_secondary_peak_A,actual_next_primary_peak_A,actual_next_secondary_peak_A,feasible_count,substitution,unresolved,false_safe,mode
+S6 SPS,0.1936,0.4926,4,17,17,2,0,3,3,0,268.206209292692,262.173280021376,268.206209292692,262.173280021376,258.900124453882,262.368190681187,1,0,0,0,0
+E4 fixed-phi EPS,0.1936,0.4926,4,17,17,2,0,2,2,0,187.659878723007,175.555585721625,187.659878723007,175.555585721625,184.04496486177,171.271169553763,1,0,0,0,1
+E5 power-consistent EPS,0.1936,0.4926,4,17,17,2,0,3,3,0,265.17019766909,264.076566636213,265.17019766909,264.076566636213,256.102489699854,264.336656022743,0,0,0,0,2

@@ -157,6 +157,78 @@ classdef test_v003_e5_power_consistent_eps < matlab.unittest.TestCase
             testCase.verifyEqual(info.dbg_size,'[286 1]');
         end
 
+        function reducedSchedulerCoversFutureInterleavedBoundaries(testCase)
+            offsets = [0 1 25 49];
+            [controlCycle,carrierCycle,steps] = ...
+                v003_dab_schedule_indices_codegen(0.0,4,offsets);
+            testCase.verifyEqual(controlCycle,0);
+            testCase.verifyEqual(carrierCycle(1:4),[0 0 0 0]);
+            testCase.verifyEqual(steps(1:4),[0 49 25 1]);
+            testCase.verifyEqual(min(steps(steps > 0)),1);
+            testCase.verifyEqual(max(steps),49);
+        end
+
+        function futurePlanComesFromNextModuleLatch(testCase)
+            [time,controlTime,phiActive,deltaActive,offsets] = ...
+                synthetic_future_plan_fixture();
+            [phiNext,deltaNext,steps] = ...
+                reconstruct_v003_future_latch_commands( ...
+                time,controlTime,phiActive,deltaActive,offsets);
+            testCase.verifyEqual(phiNext(1,:),[1 2 3 4]);
+            testCase.verifyEqual(deltaNext(1,:),[2 4 6 8]);
+            testCase.verifyEqual(steps(1,:),[0 49 25 1]);
+        end
+
+        function reducedControllerMatchesProductionSchedulingOrder(testCase)
+            bench = fileread(fullfile(testCase.RepoRoot,'controllers', ...
+                'ISOP_DAB_Controller_v003_e45_4cell.m'));
+            production = fileread(fullfile(testCase.RepoRoot,'controllers', ...
+                'SST_Controller_v003_e5_joint_eps.m'));
+            updateIndex = strfind(bench, ...
+                'controlUpdate = controlCycle > controlCycleLast;');
+            latchIndex = strfind(bench, ...
+                'if carrierCycle(module) > carrierCycleLast(module)');
+            testCase.verifyLessThan(updateIndex,latchIndex);
+            testCase.verifyTrue(contains(bench, ...
+                'futureSpsPlan = commandReplay(17:20);'));
+            testCase.verifyTrue(contains(bench, ...
+                'v003_dab_eps_to_boundary_n_codegen'));
+            testCase.verifyTrue(contains(production, ...
+                'if t+1.0e-12 >= tControlLast+0.99*Ts'));
+            testCase.verifyTrue(contains(production, ...
+                'if cycleNow > carrierCycleLast(j)'));
+        end
+
+        function reducedMetricsUsePrimaryChannelAndPhysicalRon(testCase)
+            runner = fileread(fullfile(testCase.RepoRoot,'scripts', ...
+                'run_v003_e45_4cell_switched_case.m'));
+            testCase.verifyTrue(contains(runner, ...
+                'dbg(taskDbg,3)-dbg(taskDbg,1)'));
+            testCase.verifyFalse(contains(runner, ...
+                'dbg(taskDbg,3)-dbg(taskDbg,2)'));
+            testCase.verifyTrue(contains(runner, ...
+                "'switch_Ron_Ohm',1.0e-3"));
+            plant = v003_e45_4cell_switched_plant();
+            testCase.verifyGreaterThanOrEqual(plant.replayDuration_s,0.195);
+        end
+
+        function reducedChartAndFuturePlanFixtureMatch(testCase)
+            plant = v003_e45_4cell_switched_plant();
+            load_system(plant.modelFile);
+            testCase.addTeardown(@() close_system(plant.modelName,0));
+            root = sfroot;
+            chart = find(root,'-isa','Stateflow.EMChart','Path', ...
+                [plant.modelName '/ISOP_DAB_Controller']);
+            testCase.verifyEqual(chart.Script,fileread(plant.controllerFile));
+            command = readtable(plant.commandReplayS6File);
+            testCase.verifyTrue(ismember('phi_sps_plan_next_01_rad', ...
+                command.Properties.VariableNames));
+            testCase.verifyFalse(ismember('phi_01_rad', ...
+                command.Properties.VariableNames));
+            testCase.verifyEqual(command{1,22:25},[44 40 23 17]);
+            testCase.verifyEqual(command{1,2:5},command{1,18:21});
+        end
+
         function metadataDescribesActualMechanism(testCase)
             cfg = v003_ac2_minimal_cases( ...
                 'E5_ac2_power_consistent_eps_0p52s_520uF_fixed_forecast');
@@ -186,6 +258,21 @@ classdef test_v003_e5_power_consistent_eps < matlab.unittest.TestCase
                 'with a symmetric fixed-phi EPS waveform when one is feasible.']);
         end
     end
+end
+
+function [time,controlTime,phiActive,deltaActive,offsets] = ...
+    synthetic_future_plan_fixture()
+time = (0:100).'*1.0e-6;
+controlTime = zeros(size(time));
+offsets = [0 1 25 49];
+steps = [0 49 25 1];
+phiActive = zeros(numel(time),4);
+deltaActive = zeros(numel(time),4);
+for module = 1:4
+    firstActiveRow = steps(module)+1;
+    phiActive(firstActiveRow:end,module) = module;
+    deltaActive(firstActiveRow:end,module) = 2*module;
+end
 end
 
 function row = s6_module4_fixture(repoRoot)

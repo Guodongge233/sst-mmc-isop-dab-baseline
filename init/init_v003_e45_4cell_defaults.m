@@ -83,8 +83,7 @@ values.E45TB_MVDC_SOURCE = shifted_replay_timeseries( ...
 command = readtable(commandFile);
 values.E45TB_CommandReplay = shifted_command_timeseries( ...
     command.time_local_s,command{:,2:end},sourceOffset, ...
-    plant.replayDuration_s,plant.warmupTime_s,plant.source_time_s, ...
-    plant.carrier_offset_samples);
+    plant.replayDuration_s,plant.warmupTime_s);
 loadPower = command.Pload_full_W*plant.N/24.0;
 values.E45TB_LoadPowerReplay_W = shifted_replay_timeseries( ...
     command.time_local_s,loadPower,sourceOffset, ...
@@ -113,30 +112,8 @@ output = timeseries(outputData,outputTime);
 end
 
 function output = shifted_command_timeseries( ...
-    time,data,offset,duration,warmupTime,sourceTime,carrierOffsets)
+    time,data,offset,duration,warmupTime)
 output = shifted_replay_timeseries(time,data,offset,duration,warmupTime);
-aligned = output.Data;
-controllerTime = sourceTime-warmupTime+output.Time;
-for module = 1:4
-    columns = [module 4+module 8+module];
-    held = aligned(1,columns);
-    for row = 1:size(aligned,1)
-        sample = floor(controllerTime(row)/1.0e-6+0.25);
-        atBoundary = mod(sample+round(carrierOffsets(module)),50) == 0;
-        if atBoundary
-            held = aligned(row,columns);
-        end
-        aligned(row,columns) = held;
-    end
-    changed = find(any(abs(diff(aligned(:,columns),1,1)) > 1.0e-12,2))+1;
-    for index = 1:numel(changed)
-        row = changed(index);
-        if row > 1
-            aligned(row-1,columns) = aligned(row,columns);
-        end
-    end
-end
-output = timeseries(aligned,output.Time);
 end
 
 end
