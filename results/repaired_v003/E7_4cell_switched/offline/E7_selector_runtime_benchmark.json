@@ -3,11 +3,12 @@
   "runtime": "MATLAB interpreted warm timeit",
   "dynamic_simulation_run": false,
   "candidate_grid_size_when_violating": 195,
+  "violating_fixture_current_A": 300,
   "edge_propagations_per_e7_candidate": 51,
-  "e6_healthy_ms": 0.0168397,
-  "e7_healthy_ms": 0.0072397,
-  "e6_violation_ms": 0.9219397,
-  "e7_violation_ms": 1.2418397,
-  "e7_to_e6_violation_ratio": 1.3469858169682898,
+  "e6_healthy_ms": 0.03034625,
+  "e7_healthy_ms": 0.00894625,
+  "e6_violation_ms": 1.06804625,
+  "e7_violation_ms": 1.27554625,
+  "e7_to_e6_violation_ratio": 1.194279976171444,
   "scope": "Host interpreted timing only; generated-code WCET is not established by this benchmark."
 }

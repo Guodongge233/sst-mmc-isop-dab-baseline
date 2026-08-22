@@ -1,0 +1,100 @@
+{
+  "schema": "v003_e7_source_half_step_edge_audit_v2",
+  "dynamic_simulation_run": false,
+  "dynamic_run_authorized": false,
+  "source_release": "R2024b",
+  "source_file": "D:/Matlab2024b/toolbox/physmod/powersys/powersys/sfun_spssw_discc_DSS.c",
+  "source_lines": {
+    "xkm12": [
+      3186,
+      3210
+    ],
+    "xkp12": [
+      3320,
+      3351
+    ],
+    "xobs": [
+      3353,
+      3372
+    ],
+    "xLast_uLast_save": [
+      3504,
+      3508
+    ],
+    "xnext": [
+      3510,
+      3555
+    ],
+    "xD_commit": 3597
+  },
+  "reduced_state_mapping": {
+    "x_definition": "x=[IdcL;Isec/n]",
+    "compiled_primary_current_state": 6,
+    "compiled_secondary_current_state": 7,
+    "compiled_state_mapping": "state6=x1; state7=-n*x2; state8=x1-x2"
+  },
+  "reduced_matrix_semantics": {
+    "As_old_equals_As_new": true,
+    "Bs_old_equals_Bs_new": true,
+    "explanation": "In the local two-state bridge-voltage model topology is represented by the signed input u, so M and R do not change. The compiled 17-state SPS network does change its full As/Bs matrices; that omitted network state is the evidence boundary of the reduced predictor.",
+    "As": [
+      [
+        0.99946848782657238,
+        -0.00055379325862252185
+      ],
+      [
+        -0.00052580748391833226,
+        0.99943756368999015
+      ]
+    ],
+    "Bs": [
+      [
+        0.075930310490307476,
+        -0.075115354846129689
+      ],
+      [
+        0.0751153548461297,
+        -0.076287680189213225
+      ]
+    ],
+    "source_half_A": [
+      [
+        0.99973424391328614,
+        -0.00027689662931126093
+      ],
+      [
+        -0.00026290374195916613,
+        0.99971878184499507
+      ]
+    ],
+    "source_half_B": [
+      [
+        0.037965155245153738,
+        -0.037557677423064845
+      ],
+      [
+        0.037557677423064852,
+        -0.038143840094606613
+      ]
+    ]
+  },
+  "edge_count": 14,
+  "joint_transition_combination_count": 12,
+  "primary_only_count": 7,
+  "secondary_only_count": 5,
+  "simultaneous_count": 2,
+  "reference_codegen_max_error_A": 1.1368683772161603E-13,
+  "source_1us_max_primary_error_A": 65.016994773047145,
+  "source_1us_max_secondary_error_A": 66.972108128348978,
+  "source_10us_max_primary_error_A": 67.408142923841467,
+  "source_10us_max_secondary_error_A": 69.43749097705691,
+  "rejected_e7_1us_max_primary_error_A": 0.050141911147619567,
+  "rejected_e7_1us_max_secondary_error_A": 0.051896144482689942,
+  "offline_cross_event_pass": false,
+  "stop_before_dynamic": true,
+  "fixture_csv": "tests/fixtures/v003_dab_e7_topology_edges.csv",
+  "one_step_csv": "results/repaired_v003/E7_4cell_switched/offline_source_corrected/E7_source_edge_1us.csv",
+  "ten_step_csv": "results/repaired_v003/E7_4cell_switched/offline_source_corrected/E7_source_edge_10us.csv",
+  "summary_csv": "results/repaired_v003/E7_4cell_switched/offline_source_corrected/E7_source_edge_summary.csv",
+  "plot": "results/repaired_v003/E7_4cell_switched/offline_source_corrected/E7_source_edge_error.png"
+}

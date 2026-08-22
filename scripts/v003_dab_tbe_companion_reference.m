@@ -1,39 +1,23 @@
 function result = v003_dab_tbe_companion_reference( ...
-    xMeasured,uBeforePrevious,uPrevious,uCurrent, ...
-    changedIntoMeasurement,changedOnPredictedEdge,parameters,dt)
-%V003_DAB_TBE_COMPANION_REFERENCE Matrix reference for SPS TBE switching.
+    xLast,xD,uLast,uCurrent,AsOld,BsOld,AsNew,BsNew,topologyChanged)
+%V003_DAB_TBE_COMPANION_REFERENCE Literal R2024b SPS source transcript.
+%
+% This desktop reference intentionally receives the discrete SPS matrices.
+% It does not call, or algebraically copy, the reduced code-generation helper.
 
-if nargin < 8
-    dt = parameters.time_step_s;
-end
-matrices = v003_dab_coupled_matrices(parameters,dt);
-M = matrices.M_H;
-R = matrices.R_Ohm;
-D = diag([1.0 -1.0]);
-AT = (M/dt+R/2.0)\(M/dt-R/2.0);
-BT = (M/dt+R/2.0)\D/2.0;
-ABE = (M/dt+R)\(M/dt);
-BBE = (M/dt+R)\D;
-
-if changedIntoMeasurement
-    correction = 0.5*(BT*(uBeforePrevious+uPrevious)+ ...
-        BBE*uPrevious);
-    zPrevious = (0.5*(AT+ABE))\(xMeasured-correction);
-    zCurrent = AT*zPrevious+BT*(uBeforePrevious+uPrevious);
+identity = eye(size(AsOld));
+if topologyChanged
+    xkm12 = ((AsOld+identity)/2.0)*xLast+(BsOld/2.0)*uLast;
+    xkp12 = ((AsNew+identity)/2.0)*xD+(BsNew/2.0)*uCurrent;
+    xobs = 0.5*(xkm12+xkp12);
+    xnext = ((AsNew+identity)/2.0)*xkp12+(BsNew/2.0)*uCurrent;
 else
-    zPrevious = xMeasured;
-    zCurrent = xMeasured;
+    xkm12 = NaN(size(xD));
+    xkp12 = NaN(size(xD));
+    xobs = xD;
+    xnext = AsNew*xD+BsNew*uCurrent;
 end
-
-zNext = AT*zCurrent+BT*(uPrevious+uCurrent);
-backwardEulerNext = ABE*zCurrent+BBE*uCurrent;
-if changedOnPredictedEdge
-    xNext = 0.5*(zNext+backwardEulerNext);
-else
-    xNext = zNext;
-end
-result = struct('x_next',xNext,'companion_current',zCurrent, ...
-    'companion_next',zNext,'recovered_previous_companion',zPrevious, ...
-    'backward_euler_next',backwardEulerNext,'AT',AT,'BT',BT, ...
-    'ABE',ABE,'BBE',BBE);
+result = struct('xkm12',xkm12,'xkp12',xkp12,'xobs',xobs, ...
+    'xnext',xnext,'xLastNext',xD,'xDNext',xnext, ...
+    'topology_changed',logical(topologyChanged));
 end

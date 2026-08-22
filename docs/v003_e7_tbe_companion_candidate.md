@@ -1,192 +1,250 @@
-# V003 E7 topology-change TBE companion candidate
+# V003 E7 SPS source-half-step correction and stop-loss
 
-## Scope and status
+## Status
 
-E7 is an isolated experiment based on `6b2d4d6`. It changes only the DAB
-candidate predictor at an electrical bridge-state transition. S6, E4, E5,
-E6, the outer SPS planner, candidate grid, ranking, gates, capacitances,
-load, MMC, FBSM and task-preview paths are unchanged.
+This follow-up corrects the mathematical interpretation rejected in
+`f7658d4`. It does not change the E7 selector, candidate grid, ranking,
+outer SPS planner, gates, plant, parameters, MMC, FBSM, load or S6 files.
 
-The offline edge audit and the single four-module switched validation pass.
-No full-SST dynamic simulation was run, so this is a reduced-bench result,
-not a production promotion claim.
+The corrected reduced map matches an independent literal transcription of
+the R2024b SPS source to `1.137e-13 A`, but it does not match the 14 saved
+physical switching edges: maximum 1 us errors are `65.017 A` primary and
+`66.972 A` secondary. The required offline gate therefore fails and no new
+four-module switching run was started. The successful B15 run in
+`f7658d4` used the rejected equation and is retained only as historical
+experiment evidence, not as promotion evidence.
 
-## Model identity
+## Authoritative R2024b algorithm
 
-- Full compile-only model:
-  `models/TFFMMC_fullMMC_ISOPDAB_v003_e7_tbe_comp_no_mvdc.slx`
-- Full controller source:
-  `controllers/SST_Controller_v003_e7_tbe_companion_eps.m`
-- Four-module switched model:
-  `models/ISOP_DAB_4cell_v003_e7_tbe_comp_switched.slx`
-- Four-module controller source:
-  `controllers/ISOP_DAB_Controller_v003_e7_4cell.m`
-- Candidate selector:
-  `controllers/v003_dab_e7_select_one_codegen.m`
-- Shared topology companion helpers:
-  `controllers/v003_dab_tbe_companion_init_codegen.m` and
-  `controllers/v003_dab_tbe_companion_edge_codegen.m`
-- Full-SST isolated case:
-  `E7_ac2_tbe_companion_0p52s_520uF_fixed_forecast`
+The authority is:
 
-The full model name is 47 characters and the reduced model name is 40,
-both below the SPS generated-name limit. Chart/source synchronization and
-zero-time update compile pass for both models. `DBG(1:286)` retains the E6
-meaning.
-
-## Powergui evidence
-
-R2024b compiles the four-module plant as:
-
-- `powergui`: Discrete, `Tustin/Backward Euler (TBE)`, 1 us;
-- generated function: `sfun_spssw_discc`;
-- `TBEON=1`;
-- 17 states, 35 inputs, 71 outputs and 33 switches.
-
-The installed source
 `D:/Matlab2024b/toolbox/physmod/powersys/powersys/sfun_spssw_discc_DSS.c`
-detects a switch change at line 3510, documents two half-step BE states at
-lines 3511-3523, and forms corrected observable outputs by their one-half
-interpolation at lines 3353-3372. The machine-readable evidence is
-`results/repaired_v003/E7_4cell_switched/offline/E7_powergui_network_audit.json`.
 
-The model parameters read with `get_param` are `n=833/800`, `fs=20 kHz`,
-`Lext=2.5 uH`, `Lp=5.3 uH`, `Ls=5.0 uH`, `Lm=0.5 mH`, `Rp=5 mOhm`,
-`Rs=4.8 mOhm`, and switch `Ron=1 mOhm`. The reduced case retains
-`C1=720 uF/module` and `C2=520 uF/module`.
-
-## Discrete equations
-
-For `x=[IdcL; Isec/n]`, `u=[Vpri*spri; n*Vlv*ssec]`:
+At `mdlOutputs(t_k)`, `xD` is the SPS discrete endpoint committed by the
+preceding `mdlUpdate`; `xLast` is the endpoint saved before that preceding
+update. `uLast` is saved with `xLast`. The source first keeps the old
+topology matrices, applies the switch rank-one matrix updates, and then has
+both old and new topology matrices available:
 
 ```text
-M dx/dt = -R x + D u,  D = diag(1,-1)
+xkm12 = (As_old + I)/2 * xLast + Bs_old/2 * uLast
+xkp12 = (As_new + I)/2 * xD    + Bs_new/2 * uCurrent
+xobs  = 0.5 * (xkm12 + xkp12)
+xnext = (As_new + I)/2 * xkp12 + Bs_new/2 * uCurrent
+```
+
+Source locations are:
+
+| Operation | R2024b source lines |
+|---|---:|
+| `xkm12` with old `As/Bs` | 3186-3210 |
+| switch matrix update old -> new | 3226-3308 |
+| `xkp12` with new `As/Bs` | 3320-3351 |
+| corrected output from `0.5*(xkm12+xkp12)` | 3353-3372 |
+| save `xLast=xD`, `uLast=uCurrent` | 3504-3508 |
+| calculate `xtmp=xnext` | 3510-3555 |
+| commit `xD=xtmp` | 3597 |
+
+Thus `xtmp` is not an alternative observable state. It is the temporary
+next endpoint committed to `xD`. On a sample with no switch change, the
+source uses:
+
+```text
+xobs  = xD
+xnext = As_new*xD + Bs_new*uCurrent
+```
+
+The rejected E7 equation was instead:
+
+```text
+zT  = As*z + Bs/2*(uOld+uNew)
+zBE = ABE*z + BBE*uNew
+x   = 0.5*(zT+zBE)
+```
+
+It averaged two full-step endpoints. Neither `zT` nor `zBE` is the source
+pair `xkm12/xkp12`, so its apparent edge accuracy was not source-derived.
+
+## Compiled-network mapping
+
+A zero-time R2024b compile and `power_analyze` of
+`ISOP_DAB_4cell_v003_e7_tbe_comp_switched` gives:
+
+- Discrete `Tustin/Backward Euler (TBE)`, `Ts=1 us`, `TBEON=1`;
+- generated `sfun_spssw_discc` network;
+- 17 independent states, 35 inputs, 71 outputs and 33 switches;
+- 24 `power_analyze` state names when seven dependent states are included.
+
+For DAB module 1, independent states 6, 7 and 8 are transformer winding 1,
+winding 2 and magnetizing current. The compiled output map proves:
+
+```text
+output row 55: IdcL = state6, direct feedthrough norm = 0
+output row 57: Isec = -state7, direct feedthrough norm = 0
+```
+
+With `n=833/800`, the approved local state maps to the SPS states as:
+
+```text
+x = [IdcL; Isec/n]
+state6 = x1
+state7 = -n*x2
+state8 = x1-x2 = ImagDab
+```
+
+The checkpoint identity `ImagDab=IdcL-Isec/n` fixes the sign and winding
+mapping. The mapping and zero feedthrough values are recorded in
+`E7_powergui_network_audit.json`.
+
+## Reduced two-state matrices
+
+The local electrical model remains:
+
+```text
+M dx/dt = -R*x + D*u
+x = [IdcL; Isec/n]
+u = [Vpri*spri; n*Vlv*ssec]
+D = diag(1,-1)
 M = [Lext+Lp+Lm, -Lm; -Lm, n^2*Ls+Lm]
 R = diag(Rp+2Ron, n^2*(Rs+2Ron))
 ```
 
-E6 treated the measured current as the uncorrected Tustin state on every
-edge:
+Using the model values `Lext=2.5 uH`, `Lp=5.3 uH`, `Ls=5.0 uH`,
+`Lm=0.5 mH`, `Rp=5 mOhm`, `Rs=4.8 mOhm`, `Ron=1 mOhm`, and `dt=1 us`:
 
 ```text
-AT = (M/dt + R/2)^-1 (M/dt - R/2)
-BT = (M/dt + R/2)^-1 D/2
-x[k+1] = AT*x[k] + BT*(u[k] + u[k+1])
+As = (M/dt+R/2)^-1 (M/dt-R/2)
+Bs = (M/dt+R/2)^-1 D
+H  = (As+I)/2
+G  = Bs/2
+
+As = [ 0.999468487826572  -0.000553793258623
+      -0.000525807483918   0.999437563689990 ]
+
+Bs = [ 0.075930310490307  -0.075115354846130
+       0.075115354846130  -0.076287680189213 ]
 ```
 
-E7 retains a separate uncorrected Tustin companion `z`:
+In this reduced coordinate system the bridge topology is represented by
+the signed input `u`, so `As_old=As_new=As` and `Bs_old=Bs_new=Bs`. This is
+a strict construction from the local physical circuit, not a fitted map.
+
+The full compiled 17-state SPS network is different: its full `As/Bs`
+matrices change with switch topology and include the LV capacitor, four C1
+states and all transformer states. The two-state predictor omits those
+network states. This distinction explains why source-faithful algebra in
+the reduced model need not reproduce the full switched-network output.
+
+## Initialization and propagation
+
+The electrical bridge voltage follows the generated gate by one 1 us SPS
+sample. For controller local slot `q`, the measured bridge topology is
+`s(q-1)`. Initialization therefore uses `s(q-3), s(q-2), s(q-1)`.
+
+Let `F,f` describe the source update that produced the current `xD` from
+the current `xLast`:
 
 ```text
-z[k+1] = AT*z[k] + BT*(u[k] + u[k+1])
-ABE = (M/dt + R)^-1 (M/dt)
-BBE = (M/dt + R)^-1 D
-b[k+1] = ABE*z[k] + BBE*u[k+1]
+F = H^2, f = (H+I)G*uPrevious   if the preceding topology changed
+F = As,  f = Bs*uPrevious       otherwise
+xD = F*xLast + f
 ```
 
-The observable current is:
+If the topology changed into the measured sample, the measured current is:
 
 ```text
-x[k+1] = z[k+1]                         no bridge-state change
-x[k+1] = 0.5*(z[k+1] + b[k+1])         bridge-state change
+y = 0.5*(H*xLast + G*uPrevious + H*xD + G*uCurrent)
 ```
 
-If the input measurement is itself a corrected switching sample, E7 first
-recovers the prior Tustin companion algebraically. This prevents the
-switching correction from being counted again on the following sample.
-The topology test is only
-`previous primary/secondary state ~= current primary/secondary state`; it
-has no module, time, current-direction, phase or bridge-arm exception.
+Substituting `xD=F*xLast+f` gives one nonsingular 2x2 solve for `xLast`.
+The current update is then applied, and propagation carries the exact
+source pair `(xLast,xD)` to the next output. Prefix, latch, all candidate
+cycle edges and the 49->0 closure edge use that pair. Peak, RMS and bridge
+power use the physical `xobs` samples, not either hidden endpoint.
 
-Prefix propagation, active-to-candidate latch, all 50 candidate-cycle
-edges, the 49-to-0 closure edge, peak/RMS and bridge-power integration use
-this same trajectory.
+The desktop reference directly executes the four source equations with
+matrix operations. It does not call the code-generation helper. A
+consecutive-switching test verifies no hidden-state drift.
 
-## Cross-edge audit
+## Fourteen-edge audit
 
-The fixture contains 14 independent topology-change edges spanning
-primary `+/-1 <-> 0`, primary direct `+1 <-> -1`, secondary
-`+1 <-> -1`, single-side and simultaneous commutation, positive/negative
-currents, and different Vpri values.
+The immutable fixture contains 14 independent saved topology edges from
+S8, S6 and E4: seven primary-only, five secondary-only and two simultaneous
+edges, covering 12 distinct joint transition combinations. It includes
+`+/-1 <-> 0`, direct `+1 <-> -1`, positive/negative currents and multiple
+Vpri values.
 
-| Discrete map | max 1 us IdcL error | max 1 us Isec error | max 10 us IdcL error | max 10 us Isec error |
+| Map | max 1 us IdcL error | max 1 us Isec error | max 10 us IdcL error | max 10 us Isec error |
 |---|---:|---:|---:|---:|
-| Pure Tustin | 47.461170 A | 49.744833 A | n/a | n/a |
-| Full-step BE | 32.463265 A | 33.438853 A | n/a | n/a |
-| E7 companion | 0.027514 A | 0.028707 A | 0.210002 A | 0.217762 A |
+| E6 Tustin | 47.461 A | 49.745 A | diagnostic only | diagnostic only |
+| rejected E7 full-step average | 0.050 A | 0.052 A | historical 0.210 A | historical 0.218 A |
+| corrected source-half-step reduced map | 65.017 A | 66.972 A | 67.408 A | 69.437 A |
 
-This is a single network-derived map across all edge classes; no event
-coefficient was fitted.
+The independent source transcription and code-generation helper agree to
+`1.137e-13 A`. Therefore the large error is not a transcription bug. For
+the S6 module-4 `+1 -> -1` primary edge at `0.456720 s`:
 
-## Saved-event replay
+| Quantity | IdcL | Isec |
+|---|---:|---:|
+| switched checkpoint | 76.093 A | 58.725 A |
+| E6 Tustin | 108.417 A | 92.021 A |
+| rejected E7 average | 76.128 A | 58.761 A |
+| corrected source-half-step reduced map | 140.741 A | 125.317 A |
 
-| Source decision | Action being checked | old E6 prediction | E7 prediction | switched actual | E7 selected action and prediction |
-|---|---|---:|---:|---:|---|
-| 0.486800 s | `(3,4)` | 245.891/234.115 A | 303.775/295.390 A | 301.363/292.894 A | `(3,2)`, 244.436/232.595 A |
-| 0.498850 s | `(3,4)` | 249.655/238.350 A | 307.556/299.643 A | 305.168/297.161 A | `(3,2)`, 248.203/236.835 A |
-| 0.498900 s | held `(3,2)` to SPS `(3,0)` | 274.643/272.213 A | 290.413/288.444 A | 285.674/283.541 A | `(3,2)`, 237.891/226.488 A |
+The rejected average happened to approximate the dependent current output
+jump of the full network. That fit does not validate its derivation.
 
-Values are `IdcL/Isec`. At 0.498900 s E7 converts the E6 false-safe into a
-detected base-plan violation and finds 12 feasible candidates.
+## Saved decision replay
 
-## One reduced switched run
+Values below are candidate-cycle peak `IdcL/Isec`, not one-step currents:
 
-Exactly one new switched case was run:
-`B15_E7_tbe_comp_m4_m14_fixture`, covering source 0.300-0.500 s and the
-module-17 0.492600 s window.
+| Source decision/action | E6 | rejected E7 | corrected source E7 | switched actual |
+|---|---:|---:|---:|---:|
+| `0.486800 s`, `(phi,delta)=(3,4)` | 245.891/234.115 | 303.775/295.390 | 361.658/356.663 | 301.363/292.894 |
+| `0.498850 s`, `(3,4)` | 249.655/238.350 | 307.556/299.643 | 365.455/360.934 | 305.168/297.161 |
+| `0.498900 s`, held `(3,2)` -> SPS `(3,0)` | 274.643/272.213 | 290.413/288.444 | 299.076/291.209 | 285.674/283.541 |
 
-| Metric | E7 result | Requirement/status |
-|---|---:|---|
-| IdcL peak | 278.837469 A | 6.382073 A below 285.219542 A |
-| Isec peak | 284.124367 A | 12.860481 A below 296.984848 A |
-| IdcL/Isec maximum RMS | 94.419475 / 97.582800 A | bounded |
-| LVdc | 797.098016-804.979351 V | within 792-808 V |
-| Vpri | 770.328914-918.373878 V | healthy |
-| false-safe events | 0 | pass |
-| task-window substitutions | 7 | diagnostic |
-| task-window unresolved | 0 | pass |
-| final delta | 0 | pass |
-| power closure ratio | 3.156692% | below 5% |
-| runtime | 11.5102 s | four-module bench |
+For the first two events, the corrected selector's base SPS action remains
+safe and it does not scan the candidate grid. At `0.498900 s`, the full
+peak is above the primary limit but the selector's existing future-only
+trigger does not scan; that selector behavior is deliberately unchanged in
+this reviewer-limited patch.
 
-The primary peak is associated with source module 14 at 0.499000 s; the
-secondary peak is associated with source module 17 at 0.463800 s. Four
-unresolved diagnostics occur at bench initialization before the task
-window; task-window unresolved remains zero.
+The reviewer-reported `0.498902 s` electrical sample is not present in the
+committed B15 trace, which is retained at 10 us resolution. No corrected
+value is fabricated from an unavailable hidden `xLast/xD` pair. The saved
+`0.498900 s` decision and complete-cycle peak above are the auditable local
+evidence; the 14 checkpoint-backed 1 us edges already fail the required
+cross-event condition.
 
-At the module-17 0.492600 s event, prediction is
-266.372323/261.999128 A and switched peak is
-258.793378/262.445459 A; it is not false-safe.
+## Decision and evidence
 
-The load command is exactly the same as S6. Mean secondary power is
-262046.992 W versus 262050.590 W in S6, a -3.597 W (-0.001373%) numerical
-trajectory difference; power-tracking RMS improves from 70074.276 W to
-70040.845 W. Thus the current reduction is not obtained by curtailing the
-required power, while the literal nonnegative mean-power difference is not
-claimed.
+The offline condition is false, so the mandated stop-loss applies:
 
-Compared with the same reduced S6 case, E7 lowers the primary peak by
-9.564243 A. Compared with E6, it lowers it by 6.836413 A and removes the
-one E6 false-safe event.
+```text
+offline_cross_event_pass = false
+stop_before_dynamic      = true
+new switching runs       = 0
+tester authorization     = no
+```
 
-## Runtime cost
+The warm interpreted benchmark uses a synthetic `300 A` state that is
+verified to enumerate all 195 candidates. E7 takes `1.2755 ms` versus
+`1.0680 ms` for E6 (`1.194x`); its healthy fast path takes `0.0089 ms`.
+These are host timings, not generated-code WCET results.
 
-Warm interpreted MATLAB timing is 0.0072 ms on a healthy fast path and
-1.2418 ms for one violating module's 195-candidate scan. The violating
-scan is 1.347 times E6. Each candidate uses 51 edge propagations. These are
-host timings, not generated-code WCET claims.
+No margin, guard, observer, fallback, weight change or event-specific
+coefficient was added. A future predictor would need either the relevant
+full-network SPS internal state/topology map or a separately justified
+projection that retains its missing energy states. That is outside this
+minimal correction.
 
-## Evidence and boundary
+Lightweight evidence:
 
-- Edge fixture: `tests/fixtures/v003_dab_e7_topology_edges.csv`
-- Edge audit: `results/repaired_v003/E7_4cell_switched/offline/`
-- Dynamic metrics and compact event tables:
-  `results/repaired_v003/E7_4cell_switched/B15_E7_tbe_comp_m4_m14_fixture/`
-- Comparison table and figure:
-  `results/repaired_v003/E7_4cell_switched/final_comparison/`
+- `results/repaired_v003/E7_4cell_switched/offline/E7_powergui_network_audit.json`
+- `results/repaired_v003/E7_4cell_switched/offline_source_corrected/E7_source_edge_audit.json`
+- `results/repaired_v003/E7_4cell_switched/offline_source_corrected/E7_source_edge_1us.csv`
+- `results/repaired_v003/E7_4cell_switched/offline_source_corrected/E7_source_edge_10us.csv`
+- `results/repaired_v003/E7_4cell_switched/offline_source_corrected/E7_source_saved_event_summary.csv`
 
-The 12.2 MB compact time trace and all MAT/checkpoint data remain local and
-are intentionally excluded from Git. A full-SST dynamic run remains the
-promotion boundary. Roll back E7 if that later validation introduces a
-new physical violation, a false-safe event, task-window unresolved action,
-or sustained delta; do not compensate such a failure by layering another
-controller over E7.
+No MAT file, checkpoint or large raw trace is part of this correction.

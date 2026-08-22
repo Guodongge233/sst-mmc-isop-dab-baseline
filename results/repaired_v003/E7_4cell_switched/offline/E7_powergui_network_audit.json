@@ -19,6 +19,20 @@
     "output_count": 71,
     "switch_count": 33
   },
+  "compiled_current_mapping": {
+    "independent_state_count": 17,
+    "power_analyze_state_count_including_dependent": 24,
+    "module1_primary_winding_state_index": 6,
+    "module1_secondary_winding_state_index": 7,
+    "module1_magnetizing_state_index": 8,
+    "IdcL_output_row": 55,
+    "Isec_output_row": 57,
+    "IdcL_from_state6": 1,
+    "Isec_from_state7": -1,
+    "IdcL_direct_feedthrough_norm": 0,
+    "Isec_direct_feedthrough_norm": 0,
+    "local_mapping": "state6=x1=IdcL; state7=-n*x2=-Isec; state8=x1-x2=ImagDab"
+  },
   "physical_parameters": {
     "n_primary_secondary": 1.04125,
     "fs_Hz": 20000,
@@ -34,15 +48,83 @@
   },
   "source_evidence": {
     "file": "D:/Matlab2024b/toolbox/physmod/powersys/powersys/sfun_spssw_discc_DSS.c",
-    "switch_change_detection_line": 3510,
-    "two_half_step_BE_lines": [
-      3511,
-      3523
+    "xkm12_lines": [
+      3186,
+      3210
     ],
-    "observable_interpolation_lines": [
+    "matrix_update_lines": [
+      3226,
+      3308
+    ],
+    "xkp12_lines": [
+      3320,
+      3351
+    ],
+    "xobs_lines": [
       3353,
       3372
     ],
-    "summary": "R2024b replaces the Tustin update with two half-step Backward-Euler states on switch changes and computes the observable output from their one-half interpolation."
+    "xLast_uLast_save_lines": [
+      3504,
+      3508
+    ],
+    "xnext_lines": [
+      3510,
+      3555
+    ],
+    "xD_commit_line": 3597,
+    "equations": {
+      "xkm12": "(As_old+I)/2*xLast + Bs_old/2*uLast",
+      "xkp12": "(As_new+I)/2*xD + Bs_new/2*uCurrent",
+      "xobs": "0.5*(xkm12+xkp12)",
+      "xnext": "(As_new+I)/2*xkp12 + Bs_new/2*uCurrent"
+    }
+  },
+  "reduced_two_state_map": {
+    "state": "[IdcL;Isec/n]",
+    "topology_representation": "signed bridge-voltage input u",
+    "As_old_equals_As_new": true,
+    "Bs_old_equals_Bs_new": true,
+    "As": [
+      [
+        0.99946848782657238,
+        -0.00055379325862252185
+      ],
+      [
+        -0.00052580748391833226,
+        0.99943756368999015
+      ]
+    ],
+    "Bs": [
+      [
+        0.075930310490307476,
+        -0.075115354846129689
+      ],
+      [
+        0.0751153548461297,
+        -0.076287680189213225
+      ]
+    ],
+    "source_half_A": [
+      [
+        0.99973424391328614,
+        -0.00027689662931126093
+      ],
+      [
+        -0.00026290374195916613,
+        0.99971878184499507
+      ]
+    ],
+    "source_half_B": [
+      [
+        0.037965155245153738,
+        -0.037557677423064845
+      ],
+      [
+        0.037557677423064852,
+        -0.038143840094606613
+      ]
+    ],
+    "boundary": "The compiled 17-state matrices change with switch topology. The two-state predictor strictly constructs its matrices from the local M/R circuit and treats measured Vpri/Vlv as exogenous inputs; it does not claim to retain the omitted capacitor/network states."
   }
 }

@@ -1,11 +1,9 @@
 classdef test_v003_e7_tbe_companion < matlab.unittest.TestCase
-    % Regression tests for the isolated E7 topology-change companion map.
+    % Regression tests for the isolated E7 SPS source-half-step map.
 
     properties
         RepoRoot
         N = 833.0/800.0
-        PrimaryLimit = 1.20*sqrt(2.0)*140.0e3/833.0
-        SecondaryLimit = 1.20*sqrt(2.0)*140.0e3/800.0
     end
 
     methods (TestClassSetup)
@@ -16,73 +14,136 @@ classdef test_v003_e7_tbe_companion < matlab.unittest.TestCase
     end
 
     methods (Test)
-        function codegenMatchesIndependentMatrixReference(testCase)
-            p = physical_parameters();
-            xMeasured = [154.845436251025;138.620233795706/testCase.N];
-            uBefore = [-1033.9;-testCase.N*797.44];
-            uPrevious = [-1033.9;-testCase.N*797.44];
-            uCurrent = [0.0;testCase.N*797.44];
-            reference = v003_dab_tbe_companion_reference(xMeasured, ...
-                uBefore,uPrevious,uCurrent,false,true,p,1.0e-6);
-            [zPrimary,zSecondary] = ...
-                v003_dab_tbe_companion_init_codegen(xMeasured(1), ...
-                xMeasured(2),1033.9,testCase.N*797.44, ...
-                -1,-1,-1,-1);
-            [zPrimaryNext,zSecondaryNext,iPrimaryNext,iSecondaryNext] = ...
-                v003_dab_tbe_companion_edge_codegen(zPrimary,zSecondary, ...
-                xMeasured(1),xMeasured(2),1033.9,testCase.N*797.44, ...
-                -1,-1,0,1);
-            testCase.verifyEqual([zPrimaryNext;zSecondaryNext], ...
-                reference.companion_next,'AbsTol',2.0e-12);
-            testCase.verifyEqual([iPrimaryNext;iSecondaryNext], ...
-                reference.x_next,'AbsTol',2.0e-12);
+        function installedSourceContainsAuthoritativeHalfSteps(testCase)
+            path = fullfile(matlabroot,'toolbox','physmod','powersys', ...
+                'powersys','sfun_spssw_discc_DSS.c');
+            source = fileread(path);
+            testCase.verifyTrue(contains(source, ...
+                '(As[j * nStates + i] + 1) * 0.5 * xLast[j]'));
+            testCase.verifyTrue(contains(source, ...
+                '(As[j * nStates + i] + 1) * 0.5 * xD[j]'));
+            testCase.verifyTrue(contains(source, ...
+                'Cs[j * nOutputs + i] * (xkp12[j] + xkm12[j]) * 0.5'));
+            testCase.verifyTrue(contains(source, ...
+                'memcpy(xLast, xD, nStates * sizeof(real_T))'));
         end
 
-        function checkpointEdgesHaveOnePhysicalMap(testCase)
-            fixture = topology_fixture(testCase.RepoRoot);
-            transitions = fixture(2:end,:);
-            previous = fixture(1:end-1,:);
-            changed = previous.primary_bridge_state ~= ...
-                transitions.primary_bridge_state | ...
-                previous.secondary_bridge_state ~= ...
-                transitions.secondary_bridge_state;
-            testCase.verifyGreaterThanOrEqual(nnz(changed),14);
-            testCase.verifyTrue(any(previous.primary_bridge_state(changed) == 0));
-            testCase.verifyTrue(any(transitions.primary_bridge_state(changed) == 0));
-            testCase.verifyTrue(any(abs(previous.primary_bridge_state(changed)- ...
-                transitions.primary_bridge_state(changed)) == 2));
-            testCase.verifyTrue(any(abs(previous.secondary_bridge_state(changed)- ...
-                transitions.secondary_bridge_state(changed)) == 2));
-
-            oneStep = readtable(fullfile(testCase.RepoRoot,'results', ...
-                'repaired_v003','E7_4cell_switched','offline', ...
-                'E7_topology_edge_1us.csv'));
-            edges = oneStep.topology_changed > 0.5;
-            testCase.verifyEqual(nnz(edges),14);
-            testCase.verifyLessThanOrEqual(max( ...
-                oneStep.companion_primary_error_A(edges)),0.027515);
-            testCase.verifyLessThanOrEqual(max( ...
-                oneStep.companion_secondary_error_A(edges)),0.028707);
-            testCase.verifyGreaterThan(max( ...
-                oneStep.tustin_primary_error_A(edges)),47.0);
-        end
-
-        function recoveredSwitchSampleContinuesOnCompanion(testCase)
-            p = physical_parameters();
-            xPreviousCompanion = [91.0;-42.0];
-            uBefore = [-880.0;-testCase.N*800.0];
-            uPrevious = [0.0;-testCase.N*800.0];
-            initialEdge = companion_from_state(xPreviousCompanion, ...
-                uBefore,uPrevious,true,p);
-            measured = initialEdge.x_next;
-            recovered = v003_dab_tbe_companion_reference(measured, ...
-                uBefore,uPrevious,uPrevious,true,false,p,1.0e-6);
-            testCase.verifyEqual(recovered.companion_current, ...
-                initialEdge.companion_next,'AbsTol',2.0e-12);
-            next = companion_from_state(initialEdge.companion_next, ...
-                uPrevious,uPrevious,false,p);
-            testCase.verifyEqual(recovered.x_next,next.x_next, ...
+        function codegenMatchesLiteralSourceTranscription(testCase)
+            [As,Bs] = reduced_matrices();
+            xLast = [91.0;-42.0];
+            xD = [87.0;-39.0];
+            uOld = [-880.0;-testCase.N*800.0];
+            uNew = [0.0;testCase.N*800.0];
+            reference = v003_dab_tbe_companion_reference(xLast,xD, ...
+                uOld,uNew,As,Bs,As,Bs,true);
+            outputs = cell(1,10);
+            [outputs{:}] = v003_dab_tbe_companion_edge_codegen( ...
+                xLast(1),xLast(2),xD(1),xD(2),17.0,-8.0,880.0, ...
+                testCase.N*800.0,-1,-1,0,1);
+            testCase.verifyEqual([outputs{1};outputs{2}],xD, ...
                 'AbsTol',2.0e-12);
+            testCase.verifyEqual([outputs{3};outputs{4}],reference.xnext, ...
+                'AbsTol',2.0e-12);
+            testCase.verifyEqual([outputs{5};outputs{6}],reference.xobs, ...
+                'AbsTol',2.0e-12);
+        end
+
+        function initRecoversSourcePairAcrossTwoSwitches(testCase)
+            [As,Bs] = reduced_matrices();
+            xLast = [46.0;-31.0];
+            xD = [51.0;-26.0];
+            vPrimary = 912.0;
+            vSecondary = testCase.N*799.0;
+            stateA = [-1;-1];
+            stateB = [0;1];
+            stateC = [1;-1];
+            uA = [vPrimary*stateA(1);vSecondary*stateA(2)];
+            uB = [vPrimary*stateB(1);vSecondary*stateB(2)];
+            uC = [vPrimary*stateC(1);vSecondary*stateC(2)];
+            previous = v003_dab_tbe_companion_reference(xLast,xD,uA,uB, ...
+                As,Bs,As,Bs,true);
+            current = v003_dab_tbe_companion_reference(xD,previous.xnext, ...
+                uB,uC,As,Bs,As,Bs,true);
+            [lastPrimary,lastSecondary,dPrimary,dSecondary] = ...
+                v003_dab_tbe_companion_init_codegen(current.xobs(1), ...
+                current.xobs(2),vPrimary,vSecondary,stateA(1),stateA(2), ...
+                stateB(1),stateB(2),stateC(1),stateC(2));
+            testCase.verifyEqual([lastPrimary;lastSecondary], ...
+                previous.xnext,'AbsTol',3.0e-11);
+            testCase.verifyEqual([dPrimary;dSecondary],current.xnext, ...
+                'AbsTol',3.0e-11);
+        end
+
+        function consecutiveSwitchingDoesNotDriftHiddenState(testCase)
+            [As,Bs] = reduced_matrices();
+            primary = [-1 -1 0 1 1 0 -1 1 -1 -1];
+            secondary = [-1 1 1 1 -1 -1 0 1 -1 1];
+            vPrimary = 905.0;
+            vSecondary = testCase.N*801.0;
+            xLastReference = [33.0;-19.0];
+            xDReference = [37.0;-16.0];
+            xLastCodegen = xLastReference;
+            xDCodegen = xDReference;
+            yPrevious = [12.0;-7.0];
+            for index = 2:numel(primary)
+                uOld = [vPrimary*primary(index-1); ...
+                    vSecondary*secondary(index-1)];
+                uNew = [vPrimary*primary(index); ...
+                    vSecondary*secondary(index)];
+                changed = primary(index-1) ~= primary(index) || ...
+                    secondary(index-1) ~= secondary(index);
+                reference = v003_dab_tbe_companion_reference( ...
+                    xLastReference,xDReference,uOld,uNew,As,Bs,As,Bs,changed);
+                outputs = cell(1,10);
+                [outputs{:}] = v003_dab_tbe_companion_edge_codegen( ...
+                    xLastCodegen(1),xLastCodegen(2),xDCodegen(1), ...
+                    xDCodegen(2),yPrevious(1),yPrevious(2),vPrimary, ...
+                    vSecondary,primary(index-1),secondary(index-1), ...
+                    primary(index),secondary(index));
+                xLastReference = reference.xLastNext;
+                xDReference = reference.xDNext;
+                xLastCodegen = [outputs{1};outputs{2}];
+                xDCodegen = [outputs{3};outputs{4}];
+                yPrevious = [outputs{5};outputs{6}];
+                testCase.verifyEqual(xLastCodegen,xLastReference, ...
+                    'AbsTol',4.0e-12);
+                testCase.verifyEqual(xDCodegen,xDReference, ...
+                    'AbsTol',4.0e-12);
+                testCase.verifyEqual(yPrevious,reference.xobs, ...
+                    'AbsTol',4.0e-12);
+            end
+        end
+
+        function checkpointFixtureHasRequestedEdgeCoverage(testCase)
+            fixture = topology_fixture(testCase.RepoRoot);
+            edges = fixture_edges(fixture);
+            testCase.verifyEqual(height(edges),14);
+            testCase.verifyEqual(nnz(edges.change_scope == "primary_only"),7);
+            testCase.verifyEqual(nnz(edges.change_scope == "secondary_only"),5);
+            testCase.verifyEqual(nnz(edges.change_scope == "simultaneous"),2);
+            combinations = unique(edges.primary_transition+"|"+ ...
+                edges.secondary_transition);
+            testCase.verifyEqual(numel(combinations),12);
+            cases = unique(edges.source_case);
+            testCase.verifyTrue(any(startsWith(cases,"E4_")));
+            testCase.verifyTrue(any(startsWith(cases,"S6_")));
+            testCase.verifyTrue(any(startsWith(cases,"S8_")));
+        end
+
+        function correctedOfflineEvidenceTriggersStopLoss(testCase)
+            directory = fullfile(testCase.RepoRoot,'results', ...
+                'repaired_v003','E7_4cell_switched', ...
+                'offline_source_corrected');
+            audit = jsondecode(fileread(fullfile(directory, ...
+                'E7_source_edge_audit.json')));
+            testCase.verifyEqual(audit.edge_count,14);
+            testCase.verifyEqual(audit.joint_transition_combination_count,12);
+            testCase.verifyLessThan(audit.reference_codegen_max_error_A, ...
+                1.0e-9);
+            testCase.verifyFalse(audit.offline_cross_event_pass);
+            testCase.verifyTrue(audit.stop_before_dynamic);
+            testCase.verifyGreaterThan(audit.source_1us_max_primary_error_A, ...
+                20.0);
         end
 
         function prefixCoversOneTwentyThreeAndFortyNineSteps(testCase)
@@ -99,24 +160,18 @@ classdef test_v003_e7_tbe_companion < matlab.unittest.TestCase
             end
         end
 
-        function savedEventsChangeFalseSafeCandidate(testCase)
+        function savedEventsUseCorrectedSourceMap(testCase)
             summary = readtable(fullfile(testCase.RepoRoot,'results', ...
-                'repaired_v003','E7_4cell_switched','offline', ...
-                'E7_saved_event_summary.csv'),'TextType','string');
+                'repaired_v003','E7_4cell_switched', ...
+                'offline_source_corrected', ...
+                'E7_source_saved_event_summary.csv'),'TextType','string');
             residual = summary(summary.event_id == ...
                 "m14_0p498900_e6_residual",:);
-            testCase.verifyEqual(residual.e7_base_primary_peak_A, ...
-                290.412773691088,'AbsTol',2.0e-9);
-            testCase.verifyEqual(residual.e7_base_secondary_peak_A, ...
-                288.444473423273,'AbsTol',2.0e-9);
-            testCase.verifyEqual([residual.e7_selected_phi_level, ...
-                residual.e7_selected_delta_level],[3 2]);
-            testCase.verifyEqual(residual.e7_selected_primary_peak_A, ...
-                237.891468869741,'AbsTol',2.0e-9);
-            testCase.verifyEqual(residual.e7_selected_secondary_peak_A, ...
-                226.487565589479,'AbsTol',2.0e-9);
-            testCase.verifyEqual(residual.e7_feasible_count,12);
-            testCase.verifyEqual(residual.e7_unresolved,0);
+            testCase.verifyEqual(height(residual),1);
+            testCase.verifyNotEqual(residual.source_e7_fixed_primary_peak_A, ...
+                residual.rejected_e7_fixed_primary_peak_A);
+            testCase.verifyTrue(isfinite( ...
+                residual.source_e7_selected_primary_peak_A));
         end
 
         function gridRetainsFluxBalanceAndSpsGateIdentity(testCase)
@@ -178,8 +233,6 @@ classdef test_v003_e7_tbe_companion < matlab.unittest.TestCase
                 [reducedPlant.modelName '/ISOP_DAB_Controller']);
             testCase.verifyEqual(chart.Script, ...
                 fileread(reducedPlant.controllerFile));
-            testCase.verifyEqual(reducedPlant.Clv_eq_F,4*520.0e-6, ...
-                'AbsTol',1.0e-15);
         end
     end
 end
@@ -189,21 +242,47 @@ fixture = readtable(fullfile(repoRoot,'tests','fixtures', ...
     'v003_dab_e7_topology_edges.csv'),'TextType','string');
 end
 
-function result = companion_from_state(z,uPrevious,uCurrent,changed,p)
+function edges = fixture_edges(fixture)
+edges = table();
+ids = unique(fixture.fixture_id,'stable');
+for fixtureIndex = 1:numel(ids)
+    rows = sortrows(fixture(fixture.fixture_id == ids(fixtureIndex),:), ...
+        'time_s');
+    for row = 3:height(rows)
+        p0 = rows.primary_bridge_state(row-1);
+        p1 = rows.primary_bridge_state(row);
+        s0 = rows.secondary_bridge_state(row-1);
+        s1 = rows.secondary_bridge_state(row);
+        if p0 == p1 && s0 == s1
+            continue;
+        end
+        if p0 ~= p1 && s0 ~= s1
+            scope = "simultaneous";
+        elseif p0 ~= p1
+            scope = "primary_only";
+        else
+            scope = "secondary_only";
+        end
+        one = table(rows.source_case(row),scope,transition_name(p0,p1), ...
+            transition_name(s0,s1),'VariableNames', ...
+            {'source_case','change_scope','primary_transition', ...
+            'secondary_transition'});
+        edges = [edges;one]; %#ok<AGROW>
+    end
+end
+end
+
+function value = transition_name(previous,current)
+value = string(sprintf('%+d_to_%+d',round(previous),round(current)));
+end
+
+function [As,Bs] = reduced_matrices()
+p = physical_parameters();
 matrices = v003_dab_coupled_matrices(p,1.0e-6);
 D = diag([1.0 -1.0]);
-AT = (matrices.M_H/1.0e-6+matrices.R_Ohm/2.0)\ ...
+As = (matrices.M_H/1.0e-6+matrices.R_Ohm/2.0)\ ...
     (matrices.M_H/1.0e-6-matrices.R_Ohm/2.0);
-BT = (matrices.M_H/1.0e-6+matrices.R_Ohm/2.0)\D/2.0;
-ABE = (matrices.M_H/1.0e-6+matrices.R_Ohm)\ ...
-    (matrices.M_H/1.0e-6);
-BBE = (matrices.M_H/1.0e-6+matrices.R_Ohm)\D;
-zNext = AT*z+BT*(uPrevious+uCurrent);
-xNext = zNext;
-if changed
-    xNext = 0.5*(zNext+ABE*z+BBE*uCurrent);
-end
-result = struct('x_next',xNext,'companion_next',zNext);
+Bs = (matrices.M_H/1.0e-6+matrices.R_Ohm/2.0)\D;
 end
 
 function p = physical_parameters()
