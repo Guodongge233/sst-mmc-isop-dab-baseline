@@ -33,6 +33,31 @@ classdef test_v003_4cell_solver_convergence < matlab.unittest.TestCase
                 testCase.Plant.targetLatch_s,'AbsTol',1.0e-15);
         end
 
+        function fixtureContainsExactTargetPrestateAndEnergy(testCase)
+            target = testCase.Fixture.target_prestate;
+            testCase.verifyEqual(target.Vlv_V,800.269887357309, ...
+                'AbsTol',1.0e-12);
+            testCase.verifyEqual(target.Vpri_V,[819.814443333987 ...
+                847.842764473370 876.766843709564 822.655938675124], ...
+                'AbsTol',1.0e-12);
+            testCase.verifyEqual(target.IdcL_A,[122.275287844012 ...
+                115.712700555781 16.4960690337917 -139.119811410446], ...
+                'AbsTol',1.0e-12);
+            testCase.verifyEqual(target.Isec_A,[139.848853206802 ...
+                127.531435445898 2.87315322873709 -154.228986882413], ...
+                'AbsTol',1.0e-12);
+            testCase.verifyEqual(target.energy.Wc1_J, ...
+                1021.109747916507,'AbsTol',1.0e-12);
+            testCase.verifyEqual(target.energy.Wlv_J, ...
+                666.049168315315,'AbsTol',1.0e-12);
+            testCase.verifyEqual(target.energy.Wmag_J, ...
+                0.451181510555976,'AbsTol',1.0e-15);
+            testCase.verifyEqual(target.energy.Wstored_total_J, ...
+                target.energy.Wc1_J+target.energy.Wlv_J+ ...
+                target.energy.Wmag_J,'AbsTol',1.0e-12);
+            testCase.verifyTrue(isfield(testCase.Fixture.initial,'energy'));
+        end
+
         function solverMatrixIsFixedAndMinuteScale(testCase)
             cases = v003_4cell_solver_convergence_cases();
             testCase.verifyEqual([cases.id], ...
@@ -43,7 +68,10 @@ classdef test_v003_4cell_solver_convergence < matlab.unittest.TestCase
                 'AbsTol',1.0e-18);
             testCase.verifyEqual(cases(4).model_solver,"ode23tb");
             testCase.verifyLessThanOrEqual(cases(4).max_step_s,0.05e-6);
-            testCase.verifyLessThan(sum([cases.estimated_steps]),6.0e5);
+            testCase.verifyLessThan( ...
+                sum([cases.nominal_minimum_steps]),6.0e5);
+            testCase.verifyGreaterThan( ...
+                sum([cases.raw_logged_payload_estimate_MiB]),0.0);
             testCase.verifyEqual([cases.gate_step_s], ...
                 repmat(1.0e-6,1,4),'AbsTol',1.0e-18);
         end
@@ -202,9 +230,123 @@ classdef test_v003_4cell_solver_convergence < matlab.unittest.TestCase
                 'v003_apply_4cell_solver_configuration.m'));
             testCase.verifyTrue(contains(runner,'native_window.csv'));
             testCase.verifyTrue(contains(runner,'common_1us_window.csv'));
+            testCase.verifyTrue(contains(runner, ...
+                'target_native_IdcL_bench_m03_peak_A'));
+            testCase.verifyTrue(contains(runner, ...
+                'target_edge_IdcL_adjacent_sample_delta_A'));
+            testCase.verifyFalse(contains(runner,"unique(time,'last')"));
             testCase.verifyTrue(contains(helper,"'LoadInitialState','off'"));
             testCase.verifyTrue(contains(runner,'close_system'));
             testCase.verifyFalse(contains(helper,"'LoadInitialState','on'"));
+        end
+
+
+        function targetSensitivitySetsSubMarginTolerances(testCase)
+            value = v003_4cell_target_peak_sensitivity( ...
+                testCase.Fixture,testCase.Plant);
+            testCase.verifyEqual(value.base_primary_peak_A, ...
+                274.643412486354,'AbsTol',1.0e-9);
+            testCase.verifyEqual(value.primary_gradient_A_per_unit, ...
+                [0.975123889248 -0.024883515437 ...
+                0.193979025312 0.110656191197], ...
+                'AbsTol',1.0e-9);
+            testCase.verifyLessThan(value.state_uncertainty_budget_A, ...
+                testCase.Plant.referenceMargin_A);
+            testCase.verifyLessThan(value.derived_state_tolerance(1),0.03);
+            testCase.verifyLessThan(value.derived_state_tolerance(3),0.15);
+        end
+
+        function fairnessRejectsCommonTargetOffset(testCase)
+            [initialStates,targetStates] = fixture_states(testCase.Fixture);
+            targetStates = offset_all_targets(targetStates,'IdcL_A',0.1);
+            [fairness,~] = v003_4cell_solver_fairness_metrics( ...
+                testCase.Fixture,initialStates,targetStates,true, ...
+                testCase.Plant,4);
+            testCase.verifyFalse(fairness.pass);
+            testCase.verifyFalse(fairness.target_prestate_vs_fixture_pass);
+            testCase.verifyTrue(fairness.target_prestate_cross_solver_pass);
+        end
+
+        function fairnessRejectsSingleSolverOffset(testCase)
+            [initialStates,targetStates] = fixture_states(testCase.Fixture);
+            targetStates = offset_one_target( ...
+                targetStates,2,'Vpri_V',1.0);
+            [fairness,~] = v003_4cell_solver_fairness_metrics( ...
+                testCase.Fixture,initialStates,targetStates,true, ...
+                testCase.Plant,4);
+            testCase.verifyFalse(fairness.pass);
+            testCase.verifyFalse(fairness.target_prestate_vs_fixture_pass);
+            testCase.verifyFalse(fairness.target_prestate_cross_solver_pass);
+        end
+
+        function fairnessRejectsIgnoredExplicitInitialState(testCase)
+            [initialStates,targetStates] = fixture_states(testCase.Fixture);
+            initialStates = offset_one_target( ...
+                initialStates,1,'Vpri_V',1.0e-3);
+            [fairness,~] = v003_4cell_solver_fairness_metrics( ...
+                testCase.Fixture,initialStates,targetStates,true, ...
+                testCase.Plant,4);
+            testCase.verifyFalse(fairness.pass);
+            testCase.verifyFalse( ...
+                fairness.explicit_initial_state_identity_pass);
+            testCase.verifyTrue(fairness.target_prestate_vs_fixture_pass);
+        end
+
+        function uncertaintyBudgetResolvesSmallError(testCase)
+            input = budget_input(testCase.Plant,0.01,0.01);
+            result = v003_4cell_peak_uncertainty_budget(input);
+            testCase.verifyLessThan(result.total_uncertainty_A, ...
+                testCase.Plant.referenceMargin_A);
+            testCase.verifyEqual(result.status,'ABOVE_LIMIT');
+            testCase.verifyTrue(result.conclusion_applicable);
+        end
+
+        function uncertaintyBudgetReturnsIndeterminate(testCase)
+            input = budget_input(testCase.Plant,0.50,0.01);
+            result = v003_4cell_peak_uncertainty_budget(input);
+            testCase.verifyGreaterThanOrEqual(result.total_uncertainty_A, ...
+                testCase.Plant.referenceMargin_A);
+            testCase.verifyEqual(result.status,'INDETERMINATE');
+            testCase.verifyFalse(result.conclusion_applicable);
+        end
+
+        function peakMetricsKeepFixedAndGlobalModule(testCase)
+            time = [0.0;1.0;2.0];
+            data = [0 0 0 0;1 10 8 3;2 4 7 1];
+            value = v003_4cell_peak_metrics( ...
+                time,data,true(size(time)),3);
+            testCase.verifyEqual(value.global_peak_A,10.0);
+            testCase.verifyEqual(value.global_peak_module,2);
+            testCase.verifyEqual(value.bench_module,3);
+            testCase.verifyEqual(value.bench_peak_A,8.0);
+            testCase.verifyEqual(value.per_module_peak_A,[2 10 8 3]);
+        end
+
+        function edgeMetricsPreserveDuplicateSamples(testCase)
+            nativeTime = [0.0;1.0e-6;1.0e-6;2.0e-6];
+            primary = [0.0;2.0;5.0;6.0];
+            secondary = [0.0;3.0;7.0;8.0];
+            commonTime = [0.0;1.0e-6;2.0e-6];
+            value = v003_4cell_edge_metrics(nativeTime,primary, ...
+                nativeTime,secondary,commonTime,[0.0;5.0;6.0], ...
+                [0.0;7.0;8.0],1.0e-6,1,1.0e-6);
+            testCase.verifyEqual( ...
+                value.primary_adjacent_sample_delta_A,3.0);
+            testCase.verifyEqual(value.primary_adjacent_sample_dt_s,0.0);
+            testCase.verifyTrue( ...
+                value.primary_duplicate_timestamp_state_available);
+            testCase.verifyEqual(value.common_1us_primary_increment_A,5.0);
+            testCase.verifyEqual(value.common_grid_step_s,1.0e-6);
+        end
+
+        function compactWindowCoversPrefixAndCandidateCycle(testCase)
+            plant = testCase.Plant;
+            testCase.verifyEqual(plant.targetWindowStart_s, ...
+                plant.targetDecision_s-10.0e-6,'AbsTol',1.0e-15);
+            testCase.verifyGreaterThanOrEqual(plant.targetWindowEnd_s, ...
+                plant.targetLatch_s+plant.Ts_control_s);
+            testCase.verifyEqual(plant.targetLatch_s- ...
+                plant.targetDecision_s,23.0e-6,'AbsTol',1.0e-15);
         end
     end
 end
@@ -213,4 +355,36 @@ function [controlCycle,carrierCycle] = schedule(sourceStart,time,offsets)
 sampleIndex = floor((sourceStart+time)/1.0e-6+0.25);
 controlCycle = floor(sampleIndex/50);
 carrierCycle = floor((sampleIndex+offsets)/50);
+end
+
+function [initialStates,targetStates] = fixture_states(fixture)
+initial = fixture.initial;
+initial.interpolation_uncertainty = zeros(1,4);
+target = fixture.target_prestate;
+target.interpolation_uncertainty = zeros(1,4);
+initialStates = repmat({initial},1,4);
+targetStates = repmat({target},1,4);
+end
+
+function states = offset_all_targets(states,field,value)
+for index = 1:numel(states)
+    states{index}.(field) = states{index}.(field)+value;
+end
+end
+
+function states = offset_one_target(states,index,field,value)
+states{index}.(field) = states{index}.(field)+value;
+end
+
+function input = budget_input(plant,sampling,interpolation)
+input = struct('hardware_limit_A',plant.primary_limit_A, ...
+    'approved_peak_A',plant.referencePeak_A, ...
+    'continuous_peak_A',285.680, ...
+    'small_step_peak_A',285.670, ...
+    'richardson_peak_A',285.675, ...
+    'state_mismatch',zeros(1,4), ...
+    'sensitivity_A_per_unit',ones(1,4), ...
+    'sampling_uncertainty_A',sampling, ...
+    'interpolation_uncertainty_A',interpolation, ...
+    'fairness_pass',true);
 end

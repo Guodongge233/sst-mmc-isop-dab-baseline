@@ -25,17 +25,12 @@ cfg.sourceStop_s = 0.499010;
 cfg.targetDecision_s = cfg.sourceTargetDecision_s-cfg.sourceStart_s;
 cfg.targetLatch_s = cfg.sourceTargetLatch_s-cfg.sourceStart_s;
 cfg.stopTime_s = cfg.sourceStop_s-cfg.sourceStart_s;
-cfg.preTargetTime_s = cfg.targetDecision_s-cfg.Ts_power_s;
-cfg.targetWindowStart_s = cfg.targetLatch_s-10.0e-6;
+cfg.targetPrestateTime_s = cfg.targetDecision_s;
+cfg.targetWindowStart_s = cfg.targetDecision_s-10.0e-6;
 cfg.targetWindowEnd_s = cfg.targetLatch_s+cfg.Ts_control_s+10.0e-6;
 
-% Diagnostic-validity tolerances are normalized physical-resolution tests,
-% not production controller limits or acceptance gates.
-cfg.preTargetPrimaryTolerance_A = 0.01*cfg.primary_limit_A;
-cfg.preTargetSecondaryTolerance_A = 0.01*cfg.secondary_limit_A;
-cfg.preTargetVpriTolerance_V = 0.001*cfg.Vpri_nom_V;
-cfg.preTargetVlvTolerance_V = 0.001*cfg.Vlv_ref_V;
-cfg.initialVoltageTolerance_V = 1.0e-6;
-cfg.initialCurrentCrossSolverTolerance_A = 1.0e-6;
 cfg.referencePeak_A = 285.673881553207;
+cfg.referenceMargin_A = cfg.referencePeak_A-cfg.primary_limit_A;
+cfg.stateUncertaintyBudgetFraction = 0.25;
+cfg.initialSerializationEpsMultiplier = 256.0;
 end
