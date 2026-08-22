@@ -1,0 +1,89 @@
+{
+  "schema": "v003_4cell_solver_convergence_fixture_manifest_v1",
+  "source_case": "B14_E6_tbe_m4_m14_fixture",
+  "source_start_s": 0.48,
+  "source_target_decision_s": 0.4989,
+  "source_target_latch_s": 0.498923,
+  "source_stop_s": 0.49901,
+  "source_module_indices": [
+    4,
+    6,
+    14,
+    17
+  ],
+  "carrier_offset_samples": [
+    6,
+    10,
+    27,
+    33
+  ],
+  "gate_step_s": 1E-6,
+  "control_step_s": 5E-5,
+  "transformer_initialization": "public block initial state: zero; no powergui hidden-state injection",
+  "initial": {
+    "time_s": 0,
+    "source_time_s": 0.48,
+    "Vlv_V": 801.096548650149,
+    "Pload_W": 400099.953740053,
+    "Vpri_V": [
+      814.950502141233,
+      834.935804613937,
+      849.582111547981,
+      816.323036528521
+    ],
+    "IdcL_A": [
+      117.315813720972,
+      228.508004601679,
+      -49.1218793764116,
+      -140.790064433362
+    ],
+    "Isec_A": [
+      134.328888351982,
+      246.958218217319,
+      -67.3821962373033,
+      -155.521934656287
+    ],
+    "Imag_A": [
+      -11.6915220312316,
+      -8.6667547907041751,
+      15.590914128801657,
+      8.5707371573097646
+    ],
+    "phi_active_level": [
+      2,
+      3,
+      2,
+      2
+    ],
+    "delta_active_level": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "target": {
+    "bench_module": 3,
+    "source_module": 14,
+    "decision_time_s": 0.018900000000000028,
+    "latch_time_s": 0.018923000000000023,
+    "steps_to_boundary": 23,
+    "held_phi_level": 3,
+    "held_delta_level": 2,
+    "selected_phi_level": 3,
+    "selected_delta_level": 0,
+    "approved_tbe_1us_primary_peak_A": 285.673881553207,
+    "approved_tbe_1us_secondary_peak_A": 283.54144061569
+  },
+  "environment_sample_count": 382,
+  "command_sample_count": 382,
+  "environment_step_s": 5E-5,
+  "command_step_s": 5E-5,
+  "source_files": {
+    "e6_trace": "results\\repaired_v003\\E6_4cell_switched\\B14_E6_tbe_m4_m14_fixture\\B14_E6_tbe_m4_m14_fixture_trace.csv",
+    "s6_virtual_replay": "results\\repaired_v003\\E4_dynamic_rootcause_offline\\S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast_4cell_virtual_replay.csv",
+    "s6_command_replay": "results\\repaired_v003\\E4_dynamic_rootcause_offline\\S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast_4cell_command_replay.csv"
+  },
+  "fixture_mat_file": "tests\\fixtures\\v003_4cell_solver_convergence_fixture.mat",
+  "command_csv_file": "tests\\fixtures\\v003_4cell_solver_convergence_commands.csv"
+}
