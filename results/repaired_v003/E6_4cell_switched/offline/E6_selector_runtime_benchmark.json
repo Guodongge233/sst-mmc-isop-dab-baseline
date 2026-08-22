@@ -1,0 +1,13 @@
+{
+  "schema": "v003_e6_selector_benchmark_v1",
+  "runtime": "MATLAB interpreted warm timeit",
+  "dynamic_simulation_run": false,
+  "candidate_grid_size_when_violating": 195,
+  "edge_propagations_per_e6_candidate": 51,
+  "e5_healthy_ms": 0.017141350000000003,
+  "e6_healthy_ms": 0.0061146833333333333,
+  "e5_violation_ms": 0.69514135,
+  "e6_violation_ms": 0.95334135,
+  "e6_to_e5_violation_ratio": 1.3714352483850947,
+  "scope": "Host interpreted timing only; generated-code WCET is not established by this benchmark."
+}

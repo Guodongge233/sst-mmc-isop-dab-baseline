@@ -12,7 +12,10 @@ if isfield(caseConfig,'C2_F')
 end
 values.FF_LvCapEstimate = plant.Clv_eq_F;
 
-if strcmp(caseConfig.candidateVariant,'e5_power_consistent_eps')
+if strcmp(caseConfig.candidateVariant,'e6_tbe_eps')
+    singleMechanism = ['Replace the isolated E5 ZOH predictor with the ' ...
+        'powergui Tustin adjacent-edge state and power propagation.'];
+elseif strcmp(caseConfig.candidateVariant,'e5_power_consistent_eps')
     singleMechanism = ['Realize each existing S6 SPS module-power target ' ...
         'with a power-consistent symmetric EPS waveform.'];
 elseif strcmp(caseConfig.candidateVariant,'e4_eps_allocator')

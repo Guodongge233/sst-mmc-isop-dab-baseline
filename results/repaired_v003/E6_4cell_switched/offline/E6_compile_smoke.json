@@ -1,0 +1,16 @@
+{
+  "schema": "v003_e6_tbe_eps_compile_smoke_v1",
+  "dynamic_simulation_run": false,
+  "sim_called": false,
+  "model": "TFFMMC_fullMMC_ISOPDAB_v003_e6_tbe_eps_no_mvdc",
+  "model_name_length": 46,
+  "update_compile_pass": true,
+  "controller_chart_path": "TFFMMC_fullMMC_ISOPDAB_v003_e6_tbe_eps_no_mvdc/MPC_PR_SPS_Controller",
+  "dbg_size": "[286 1]",
+  "isec_port": 21,
+  "isec_size": "[1 24]",
+  "C2_per_module_F": 0.00052,
+  "FF_LvCapEstimate_F": 0.012479999999999998,
+  "no_mvdc_controller_cap_F": 0,
+  "chart_source_matches": true
+}

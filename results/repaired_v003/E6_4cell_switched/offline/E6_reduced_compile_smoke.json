@@ -1,0 +1,13 @@
+{
+  "schema": "v003_e6_reduced_compile_smoke_v1",
+  "dynamic_simulation_run": false,
+  "sim_called": false,
+  "update_compile_pass": true,
+  "model": "ISOP_DAB_4cell_v003_e6_tbe_switched",
+  "model_name_length": 35,
+  "chart_source_matches": true,
+  "module_count": 4,
+  "C1_per_module_F": 0.00072,
+  "C2_per_module_F": 0.00052,
+  "Clv_equivalent_F": 0.00208
+}
