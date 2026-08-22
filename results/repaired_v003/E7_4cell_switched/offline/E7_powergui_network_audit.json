@@ -1,0 +1,48 @@
+{
+  "schema": "v003_e7_powergui_network_audit_v1",
+  "dynamic_simulation_run": false,
+  "release": "2024b",
+  "model": "ISOP_DAB_4cell_v003_e7_tbe_comp_switched",
+  "powergui": {
+    "path": "ISOP_DAB_4cell_v003_e7_tbe_comp_switched/powergui",
+    "SimulationMode": "Discrete",
+    "SolverType": "Tustin/Backward Euler (TBE)",
+    "SampleTime": "1e-6"
+  },
+  "generated_network": {
+    "block": "ISOP_DAB_4cell_v003_e7_tbe_comp_switched/powergui/EquivalentModel1/State-Space",
+    "function_name": "sfun_spssw_discc",
+    "Ts_s": 1E-6,
+    "TBEON": true,
+    "state_count": 17,
+    "input_count": 35,
+    "output_count": 71,
+    "switch_count": 33
+  },
+  "physical_parameters": {
+    "n_primary_secondary": 1.04125,
+    "fs_Hz": 20000,
+    "L_external_H": 2.5E-6,
+    "L_primary_leakage_H": 5.3E-6,
+    "L_secondary_leakage_H": 5E-6,
+    "L_magnetizing_H": 0.0005,
+    "R_primary_winding_Ohm": 0.005,
+    "R_secondary_winding_Ohm": 0.0048,
+    "switch_Ron_Ohm": 0.001,
+    "C1_per_module_F": 0.00072,
+    "C2_reduced_case_per_module_F": 0.00052
+  },
+  "source_evidence": {
+    "file": "D:/Matlab2024b/toolbox/physmod/powersys/powersys/sfun_spssw_discc_DSS.c",
+    "switch_change_detection_line": 3510,
+    "two_half_step_BE_lines": [
+      3511,
+      3523
+    ],
+    "observable_interpolation_lines": [
+      3353,
+      3372
+    ],
+    "summary": "R2024b replaces the Tustin update with two half-step Backward-Euler states on switch changes and computes the observable output from their one-half interpolation."
+  }
+}

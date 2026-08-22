@@ -1,0 +1,19 @@
+{
+  "schema": "v003_dab_e7_topology_edge_fixture_v1",
+  "dynamic_simulation_run": false,
+  "generated_from_existing_checkpoint_logs_only": true,
+  "sample_interval_s": 1E-6,
+  "turns_ratio_primary_secondary": 1.04125,
+  "row_count": 220,
+  "fixture_ids": [
+    "s8_module14_level0",
+    "s6_module4_level3",
+    "e4_module14_eps_delta8"
+  ],
+  "source_checkpoints": [
+    "results/repaired_v003/S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast/S6_ac2_energy_trajectory_0p52s_520uF_fixed_forecast_raw_checkpoint.mat",
+    "results/repaired_v003/S8_ac2_sps_state_current_0p52s_520uF/S8_ac2_sps_state_current_0p52s_520uF_raw_checkpoint.mat",
+    "C:/Users/Curx/Documents/DataCenter SST/sst-v003/results/repaired_v003/E4_ac2_eps_allocator_0p52s_520uF_fixed_forecast/E4_ac2_eps_allocator_0p52s_520uF_fixed_forecast_raw_checkpoint.mat"
+  ],
+  "csv": "C:/Users/Curx/Documents/DataCenter SST/sst-v003/tests/fixtures/v003_dab_e7_topology_edges.csv"
+}

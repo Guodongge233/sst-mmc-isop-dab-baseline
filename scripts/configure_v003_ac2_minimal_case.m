@@ -12,7 +12,10 @@ if isfield(caseConfig,'C2_F')
 end
 values.FF_LvCapEstimate = plant.Clv_eq_F;
 
-if strcmp(caseConfig.candidateVariant,'e6_tbe_eps')
+if strcmp(caseConfig.candidateVariant,'e7_tbe_companion')
+    singleMechanism = ['Match the SPS powergui topology-change TBE ' ...
+        'companion state and observable-current interpolation.'];
+elseif strcmp(caseConfig.candidateVariant,'e6_tbe_eps')
     singleMechanism = ['Replace the isolated E5 ZOH predictor with the ' ...
         'powergui Tustin adjacent-edge state and power propagation.'];
 elseif strcmp(caseConfig.candidateVariant,'e5_power_consistent_eps')

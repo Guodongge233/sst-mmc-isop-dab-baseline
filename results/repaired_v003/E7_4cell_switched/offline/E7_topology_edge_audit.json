@@ -1,0 +1,52 @@
+{
+  "schema": "v003_e7_tbe_topology_edge_audit_v1",
+  "dynamic_simulation_run": false,
+  "powergui": {
+    "release": "R2024b",
+    "simulation_mode": "Discrete",
+    "solver": "Tustin/Backward Euler (TBE)",
+    "sample_time_s": 1E-6,
+    "TBEON": 1,
+    "compiled_state_count": 17,
+    "compiled_input_count": 35,
+    "compiled_output_count": 71,
+    "compiled_switch_count": 33
+  },
+  "algorithm": "The uncorrected Tustin companion advances every sample. On a bridge-state change, the observable current is the one-half interpolation of that Tustin state and the full-step Backward-Euler companion state.",
+  "one_step_edge_count": 14,
+  "primary_transition_classes": [
+    "-1_to_+1",
+    "+1_to_-1",
+    "-1_to_-1",
+    "+1_to_+1",
+    "+1_to_+0",
+    "+0_to_+0",
+    "+0_to_-1",
+    "-1_to_+0",
+    "+0_to_+1"
+  ],
+  "secondary_transition_classes": [
+    "-1_to_+1",
+    "+1_to_-1",
+    "+1_to_+1",
+    "-1_to_-1"
+  ],
+  "change_scope_classes": [
+    "simultaneous",
+    "primary_only",
+    "secondary_only"
+  ],
+  "companion_1us_max_primary_error_A": 0.027514292319182232,
+  "companion_1us_max_secondary_error_A": 0.0287066851080894,
+  "tustin_1us_max_primary_error_A": 47.461170158169153,
+  "tustin_1us_max_secondary_error_A": 49.744833212125712,
+  "backward_euler_1us_max_primary_error_A": 32.463265239698011,
+  "backward_euler_1us_max_secondary_error_A": 33.438853089229283,
+  "companion_10us_max_primary_error_A": 0.21000173393750288,
+  "companion_10us_max_secondary_error_A": 0.21776189237569754,
+  "fixture_csv": "tests/fixtures/v003_dab_e7_topology_edges.csv",
+  "one_step_csv": "results/repaired_v003/E7_4cell_switched/offline/E7_topology_edge_1us.csv",
+  "ten_step_csv": "results/repaired_v003/E7_4cell_switched/offline/E7_topology_edge_10us.csv",
+  "summary_csv": "results/repaired_v003/E7_4cell_switched/offline/E7_topology_edge_summary.csv",
+  "plot": "results/repaired_v003/E7_4cell_switched/offline/E7_topology_edge_error.png"
+}
