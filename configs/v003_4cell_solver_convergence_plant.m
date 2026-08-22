@@ -14,7 +14,7 @@ cfg.fixtureManifestFile = fullfile(cfg.repoRoot,'tests','fixtures', ...
 cfg.fixtureCommandFile = fullfile(cfg.repoRoot,'tests','fixtures', ...
     'v003_4cell_solver_convergence_commands.csv');
 
-cfg.sourceStart_s = 0.480000;
+cfg.sourceStart_s = 0.498800;
 cfg.sourceTargetDecision_s = 0.498900;
 cfg.sourceTargetModule = 14;
 cfg.benchTargetModule = 3;
@@ -33,4 +33,5 @@ cfg.referencePeak_A = 285.673881553207;
 cfg.referenceMargin_A = cfg.referencePeak_A-cfg.primary_limit_A;
 cfg.stateUncertaintyBudgetFraction = 0.25;
 cfg.initialSerializationEpsMultiplier = 256.0;
+cfg.initializationCycles = 2;
 end

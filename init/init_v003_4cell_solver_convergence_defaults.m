@@ -82,6 +82,10 @@ values.SOLVER_CONV_INITIAL_VPRI_V = fixture.initial.Vpri_V;
 values.SOLVER_CONV_INITIAL_IDCL_A = fixture.initial.IdcL_A;
 values.SOLVER_CONV_RECORDED_ISEC_A = fixture.initial.Isec_A;
 values.SOLVER_CONV_RECORDED_IMAG_A = fixture.initial.Imag_A;
+values.SOLVER_CONV_INITIAL_ISEC_A = fixture.initial.Isec_A;
+values.SOLVER_CONV_INITIAL_IMAG_A = fixture.initial.Imag_A;
+values.SOLVER_CONV_CENTRAL_X0 = ...
+    fixture.initial.central_state.state_values;
 
 if assignBase
     names = fieldnames(values);
