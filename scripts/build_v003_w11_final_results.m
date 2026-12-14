@@ -110,12 +110,14 @@ for k = 1:numel(hashFields)
     equalHash(k) = string(m0.(field)) == string(m5.(field));
 end
 
-cfg0 = v003_repaired_cases('R0_same_controller_no_preview_full');
-cfg5 = v003_repaired_cases('R5_robust_task_energy_full');
+% Verify the cases that produced these files, even if local defaults changed.
+cfg0 = m0.case_config;
+cfg5 = m5.case_config;
 cfg0Core = rmfield(cfg0,{'id','label','previewEnable'});
 cfg5Core = rmfield(cfg5,{'id','label','previewEnable'});
 configEqual = isequaln(cfg0Core,cfg5Core);
-previewPair = cfg0.previewEnable == 0.0 && cfg5.previewEnable == 1.0;
+previewPair = cfg0.previewEnable == 0.0 && cfg5.previewEnable == 1.0 && ...
+    r0.preview_enable == cfg0.previewEnable && r5.preview_enable == cfg5.previewEnable;
 runtimePair = r0.continuous_from_zero == 1 && ...
     r5.continuous_from_zero == 1 && r0.operating_point_used == 0 && ...
     r5.operating_point_used == 0;

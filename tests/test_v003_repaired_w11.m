@@ -38,6 +38,11 @@ classdef test_v003_repaired_w11 < matlab.unittest.TestCase
         function testProductionAndLoadHashesAreIdentical(testCase)
             m0 = jsondecode(fileread(testCase.R0Root+"_manifest.json"));
             m5 = jsondecode(fileread(testCase.R5Root+"_manifest.json"));
+            ignored = {'id','label','previewEnable'};
+            testCase.verifyEqual(rmfield(m0.case_config,ignored), ...
+                rmfield(m5.case_config,ignored));
+            testCase.verifyEqual([m0.case_config.previewEnable, ...
+                m5.case_config.previewEnable],[0 1]);
             fields = {'model_sha256','controller_sha256', ...
                 'initializer_sha256','chart_text_sha256', ...
                 'load_trace_sha256','load_chart_text_sha256', ...
@@ -62,6 +67,24 @@ classdef test_v003_repaired_w11 < matlab.unittest.TestCase
             testCase.verifyLessThan(max(rows.arm_current_raw_peak_A),1200.0);
             testCase.verifyGreaterThanOrEqual( ...
                 min(rows.arm_current_raw_peak_time_s),0.0);
+        end
+
+        function testTaskFailuresAreReportedWithOrWithoutPreview(testCase)
+            for base = [string(testCase.R0Root),string(testCase.R5Root)]
+                run = jsondecode(fileread(base + "_manifest.json"));
+                [passed,reason] = v003_repaired_case_status(run.case_config,run.result);
+                testCase.verifyTrue(passed);
+                testCase.verifyEqual(reason,"none");
+
+                % Simulate a failed voltage check without changing either archive.
+                failed = run.result;
+                failed.task_vlv_constraint_pass = false;
+                failed.task_hard_constraints_pass = false;
+                failed.task_failure_class = "LVdc normal-operation constraint";
+                [passed,reason] = v003_repaired_case_status(run.case_config,failed);
+                testCase.verifyFalse(passed);
+                testCase.verifyEqual(reason,failed.task_failure_class);
+            end
         end
 
         function testNoPreviewIsZeroAndDabIsForecastIsolated(testCase)

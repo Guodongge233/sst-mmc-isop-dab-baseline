@@ -363,7 +363,7 @@ result.current_reference_ramp_final = dbg(end,187);
 result.startup_limit_active_fraction = mean(dbg(:,191) >= 0.5);
 result.startup_current_pass = rawPeak <= limits.arm_current_raw_limit_A;
 result.ac_truth_pass = boundPass && pfPass && pBlockPass && pClarkePass;
-[currentMetrics,currentPass] = current_control_metrics(tDbg,dbg,cfg.stopTime_s);
+currentMetrics = current_control_metrics(tDbg,dbg,cfg.stopTime_s);
 currentNames = fieldnames(currentMetrics);
 for k = 1:numel(currentNames)
     result.(currentNames{k}) = currentMetrics.(currentNames{k});
@@ -382,7 +382,7 @@ dabNames = fieldnames(dabMetrics);
 for k = 1:numel(dabNames)
     result.(dabNames{k}) = dabMetrics.(dabNames{k});
 end
-[taskMetrics,taskPass] = task_scenario_metrics( ...
+taskMetrics = task_scenario_metrics( ...
     tDbg,dbg,tVlv,vlv,tVpri,vpri,cfg,limits);
 taskNames = fieldnames(taskMetrics);
 for k = 1:numel(taskNames)
@@ -402,52 +402,7 @@ for k = 1:numel(numericalNames)
 end
 [result,powerLedger] = finalize_v003_whole_sst_energy_audit( ...
     result,powerLedger,cfg,limits);
-isW2 = startsWith(string(cfg.id),"W2_");
-isW3 = startsWith(string(cfg.id),"W3_");
-isW4 = startsWith(string(cfg.id),"W4_");
-isW5 = startsWith(string(cfg.id),"W5_");
-isW6 = startsWith(string(cfg.id),"W6_");
-isW7 = startsWith(string(cfg.id),"R0_");
-result.pass = result.ac_truth_pass && ...
-    (~isW2 || result.startup_current_pass) && ...
-    (~isW3 || (result.startup_current_pass && currentPass)) && ...
-    (~isW4 || (result.startup_current_pass && currentPass && ...
-    result.power_ledger_pass)) && ...
-    (~isW5 || (result.startup_current_pass && currentPass && ...
-    result.power_ledger_pass && result.mmc_energy_stability_pass)) && ...
-    (~isW6 || (result.startup_current_pass && currentPass && ...
-    result.power_ledger_pass && result.mmc_energy_stability_pass && ...
-    result.dab_control_pass)) && ...
-    (~isW7 || (result.startup_current_pass && currentPass && ...
-    result.power_ledger_pass && result.mmc_energy_stability_pass && ...
-    result.dab_control_pass && taskPass));
-if result.pass
-    result.failure_class = "none";
-elseif ~result.ac_truth_pass
-    result.failure_class = "AC truth assertion";
-elseif isW3 && ~currentPass
-    result.failure_class = "three-phase current balance assertion";
-elseif isW4 && ~result.power_ledger_pass
-    result.failure_class = "physical power ledger assertion";
-elseif isW5 && ~result.mmc_energy_stability_pass
-    result.failure_class = "MMC hierarchical energy assertion";
-elseif isW6 && ~result.dab_control_pass
-    result.failure_class = string(result.dab_failure_class);
-elseif isW7 && ~result.startup_current_pass
-    result.failure_class = "startup raw arm current above 1.2 kA";
-elseif isW7 && ~currentPass
-    result.failure_class = "three-phase current balance assertion";
-elseif isW7 && ~result.task_hard_constraints_pass
-    result.failure_class = string(result.task_failure_class);
-elseif isW7 && ~result.power_ledger_pass
-    result.failure_class = "physical power ledger assertion";
-elseif isW7 && ~result.mmc_energy_stability_pass
-    result.failure_class = "MMC hierarchical energy assertion";
-elseif isW7 && ~result.dab_control_pass
-    result.failure_class = string(result.dab_failure_class);
-else
-    result.failure_class = "startup raw arm current above 1.2 kA";
-end
+[result.pass,result.failure_class] = v003_repaired_case_status(cfg,result);
 
 keepDbg = downsample_indices(numel(tDbg),20000);
 keepArm = downsample_indices(numel(tArm),30000);
@@ -520,7 +475,7 @@ trace = table(t(keep),enable(keep),forecastNow(keep),forecastEnd(keep), ...
     'curtail_request','sequence_index','dab_preview_W'});
 end
 
-function [metrics,pass] = task_scenario_metrics( ...
+function metrics = task_scenario_metrics( ...
     tDbg,dbg,tVlv,vlv,tVpri,vpri,cfg,limits)
 if cfg.taskMetricsEnable
     windowStart = cfg.taskEvaluationStart_s;
@@ -623,7 +578,6 @@ elseif ~metrics.task_energy_drift_pass
 else
     metrics.task_failure_class = "persistent saturation";
 end
-pass = ~cfg.taskMetricsEnable || metrics.task_hard_constraints_pass;
 end
 end
 
@@ -1258,7 +1212,7 @@ for k = 1:size(pairs,1)
 end
 end
 
-function [metrics,pass] = current_control_metrics(t,dbg,stopTime)
+function metrics = current_control_metrics(t,dbg,stopTime)
 windowLength = min(20e-3,max(5e-3,0.60*stopTime));
 use = t >= max(0.0,stopTime-windowLength);
 iabc = dbg(use,7:9);
@@ -1295,7 +1249,6 @@ metrics.current_mpc_last_update_s = max(dbg(use,202));
 metrics.current_balance_pass = phaseMismatch < 0.02 && ...
     negativeRatio < 0.02 && mappingResidual < 1e-5 && ...
     metrics.current_sum_max_A < 1e-5;
-pass = metrics.current_balance_pass;
 end
 
 function [positiveRms,negativeRms] = sequence_rms_50hz(t,iabc)
