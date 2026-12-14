@@ -38,3 +38,6 @@ slprj/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local outputs from the short preview example in docs/reproduce.md
+/results/repaired_v003/W9_local_preview/

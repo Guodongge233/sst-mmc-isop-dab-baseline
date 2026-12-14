@@ -87,6 +87,10 @@ ramp, full-load operation, task decrease, and recovery.
 ## 4. Exact full-switching results
 
 Task-window values are evaluated over `0.22--0.90 s` unless noted.
+The MVDC estimate is the sum of the absolute primary capacitor voltages
+(DBG channel 243). The LVdc metrics use the common output from `log_Vlv`.
+The 500 µs trace is for plotting. The case CSVs preserve the original
+extrema before the plotting data were resampled.
 
 | Metric | R0 no-preview | R5 task-energy MPC | R5 change |
 | --- | ---: | ---: | ---: |
@@ -99,25 +103,28 @@ Task-window values are evaluated over `0.22--0.90 s` unless noted.
 | MVDC min / max | 19.949 / 20.115 kV | 19.951 / 20.084 kV | both pass |
 | MVDC Vpp | 165.72 V | 132.76 V | 19.89% better |
 | raw six-arm peak, full run | 524.89 A | 514.66 A | 1.95% better |
-| raw six-arm peak, first 2 ms | 165.41 A | 165.41 A | equal |
-| phase RMS mismatch | 0.3105% | 0.5391% | both below 1% |
+| sampled six-arm peak, first 2 ms | 165.41 A | 165.41 A | equal |
+| phase RMS mismatch, last 20 ms | 0.3105% | 0.5391% | both below 1% |
 | max phase-current THD, 0.82--0.88 s | 1.101% | 1.068% | both low |
 | FBSM capacitor min / max | 1017.1 / 1133.1 V | 1014.5 / 1130.8 V | both pass |
 | Vpri min / max | 778.3 / 882.1 V | 776.9 / 881.0 V | both pass |
-| final total-energy slope | -24.398 kW | -0.914 kW | 96.25% smaller magnitude |
-| estimated mean loss | 106.91 kW | 103.70 kW | 3.00% lower |
+| total-energy slope, last 100 ms | -24.398 kW | -0.914 kW | 96.25% smaller magnitude |
+| estimated mean loss, last 20 ms | 106.91 kW | 103.70 kW | 3.00% lower |
 | phi saturation | 0% | 0% | pass |
 | power-command saturation | 0% | 0% | pass |
 | full case pass | yes | yes | no added violation |
 
-Independent AC truth at the final normal window:
+The historical CSV column `raw_peak_0_to_2ms_A` uses the saved arm trace
+after downsampling. Only the full-run arm peak uses all original samples.
+
+The final AC measurement window gives the following values.
 
 | Metric | R0 | R5 |
 | --- | ---: | ---: |
 | P | 1.7220 MW | 1.7351 MW |
 | Q | 2.654 kvar | 1.810 kvar |
-| PF | 0.999948 | 0.999879 |
-| P/S | 0.999948 | 0.999879 |
+| PF | 0.999948 | 0.999882 |
+| P/S | 0.999948 | 0.999882 |
 | iA/iB/iC RMS | 99.341/99.313/99.621 A | 100.389/100.331/99.849 A |
 
 Thus the corrected phase-voltage semantics obey `|P|<=S`; the old pseudo-power
@@ -133,11 +140,13 @@ maximum slack                = 6.053 kJ
 infeasible ratio             = 5.06%
 scheduler curtail ratio      = 5.17%
 DAB preview absolute maximum = 0 W
-allocation error maximum     = 0 J
+allocation residual          = 0 J by construction
 ```
 
-The nonzero infeasible/curtail ratios are safe scheduler actions, not plant
-hard-constraint failures. No prediction is injected into DAB phase shift.
+The trace reconstructs the primary-capacitor allocation by subtraction.
+The zero residual therefore provides no independent energy measurement.
+The infeasible and curtailment flags describe scheduler requests. Both
+runs passed the reported plant constraints.
 
 ## 5. Why the visible LVdc difference is small
 
@@ -262,9 +271,14 @@ processor remains required before claiming a 50 us real-time deadline.
 
 ## 10. Commands and tests
 
+For a clean checkout, start with the [reproduction guide](reproduce.md).
+The following commands describe the original study. Rebuilding updates
+the case directories and requires the two full MAT files generated below.
+
 Final case commands:
 
 ```matlab
+setup_baseline_paths;
 [result,data,manifest] = run_v003_repaired_case( ...
     'R5_robust_task_energy_full');
 [result,data,manifest] = run_v003_repaired_case( ...
@@ -284,7 +298,7 @@ suite = testsuite('tests','Name','test_v003_repaired*');
 results = run(suite);
 ```
 
-Result:
+Historical result at `9800e47b` before the additional failure test
 
 ```text
 60 passed, 0 failed, 0 incomplete
