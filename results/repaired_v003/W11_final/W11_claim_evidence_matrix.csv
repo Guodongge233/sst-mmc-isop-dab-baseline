@@ -1,0 +1,13 @@
+claim_id,claim,status,evidence_level,evidence_path,notes
+C1,"Synchronized startup keeps raw arm current below 1.2 kA",SUPPORTED,full switching,results/repaired_v003/W11_final/W11_physical_startup_ac.png,R0 524.9 A; R5 514.7 A.
+C2,"AC truth obeys |P|<=S with near-unity PF",SUPPORTED,full switching,results/repaired_v003/W11_final/W11_physical_startup_ac.png,R0 P/S 0.999948; R5 P/S 0.999882.
+C3,"Final R0/R5 differ only by task-preview enable",SUPPORTED,manifest/config,results/repaired_v003/W11_final/W11_fairness_audit.csv,All production and load hashes are identical.
+C4,"Task prediction acts through MMC energy reserve, not DAB power",SUPPORTED,full switching,results/repaired_v003/W11_final/W11_physical_metrics.csv,R5 DAB preview maximum 0.000 W.
+C5,"R5 has a >=25% nominal full-storage LVdc dynamic advantage",NOT_SUPPORTED,full switching,results/repaired_v003/W11_final/W11_claim_gate_summary.csv,Path A pass=0.
+C6,"R5 reduces minimum tested Cmvdc by at least 25%",SUPPORTED_LEVEL2,W8-calibrated average model,results/repaired_v003/W10_average_screening/W10_storage_boundary.png,Tested Cmvdc reduction 50.0%; full-switching reduced-C validation is not claimed.
+C7,"A 100 ms task ramp provides material prediction energy saving",REJECTED,identification/average model,docs/v003_w8_identification.md,W8 identified 20.5 ms settling; 100 ms is 4.87 times slower.
+C8,"Announced forecast-error and cancellation cases remain feasible",SUPPORTED_LEVEL2,W8-calibrated average model,results/repaired_v003/W10_average_screening/W10_forecast_robustness.png,Amplitude/timing/dropout/cancellation announced cases pass.
+C9,"Unannounced task insertion is guaranteed feasible",NOT_SUPPORTED,W8-calibrated average model,results/repaired_v003/W10_average_screening/W10_forecast_robustness_metrics.csv,Unexpected insertion violated the 19 kV MVDC gate.
+C10,"Direct predicted power injection into DAB is beneficial",REJECTED,W8-calibrated average model,results/repaired_v003/W10_average_screening/W10_R0_R6_ablation.png,R2 is a negative control and violates the LVdc gate.
+C11,"FBSM and total buffer energy remain bounded in full switching",SUPPORTED,full switching,results/repaired_v003/W11_final/W11_physical_energy.png,R5 final total-energy slope -914.4 W.
+C12,"DAB interleaving, cycle latch, and saturation gates pass",SUPPORTED,full switching,results/repaired_v003/W11_final/W11_physical_capacitors_dab.png,R5 phi/Pcmd saturation 0.0000/0.0000.

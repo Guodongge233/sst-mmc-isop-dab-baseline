@@ -1,0 +1,7 @@
+scenario,method,minimum_tested_pass_scale
+nominal_100ms,R0_no_preview,0.15
+nominal_100ms,R1_realtime_mmc,0.15
+nominal_100ms,R5_robust_task_energy,0.1
+fast_5ms,R0_no_preview,0.2
+fast_5ms,R1_realtime_mmc,0.2
+fast_5ms,R5_robust_task_energy,0.1

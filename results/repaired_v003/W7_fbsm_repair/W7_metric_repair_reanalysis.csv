@@ -1,0 +1,2 @@
+case_id,switch_cycle_residual_rms_W,switch_cycle_residual_mean_W,energy_window_residual_rms_W,energy_window_residual_mean_W,TBE_numerical_loss_mean_W,energy_window_s,power_ledger_pass,iCirc_control_rms_A,iCirc_reference_peak_rms_A,iCirc_control_limit_A,iCirc_control_pass
+R0_arm_energy_mpc_0p52_r1,319663.980548864,71147.8646785033,41234.8887047696,8275.75062739678,63580.6485361328,0.001,1,68.6567753389975,116.478530192763,156.478530192762,1

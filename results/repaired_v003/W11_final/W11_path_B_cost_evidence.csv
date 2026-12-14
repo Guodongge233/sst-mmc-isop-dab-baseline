@@ -1,0 +1,2 @@
+baseline_method,baseline_Cmvdc_scale,R5_Cmvdc_scale,arm_rms_increase_ratio,arm_peak_increase_ratio,loss_increase_ratio,baseline_hard_pass,R5_hard_pass,cost_gate_pass
+R1_realtime_mmc,0.2,0.1,-0.0196025057655568,-0.189125607470746,0.0128409419011564,1,1,1

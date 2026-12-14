@@ -1,0 +1,2 @@
+case_id,run_pass,first_lvdc_band_violation_s,first_mvdc_range_violation_s,first_fbsm_range_violation_s,first_vpri_range_violation_s,first_dab_primary_285A_s,first_dab_primary_1kA_s,first_arm_1p2kA_s,first_phi_above_two_slots_s,raw_arm_peak_A,raw_arm_peak_time_s,raw_dab_primary_peak_A,raw_dab_secondary_peak_A
+R0_repaired_no_preview,0,0.538107,0.493533,0.363813,0.712677,0.555357,0.736321,0.369489,0.452639,4430.4386274831,0.539428,9869.40567453263,10152.0473898118

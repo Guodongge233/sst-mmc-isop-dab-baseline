@@ -1,0 +1,13 @@
+{
+  "schema": "v003-w11-final-v1",
+  "generated_utc": "2026-07-19T12:34:15.264Z",
+  "r0_case": "R0_same_controller_no_preview_full",
+  "r5_case": "R5_robust_task_energy_full",
+  "same_model_sha256": "3ffa862c8497d7a26516796f555b1bfbbe22413260724428b3d717ba53872197",
+  "same_controller_sha256": "a1cdc9dcacde360fe331dd084fb192195dc5d1308f077d4e05eb484db6cf016a",
+  "same_initializer_sha256": "03de0a39ecc98f0de7648833ab274eed8a7c2cde9e891fb0856e66476d33ab2f",
+  "preview_is_only_config_difference": true,
+  "path_A_dynamic_gate_pass": false,
+  "path_B_storage_gate_pass": true,
+  "claim_scope": "Path B is W8-calibrated average-model evidence; the full-switching pair validates identical-controller feasibility."
+}

@@ -1,0 +1,5 @@
+{
+  "case_id": "W6_M1_tustin_100ms_r16",
+  "failure_class": "AC truth assertion",
+  "metrics_file": "results/repaired_v003/W6_M1_tustin_100ms_r16/W6_M1_tustin_100ms_r16_metrics.csv"
+}

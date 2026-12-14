@@ -1,0 +1,2 @@
+physical_LV_rms_improvement_ratio,physical_LV_iae_improvement_ratio,physical_LV_max_error_improvement_ratio,path_A_rms_gate,path_A_iae_gate,path_A_max_error_gate,path_A_gate_pass,path_B_storage_reduction_ratio,path_B_gate_pass,path_B_cost_gate_pass,R0_physical_hard_pass,R5_physical_hard_pass
+0.0130037987477518,0.0108609895461047,-0.0604653734803788,0,0,0,0,0.5,1,1,1,1

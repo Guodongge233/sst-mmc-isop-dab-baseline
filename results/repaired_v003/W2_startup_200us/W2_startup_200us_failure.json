@@ -1,0 +1,5 @@
+{
+  "case_id": "W2_startup_200us",
+  "failure_class": "AC truth assertion",
+  "metrics_file": "results/repaired_v003/W2_startup_200us/W2_startup_200us_metrics.csv"
+}
